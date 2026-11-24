@@ -14,8 +14,9 @@ create index audit_log_target_idx on public.audit_log (target_table, target_id);
 
 alter table public.audit_log enable row level security;
 revoke all on public.audit_log from anon, authenticated, service_role;
--- service_role só lê e insere (o futuro app de admin lê; nada atualiza nem apaga).
-grant select, insert on public.audit_log to service_role;
+-- service_role só lê (o futuro app de admin). Inserir é exclusivo dos triggers (SECURITY DEFINER do dono),
+-- então nem a chave secreta forja, altera ou apaga uma linha.
+grant select on public.audit_log to service_role;
 
 create function private.audit_row()
 returns trigger language plpgsql security definer set search_path = '' as $$

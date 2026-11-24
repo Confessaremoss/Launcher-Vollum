@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(10);
 
 insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'a@test.dev');
 insert into public.devices (id, user_id, name, public_key, tpm_backed) values
@@ -24,6 +24,7 @@ select is((select data -> 'new' ->> 'name' from public.audit_log where action = 
 set local role service_role;
 select throws_ok($$ update public.audit_log set action = 'apagado' $$, '42501', null, 'nem a chave secreta altera auditoria');
 select throws_ok($$ delete from public.audit_log $$, '42501', null, 'nem a chave secreta apaga auditoria');
+select throws_ok($$ insert into public.audit_log (action, target_table, target_id) values ('forjado', 'x', 'x') $$, '42501', null, 'nem a chave secreta forja linha de auditoria');
 
 select * from finish();
 rollback;

@@ -10,5 +10,6 @@ drop extension if exists pg_graphql;
 -- O Supabase concede tudo a anon/authenticated em objetos novos de public; revogamos o padrão.
 alter default privileges in schema public revoke all on tables from anon, authenticated;
 alter default privileges in schema public revoke all on sequences from anon, authenticated;
-alter default privileges in schema public revoke all on functions from public, anon, authenticated;
-alter default privileges in schema private revoke all on functions from public, anon, authenticated;
+alter default privileges in schema public revoke all on functions from anon, authenticated;
+-- O EXECUTE para PUBLIC é um padrão global do Postgres: só some com um revoke sem "in schema".
+alter default privileges revoke execute on functions from public;
