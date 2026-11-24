@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@import "@vellum/ui/tokens.css";
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--color-black);
+    color: var(--color-silver);
+    font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  input, code { user-select: text; }
+}
