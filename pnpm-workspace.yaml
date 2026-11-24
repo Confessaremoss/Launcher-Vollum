@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "tools"
+
+# Proteção contra pacotes recém-publicados (ataques de supply chain): 1 dia.
+minimumReleaseAge: 1440
