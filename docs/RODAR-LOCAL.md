@@ -23,7 +23,7 @@ pnpm --filter @vellum/tools seed-dev   # cria dev@vellum.local (mostra a senha) 
 
 ```powershell
 pnpm verify                       # tipos + testes unitários de todos os pacotes
-supabase test db                  # 7 arquivos pgTAP: RLS, grants, MFA, auditoria
+supabase test db                  # 8 arquivos pgTAP: RLS, grants, funções, MFA, auditoria
 pnpm --filter @vellum/tools test  # inclui o teste de integração do grant-plan
 pnpm --filter web exec playwright install chromium
 pnpm --filter web e2e             # cadastro, MFA, enumeração, painel (sobe o next dev sozinho)
