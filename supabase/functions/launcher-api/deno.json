@@ -1,0 +1,8 @@
+{
+  "imports": {
+    "@vellum/contracts": "../../../packages/contracts/src/index.ts",
+    "@vellum/launcher-api": "../../../packages/launcher-api/src/index.ts",
+    "zod/v4": "npm:zod@^4.1.0/v4",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@^2.58.0"
+  }
+}

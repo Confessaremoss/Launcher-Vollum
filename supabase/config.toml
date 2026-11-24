@@ -61,3 +61,7 @@ secret = "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
 [auth.email.template.confirmation]
 subject = "Confirme seu e-mail no VELLUM"
 content_path = "./supabase/templates/confirmation.html"
+
+# API do Launcher: sem JWT do Supabase; autenticação própria (assinatura do dispositivo + sessão opaca).
+[functions.launcher-api]
+verify_jwt = false
