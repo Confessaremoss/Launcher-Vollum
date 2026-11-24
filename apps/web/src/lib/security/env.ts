@@ -8,6 +8,8 @@ const Schema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: url,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().startsWith('sb_publishable_'),
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1).optional(),
+  /** Link do instalador do Launcher (release). Sem ele, a página de download mostra "em breve". */
+  NEXT_PUBLIC_DOWNLOAD_URL: z.url().optional(),
 })
 
 export type Env = z.infer<typeof Schema>
@@ -32,8 +34,9 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
   const local = isLocalHost(env.NEXT_PUBLIC_SITE_URL)
   if (env.NODE_ENV === 'production' && !local) {
     if (!env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) throw new Error('NEXT_PUBLIC_TURNSTILE_SITE_KEY é obrigatório em produção')
-    for (const key of ['NEXT_PUBLIC_SITE_URL', 'NEXT_PUBLIC_SUPABASE_URL'] as const) {
-      if (!env[key].startsWith('https://')) throw new Error(`${key} precisa ser https em produção`)
+    for (const key of ['NEXT_PUBLIC_SITE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_DOWNLOAD_URL'] as const) {
+      const v = env[key]
+      if (v !== undefined && !v.startsWith('https://')) throw new Error(`${key} precisa ser https em produção`)
     }
   }
   return env

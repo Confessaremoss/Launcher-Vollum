@@ -46,3 +46,9 @@ test('produção num domínio real com Supabase local é recusada', () => {
 test('variável vazia (como no .env.example) conta como ausente', () => {
   assert.equal(parseEnv({ ...valid, NEXT_PUBLIC_TURNSTILE_SITE_KEY: '' }).NEXT_PUBLIC_TURNSTILE_SITE_KEY, undefined)
 })
+
+test('link de download precisa ser https em produção', () => {
+  const prod = { ...valid, NODE_ENV: 'production', NEXT_PUBLIC_SITE_URL: 'https://vellum.app', NEXT_PUBLIC_SUPABASE_URL: 'https://api.vellum.app', NEXT_PUBLIC_TURNSTILE_SITE_KEY: 'k' }
+  assert.throws(() => parseEnv({ ...prod, NEXT_PUBLIC_DOWNLOAD_URL: 'http://github.com/x.msi' }), /DOWNLOAD/)
+  assert.doesNotThrow(() => parseEnv({ ...prod, NEXT_PUBLIC_DOWNLOAD_URL: 'https://github.com/x.msi' }))
+})

@@ -14,7 +14,7 @@ export default async function Cadastro() {
       <Card>
         <SignUpForm captcha={{ siteKey: env.NEXT_PUBLIC_TURNSTILE_SITE_KEY, nonce }} />
       </Card>
-      <Link href="/login" className="text-sm text-silver/60 hover:text-champagne">{t('haveAccount')}</Link>
+      <Link href="/download" className="text-sm text-silver/60 hover:text-champagne">{t('haveAccount')}</Link>
     </main>
   )
 }

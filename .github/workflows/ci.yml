@@ -42,6 +42,13 @@ jobs:
         run: node tools/local-env.mjs
       - name: Integração das ferramentas
         run: pnpm --filter @vellum/tools test
+      - name: API do Launcher contra a Edge Function real
+        run: |
+          supabase functions serve launcher-api --env-file supabase/functions/.env --no-verify-jwt > /tmp/functions.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:54321/functions/v1/launcher-api/v1/x && break; sleep 2; done
+          LAUNCHER_API_URL=http://127.0.0.1:54321/functions/v1/launcher-api pnpm --filter @vellum/launcher-api test
+      - if: failure()
+        run: cat /tmp/functions.log || true
 
       - name: Build do site
         run: pnpm --filter web build
@@ -53,3 +60,38 @@ jobs:
         run: pnpm --filter web e2e
         env:
           E2E_PROD: '1'
+
+  launcher:
+    # Gera o instalador do Windows (msi + exe). Baixe em Actions → execução → Artifacts.
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/launcher/src-tauri
+      - run: pnpm install --frozen-lockfile
+      - name: Testes do núcleo Rust (formato de assinatura igual ao da API)
+        working-directory: apps/launcher/src-tauri
+        run: cargo test
+      - name: Build do instalador
+        run: pnpm --filter launcher tauri build
+        env:
+          # Sem o secret, o Launcher aponta para o Supabase local (só serve para testar no PC).
+          VELLUM_API_URL: ${{ secrets.VELLUM_API_URL }}
+      - name: Nada sensível no app publicado
+        shell: bash
+        run: node tools/scan-build.mjs apps/launcher/dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vellum-launcher-windows
+          path: |
+            apps/launcher/src-tauri/target/release/bundle/msi/*.msi
+            apps/launcher/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

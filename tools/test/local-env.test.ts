@@ -26,3 +26,12 @@ test('a chave secreta vai só para tools/.env', () => {
   assert.match(files.web, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_A/)
   assert.match(files.tools, /SUPABASE_SECRET_KEY=sb_secret_B/)
 })
+
+test('a Edge Function local recebe chaves e um LAUNCHER_PENDING_KEY de 32 bytes', () => {
+  const files = envFiles({ url: 'http://127.0.0.1:54321', publishable: 'sb_publishable_A', secret: 'sb_secret_B' })
+  assert.match(files.functions, /VELLUM_SECRET_KEY=sb_secret_B/)
+  assert.match(files.functions, /VELLUM_PUBLISHABLE_KEY=sb_publishable_A/)
+  const key = /LAUNCHER_PENDING_KEY=(\S+)/.exec(files.functions)?.[1] ?? ''
+  assert.equal(Buffer.from(key, 'base64').length, 32)
+  assert.match(files.functions, /LAUNCHER_EMAIL_PEPPER=\S{16,}/)
+})

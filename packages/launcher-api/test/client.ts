@@ -25,7 +25,7 @@ export type CallOpts = {
 }
 
 /** Monta a requisição exatamente como o Launcher (núcleo Rust) monta. */
-export async function buildRequest(path: string, o: CallOpts = {}): Promise<Request> {
+export async function buildRequest(path: string, o: CallOpts = {}, base = 'https://api.vellum.test'): Promise<Request> {
   const method = o.method ?? (o.body === undefined ? 'GET' : 'POST')
   const body = o.body === undefined ? '' : JSON.stringify(o.body)
   const timestamp = o.timestamp ?? Math.floor(Date.now() / 1000)
@@ -39,5 +39,5 @@ export async function buildRequest(path: string, o: CallOpts = {}): Promise<Requ
     headers[SIGNING.sessionSignature] = await signWith(o.session.key, msg)
   }
   const sent = o.tamperBody ? body.replace('}', ',"x":1}') : body
-  return new Request(`https://api.vellum.test${path}`, { method, headers, body: method === 'GET' ? undefined : sent })
+  return new Request(`${base}${path}`, { method, headers, body: method === 'GET' ? undefined : sent })
 }

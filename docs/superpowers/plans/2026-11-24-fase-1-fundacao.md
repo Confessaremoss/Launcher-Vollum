@@ -492,3 +492,21 @@ Implementado em 2026-11-24. Revisão independente feita depois da implementaçã
 - `safeRedirect` resolve `..`/`.` como o navegador; `.env` com linha vazia não derruba o boot; `upgrade-insecure-requests` só com site em https; cadastro repetido não revela conta pendente; proxy renova a sessão antes do roteamento de idioma.
 
 **O que só roda no PC (sem rede neste ambiente)**: `pnpm install`, `tsc` do site e das ferramentas, `next build`, `supabase test db` com pgTAP real e os e2e. Aqui o banco foi validado num Postgres 16 com stub do Supabase e shim de pgTAP.
+
+---
+
+## Mudança de rumo (2026-11-24): a Fase 1 vira Launcher
+
+Pedido do Gabriel: "tem que ser um launcher". Decisões:
+
+- **Login dentro do Launcher, falando com uma API própria** (`packages/launcher-api` publicada pela Edge Function `launcher-api`). Mantém o D3: o app nunca recebe token do Supabase.
+  - Login com senha + MFA, sessão opaca de 15 min e refresh de 30 dias com rotação.
+  - Chave do dispositivo no TPM assina login/refresh; chave de sessão efêmera assina cada requisição (anti-replay por nonce, janela de 60s).
+  - Limite de tentativas por e-mail (5/15 min) e IP (30/15 min) no próprio banco, já que o Supabase só vê o IP da função.
+  - Ativar MFA pede a senha de novo e derruba as outras sessões.
+- **Site mínimo:** landing, planos, cadastro, confirmação de e-mail (sem sessão no site) e download. Saíram painel, login e MFA do site.
+- **Aproveitado da Fase 1:** banco, RLS (inclusive aal2 para quem tem MFA), auditoria, catálogo, ferramentas, tokens, contratos.
+- **Novo no banco:** `launcher_sessions`, `launcher_pending`, `launcher_nonces`, `launcher_login_attempts` (só service_role), unique `(user_id, public_key)` em `devices`, trigger que derruba as sessões ao revogar o dispositivo, RPCs `launcher_bump_pending` e `launcher_purge_expired` (só service_role).
+- **Instalador:** job `launcher` no CI (windows-latest) roda `cargo test` e gera `.msi` + `.exe`. `VELLUM_API_URL` (secret) define o servidor; sem ele, aponta para o Supabase local.
+
+**Não testado neste ambiente (sem rede):** compilação Rust/Tauri (a API NCrypt do crate `windows` 0.61 pode pedir ajuste de assinatura nas chamadas), Edge Function em Deno, build do Next e e2e. O núcleo da API (14 testes), o banco (10 arquivos pgTAP) e o formato de assinatura (vetor fixo compartilhado TS/Rust) foram testados aqui.

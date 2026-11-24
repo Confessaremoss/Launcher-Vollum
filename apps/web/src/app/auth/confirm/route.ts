@@ -1,4 +1,3 @@
-import { safeRedirect } from '@vellum/contracts'
 import type { EmailOtpType } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
 import { env } from '@/lib/security/server-env'
@@ -20,7 +19,6 @@ export function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams
   const tokenHash = p.get('token_hash') ?? ''
   const type = p.get('type') ?? ''
-  const next = safeRedirect(p.get('next'))
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VELLUM · Confirmar e-mail</title>
 <style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#000000;color:#E9E9E9;font-family:system-ui,sans-serif}
@@ -28,7 +26,7 @@ main{display:flex;flex-direction:column;gap:20px;align-items:center}p.brand{lett
 button{background:#ECD3B5;color:#000000;border:0;border-radius:8px;padding:12px 20px;font-size:15px;cursor:pointer}</style></head>
 <body><main><p class="brand">VELLUM</p><p>Confirme seu e-mail para ativar a conta.</p>
 <form method="post"><input type="hidden" name="token_hash" value="${esc(tokenHash)}"><input type="hidden" name="type" value="${esc(type)}">
-<input type="hidden" name="next" value="${esc(next)}"><button type="submit">Confirmar e-mail</button></form></main></body></html>`
+<button type="submit">Confirmar e-mail</button></form></main></body></html>`
   return new NextResponse(html, {
     headers: {
       'content-type': 'text/html; charset=utf-8',
@@ -42,12 +40,15 @@ export async function POST(request: NextRequest) {
   const form = await request.formData()
   const tokenHash = form.get('token_hash')
   const type = form.get('type')
-  const next = safeRedirect(typeof form.get('next') === 'string' ? (form.get('next') as string) : null)
   const base = env.NEXT_PUBLIC_SITE_URL
   if (typeof tokenHash === 'string' && tokenHash && typeof type === 'string' && TYPES.includes(type as EmailOtpType)) {
     const supabase = await createServerSupabase()
     const { error } = await supabase.auth.verifyOtp({ type: type as EmailOtpType, token_hash: tokenHash })
-    if (!error) return NextResponse.redirect(new URL(next, base), 303)
+    if (!error) {
+      // A conta é usada pelo Launcher; o site não mantém sessão.
+      await supabase.auth.signOut()
+      return NextResponse.redirect(new URL('/conta-confirmada', base), 303)
+    }
   }
-  return NextResponse.redirect(new URL('/login?erro=link', base), 303)
+  return NextResponse.redirect(new URL('/cadastro?erro=link', base), 303)
 }

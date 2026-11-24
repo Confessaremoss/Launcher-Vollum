@@ -38,7 +38,11 @@ fn now_secs() -> u64 {
 
 impl Api {
     pub fn new() -> Result<Self, ApiError> {
-        let base = option_env!("VELLUM_API_URL").unwrap_or("http://127.0.0.1:54321/functions/v1/launcher-api").trim_end_matches('/').to_string();
+        let base = option_env!("VELLUM_API_URL")
+            .filter(|s| !s.is_empty())
+            .unwrap_or("http://127.0.0.1:54321/functions/v1/launcher-api")
+            .trim_end_matches('/')
+            .to_string();
         let local = base.starts_with("http://127.0.0.1") || base.starts_with("http://localhost");
         if !base.starts_with("https://") && !local {
             return Err(ApiError::local("api_insegura"));
