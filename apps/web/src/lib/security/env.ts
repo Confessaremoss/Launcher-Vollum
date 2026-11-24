@@ -25,7 +25,9 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
       throw new Error(`${name} parece um segredo e seria publicado no bundle`)
     }
   }
-  const env = Schema.parse(raw)
+  // Linha vazia no .env ("CHAVE=") conta como ausente.
+  const present = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined && v !== ''))
+  const env = Schema.parse(present)
   // Build de produção rodando na própria máquina (next start em localhost) é tratado como local.
   const local = isLocalHost(env.NEXT_PUBLIC_SITE_URL)
   if (env.NODE_ENV === 'production' && !local) {

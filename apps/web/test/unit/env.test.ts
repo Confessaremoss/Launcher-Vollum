@@ -42,3 +42,7 @@ test('build de produção local (localhost) não exige https nem Turnstile', () 
 test('produção num domínio real com Supabase local é recusada', () => {
   assert.throws(() => parseEnv({ ...valid, NODE_ENV: 'production', NEXT_PUBLIC_SITE_URL: 'https://vellum.app', NEXT_PUBLIC_TURNSTILE_SITE_KEY: 'k' }), /https/)
 })
+
+test('variável vazia (como no .env.example) conta como ausente', () => {
+  assert.equal(parseEnv({ ...valid, NEXT_PUBLIC_TURNSTILE_SITE_KEY: '' }).NEXT_PUBLIC_TURNSTILE_SITE_KEY, undefined)
+})

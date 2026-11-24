@@ -10,7 +10,7 @@ function directives(csp: string): Map<string, string> {
 }
 
 test('produção: script só com nonce, sem unsafe-inline/eval', () => {
-  const d = directives(buildCsp('abc', { dev: false, supabaseUrl: 'https://api.vellum.app' }))
+  const d = directives(buildCsp('abc', { dev: false, https: true, supabaseUrl: 'https://api.vellum.app' }))
   assert.equal(d.get('script-src'), "'self' 'nonce-abc' 'strict-dynamic' https://challenges.cloudflare.com")
   assert.equal(d.get('frame-ancestors'), "'none'")
   assert.equal(d.get('object-src'), "'none'")
@@ -21,7 +21,7 @@ test('produção: script só com nonce, sem unsafe-inline/eval', () => {
   assert.ok(d.has('upgrade-insecure-requests'))
 })
 test('desenvolvimento libera eval (React dev) e não força https', () => {
-  const csp = buildCsp('abc', { dev: true, supabaseUrl: 'http://127.0.0.1:54321' })
+  const csp = buildCsp('abc', { dev: true, https: false, supabaseUrl: 'http://127.0.0.1:54321' })
   assert.match(directives(csp).get('script-src') ?? '', /'unsafe-eval'/)
   assert.ok(!directives(csp).has('upgrade-insecure-requests'))
 })
@@ -29,4 +29,10 @@ test('nonce é aleatório e base64', () => {
   const a = newNonce(); const b = newNonce()
   assert.notEqual(a, b)
   assert.match(a, /^[A-Za-z0-9+/]{22,}={0,2}$/)
+})
+
+test('build de produção em http (localhost) não pede upgrade para https', () => {
+  const csp = buildCsp('abc', { dev: false, https: false, supabaseUrl: 'http://127.0.0.1:54321' })
+  assert.ok(!directives(csp).has('upgrade-insecure-requests'))
+  assert.doesNotMatch(directives(csp).get('script-src') ?? '', /unsafe-eval/)
 })

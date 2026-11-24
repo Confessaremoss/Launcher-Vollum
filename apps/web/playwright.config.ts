@@ -10,7 +10,8 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   reporter: [['list']],
-  use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure' },
+  // pt-BR: o next-intl detecta o idioma do navegador e os testes procuram os textos em português.
+  use: { baseURL: 'http://localhost:3000', locale: 'pt-BR', trace: 'retain-on-failure' },
   webServer: {
     command: prod ? 'pnpm build && pnpm start' : 'pnpm dev',
     url: 'http://localhost:3000',

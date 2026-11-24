@@ -1,5 +1,6 @@
 /** Content-Security-Policy com nonce por requisição. Montado no proxy.ts. */
-export type CspOptions = { dev: boolean; supabaseUrl: string }
+/** https: o site é servido por https (só então pede upgrade das requisições). */
+export type CspOptions = { dev: boolean; https: boolean; supabaseUrl: string }
 
 const TURNSTILE = 'https://challenges.cloudflare.com'
 
@@ -9,7 +10,7 @@ export function newNonce(): string {
   return btoa(String.fromCharCode(...bytes))
 }
 
-export function buildCsp(nonce: string, { dev, supabaseUrl }: CspOptions): string {
+export function buildCsp(nonce: string, { dev, https, supabaseUrl }: CspOptions): string {
   const script = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", TURNSTILE]
   if (dev) script.push("'unsafe-eval'")
   const directives: Array<[string, string[]]> = [
@@ -26,6 +27,6 @@ export function buildCsp(nonce: string, { dev, supabaseUrl }: CspOptions): strin
     ['form-action', ["'self'"]],
   ]
   const parts = directives.map(([name, values]) => `${name} ${values.join(' ')}`)
-  if (!dev) parts.push('upgrade-insecure-requests')
+  if (https) parts.push('upgrade-insecure-requests')
   return parts.join('; ')
 }

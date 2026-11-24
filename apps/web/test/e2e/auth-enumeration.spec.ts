@@ -1,15 +1,22 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { submitAction } from './helpers/actions'
 import { createConfirmedUser, PASSWORD, uniqueEmail } from './helpers/admin'
-import { login } from './helpers/auth'
 
-test('login não revela se o e-mail existe', async ({ page }) => {
+async function tryLogin(page: Page, email: string, password: string) {
+  await page.goto('/login')
+  await page.getByLabel('E-mail').fill(email)
+  await page.getByLabel('Senha').fill(password)
+  const res = await submitAction(page, () => page.getByRole('button', { name: 'Entrar' }).click())
+  await expect(page.getByRole('alert')).toBeVisible()
+  return { status: res.status(), text: await page.getByRole('alert').textContent() }
+}
+
+test('login não revela se o e-mail existe (mesmo texto e mesmo status)', async ({ page }) => {
   const user = await createConfirmedUser('enum')
-  await login(page, uniqueEmail('ninguem'), PASSWORD)
-  const unknown = await page.getByRole('alert').textContent()
-  await login(page, user.email, 'Senha-Errada-999')
-  const wrong = await page.getByRole('alert').textContent()
-  expect(unknown).toBeTruthy()
-  expect(wrong).toBe(unknown)
+  const unknown = await tryLogin(page, uniqueEmail('ninguem'), PASSWORD)
+  const wrong = await tryLogin(page, user.email, 'Senha-Errada-999')
+  expect(unknown.text).toBeTruthy()
+  expect(wrong).toEqual(unknown)
 })
 
 test('cadastro com e-mail já usado dá a mesma resposta', async ({ page }) => {

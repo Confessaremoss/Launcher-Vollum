@@ -454,10 +454,41 @@ Esta task não tem código. Ela cria contas e custos, então só você pode faze
 - [ ] Em Auth: ligar a confirmação de e-mail, o MFA TOTP e o CAPTCHA Turnstile (site key e secret da Cloudflare). Configurar a URL do site e os redirects.
 - [ ] Ativar passkey ou chave física no GitHub, no Supabase e na Cloudflare.
 - [ ] `supabase link` em cada projeto, depois `supabase db push`. Rodar `supabase test db --linked` no staging.
-- [ ] Criar o repositório **privado** e ligar o CI.
+- [ ] Criar o repositório **privado** e ligar o CI. Se o repositório for de uma **organização** no GitHub, o gitleaks-action exige `GITLEAKS_LICENSE` (grátis para conta pessoal).
+- [ ] **Limites de taxa do Auth:** login, cadastro e MFA são chamados pelo servidor Next, então o Supabase vê o IP do servidor, não o da pessoa. Antes de abrir ao público: confirmar como o projeto trata o IP do cliente, ajustar `[auth.rate_limit]` e pôr limite por IP na borda (WAF da hospedagem). Sem isso, um atacante esgota o limite para todos.
+- [ ] Fixar as GitHub Actions por SHA de commit (hoje estão por tag).
 
 ---
 
 ## Fora desta fase (YAGNI)
 
 `launcher_sessions`, `/connect`, API do Launcher e tickets (Fase 2). `projects`/`presets` (Fase 7). Stripe e `stripe_events` (Fase 7). App de admin (Fase 7). Hospedagem do site em produção, que será decidida antes do deploy.
+
+---
+
+## Execução (2026-11-24): desvios do plano e decisões
+
+Implementado em 2026-11-24. Revisão independente feita depois da implementação; os achados abaixo foram corrigidos.
+
+**Decisões tomadas na execução**
+- **Testes unitários com `node:test`** (Node 24 roda TypeScript direto), não Vitest: uma dependência a menos e roda sem instalar nada.
+- **MFA exigido também no RLS** (migration `…006_mfa_rls.sql`, teste `07_mfa`): quem tem fator verificado só vê e altera os próprios dados com sessão aal2, mesmo chamando a API do Supabase direto. Para isso `authenticated` tem `USAGE` no schema `private`, mas só executa `private.mfa_ok()` (teste `08_functions`).
+- **Catálogo de produtos na migration** (vale em todos os ambientes), não no seed. Usuário de desenvolvimento por `tools/src/seed-dev.ts` (API admin), não por SQL em `auth.users`.
+- **Produto desativado continua visível para quem já o possui** (o plano antigo não some do painel).
+- **Senha do cadastro** exige minúscula, maiúscula e dígito, espelhando `password_requirements` do Supabase.
+- **Ativação de MFA em `/painel/seguranca`** (precisa de login), desafio em `/mfa`.
+- Caminhos: env em `src/lib/security/env.ts`, actions em `src/lib/auth/actions.ts` e `src/lib/devices/actions.ts`; sem cliente Supabase de navegador (tudo por server action).
+- `parseEnv` trata build de produção em `localhost` como local (sem exigir https/Turnstile).
+- `tools/local-env.mjs` gera `apps/web/.env.local` e `tools/.env` a partir de `supabase status`, achando as chaves pelo formato.
+
+**Corrigido depois da revisão**
+- O site decidia "tem MFA?" pelos fatores guardados no cookie (o cliente controla). Agora vem de `getUser()` (servidor) e, no login, da resposta do servidor.
+- O layout do painel redirecionava antes da página e perdia o `next`. Agora só as páginas redirecionam.
+- E2E rodavam com navegador em inglês; agora `locale: 'pt-BR'`. O teste de MFA agora reenvia de verdade uma server action gravada numa sessão aal2 dentro da sessão aal1, e confere o redirect sem seguir.
+- Funções novas nasciam executáveis por PUBLIC (o revoke por schema não pega o padrão global). Corrigido com revoke global e teste.
+- A chave secreta conseguia forjar linha no `audit_log`; agora só os triggers inserem.
+- Turnstile com renderização explícita e reset a cada tentativa (o token vale uma vez; antes quebrava na 2ª tentativa e na navegação pelo cliente).
+- `/auth/confirm` só consome o token no POST (scanners de e-mail não queimam o link) e só aceita tipos de confirmação de e-mail.
+- `safeRedirect` resolve `..`/`.` como o navegador; `.env` com linha vazia não derruba o boot; `upgrade-insecure-requests` só com site em https; cadastro repetido não revela conta pendente; proxy renova a sessão antes do roteamento de idioma.
+
+**O que só roda no PC (sem rede neste ambiente)**: `pnpm install`, `tsc` do site e das ferramentas, `next build`, `supabase test db` com pgTAP real e os e2e. Aqui o banco foi validado num Postgres 16 com stub do Supabase e shim de pgTAP.

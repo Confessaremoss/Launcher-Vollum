@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { submitAction } from './helpers/actions'
 import { addDevice, admin, createConfirmedUser, deviceName, grant } from './helpers/admin'
 import { login } from './helpers/auth'
 
@@ -29,25 +30,29 @@ test('renomear e revogar dispositivo; nome inválido e dispositivo alheio não m
   await login(page, user.email, undefined, '/painel/dispositivos')
   const row = page.locator('section', { has: page.getByTestId(`device-${mine}`) })
 
-  await row.getByLabel('Renomear').fill('Estúdio')
-  await row.getByRole('button', { name: 'Renomear' }).click()
+  const renameTo = async (name: string) => {
+    await row.getByLabel('Renomear').fill(name)
+    await submitAction(page, () => row.getByRole('button', { name: 'Renomear' }).click())
+  }
+
+  await renameTo('Estúdio')
   await expect(row.getByTestId('device-name')).toHaveText('Estúdio')
 
-  await row.getByLabel('Renomear').fill('x'.repeat(41))
-  await row.getByRole('button', { name: 'Renomear' }).click()
+  await renameTo('x'.repeat(41))
   await expect(row.getByRole('alert')).toBeVisible()
   expect(await deviceName(mine)).toBe('Estúdio')
 
-  // Formulário adulterado apontando para o dispositivo de outra pessoa.
+  // Formulário adulterado apontando para o dispositivo de outra pessoa (página recarregada: sem alerta antigo).
+  await page.reload()
+  await expect(row.getByRole('alert')).toHaveCount(0)
   await row.locator('input[name="deviceId"]').first().evaluate((el, id) => ((el as HTMLInputElement).value = id), theirs)
-  await row.getByLabel('Renomear').fill('roubado')
-  await row.getByRole('button', { name: 'Renomear' }).click()
+  await renameTo('roubado')
   await expect(row.getByRole('alert')).toBeVisible()
   expect(await deviceName(theirs)).toBe('PC do outro')
 
   await page.reload()
   const fresh = page.locator('section', { has: page.getByTestId(`device-${mine}`) })
-  await fresh.getByRole('button', { name: 'Revogar' }).click()
+  await submitAction(page, () => fresh.getByRole('button', { name: 'Revogar' }).click())
   await expect(fresh.getByTestId('device-revoked')).toBeVisible()
   await expect(fresh.getByRole('button', { name: 'Renomear' })).toHaveCount(0)
   const { data } = await admin.from('devices').select('revoked_at').eq('id', mine).single()

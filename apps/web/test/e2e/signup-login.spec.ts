@@ -12,6 +12,8 @@ test('cadastro, confirmação por e-mail, login e redirect seguro', async ({ pag
   await expect(page.getByRole('status')).toContainText('enviamos um link')
 
   await page.goto(await confirmationLink(email))
+  // Abrir o link não consome o token (scanners de e-mail); só o botão confirma.
+  await page.getByRole('button', { name: 'Confirmar e-mail' }).click()
   await expect(page).toHaveURL(/\/painel$/)
   await expect(page.getByTestId('plan')).toHaveText('FREE')
 

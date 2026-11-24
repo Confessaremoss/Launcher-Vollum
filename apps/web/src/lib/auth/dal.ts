@@ -7,7 +7,8 @@ import { decideAccess, type AccessDecision, type Aal, type Viewer } from './acce
 
 /**
  * Camada de acesso: toda página e toda server action do painel chama requireViewer() antes de ler ou escrever.
- * A identidade vem de getClaims() (JWT verificado), nunca de getSession() nem de user_metadata.
+ * A identidade e o nível (aal) vêm de getClaims() (JWT verificado); se há MFA ativo vem de getUser() (servidor).
+ * Nunca getSession(), user_metadata nem os fatores guardados no cookie.
  * O banco reforça a mesma regra (RLS exige aal2 para quem tem MFA).
  */
 export const getAccess = cache(async (): Promise<AccessDecision> => {
@@ -15,14 +16,19 @@ export const getAccess = cache(async (): Promise<AccessDecision> => {
   const { data, error } = await supabase.auth.getClaims()
   const claims = data?.claims
   if (error || !claims?.sub) return { kind: 'anon' }
-  const level = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+  // Se o usuário tem MFA vem do servidor (getUser valida na rede), nunca do objeto user guardado no cookie.
+  const { data: userData, error: userError } = await supabase.auth.getUser()
+  const user = userData?.user
+  if (user && user.id !== claims.sub) return { kind: 'anon' }
+  const nextLevel: Aal | null =
+    userError || !user ? null : user.factors?.some((f) => f.status === 'verified') ? 'aal2' : 'aal1'
   return decideAccess({
     claims: {
       sub: claims.sub,
       email: typeof claims.email === 'string' ? claims.email : undefined,
       aal: typeof claims.aal === 'string' ? claims.aal : undefined,
     },
-    nextLevel: level.error ? null : ((level.data.nextLevel as Aal | null) ?? null),
+    nextLevel,
   })
 })
 

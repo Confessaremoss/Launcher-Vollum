@@ -24,6 +24,8 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   })
   if (error?.code === 'weak_password') return { error: 'senha_fraca' }
   if (error?.code === 'captcha_failed') return { error: 'captcha' }
+  // Limite de reenvio de e-mail revelaria que o cadastro existe e está pendente: mesma resposta de sucesso.
+  if (error?.code?.startsWith('over_email')) return { info: 'verifique_email' }
   if (error?.code?.startsWith('over_')) return { error: 'muitas_tentativas' }
   return { info: 'verifique_email' }
 }
@@ -33,17 +35,15 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   const parsed = SignInInput.safeParse({ email: field(form, 'email'), password: field(form, 'password') })
   if (!parsed.success) return { error: 'credenciais_invalidas' }
   const supabase = await createServerSupabase()
-  const { error } = await supabase.auth.signInWithPassword({ ...parsed.data, options: { captchaToken: captchaToken(form) } })
-  if (error) {
-    if (error.code === 'captcha_failed') return { error: 'captcha' }
-    if (error.code?.startsWith('over_')) return { error: 'muitas_tentativas' }
+  const { data, error } = await supabase.auth.signInWithPassword({ ...parsed.data, options: { captchaToken: captchaToken(form) } })
+  if (error || !data.user) {
+    if (error?.code === 'captcha_failed') return { error: 'captcha' }
+    if (error?.code?.startsWith('over_')) return { error: 'muitas_tentativas' }
     return { error: 'credenciais_invalidas' }
   }
   const next = safeRedirect(field(form, 'next'))
-  const level = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-  if (level.error || (level.data.nextLevel === 'aal2' && level.data.currentLevel !== 'aal2')) {
-    return go(`/mfa?next=${encodeURIComponent(next)}`)
-  }
+  // Fatores vêm da resposta do servidor ao login (não do cookie).
+  if (data.user.factors?.some((f) => f.status === 'verified')) return go(`/mfa?next=${encodeURIComponent(next)}`)
   return go(next)
 }
 

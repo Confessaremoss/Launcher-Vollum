@@ -3,11 +3,13 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui'
 import { Link } from '@/i18n/navigation'
 import { signOut } from '@/lib/auth/actions'
-import { requireViewer } from '@/lib/auth/dal'
+import { getViewer } from '@/lib/auth/dal'
 
-// O layout não protege as páginas sozinho (renderizam em paralelo): cada página chama requireViewer().
+// Quem protege é cada página (requireViewer com o próprio caminho, para o login voltar ao lugar certo).
+// O layout não redireciona: sem viewer, só repassa a página, que redireciona.
 export default async function PainelLayout({ children }: { children: ReactNode }) {
-  await requireViewer()
+  const viewer = await getViewer()
+  if (!viewer) return <>{children}</>
   const t = await getTranslations('panel')
   return (
     <div className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-8 px-6 py-10">
