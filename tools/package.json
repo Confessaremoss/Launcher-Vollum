@@ -1,0 +1,16 @@
+{
+  "name": "@vellum/tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "grant-plan": "node src/grant-plan-cli.ts",
+    "seed-dev": "node src/seed-dev.ts",
+    "scan-build": "node scan-build.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.80.0"
+  }
+}

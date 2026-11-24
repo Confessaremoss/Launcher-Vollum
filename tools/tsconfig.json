@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "types": ["node"], "allowJs": true, "checkJs": true },
+  "include": ["src", "test", "scan-build.mjs"],
+  "exclude": ["test/fixtures"]
+}

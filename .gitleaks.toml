@@ -1,0 +1,7 @@
+# gitleaks: regras padrão + exceção só para os segredos FALSOS usados nos testes do scan-build.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "fixtures falsos do scan-build"
+paths = ['''^tools/test/fixtures/sujo/''']
