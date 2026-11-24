@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # TODO(segurança): fixar cada action por SHA de commit, não por tag.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Segredos no histórico (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Tipos e testes unitários
+        run: pnpm verify
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase start
+      - name: RLS e permissões (pgTAP)
+        run: supabase test db
+      - name: Ambiente local (chaves do Supabase do runner, descartáveis)
+        run: node tools/local-env.mjs
+      - name: Integração das ferramentas
+        run: pnpm --filter @vellum/tools test
+
+      - name: Build do site
+        run: pnpm --filter web build
+      - name: Nada sensível nos arquivos publicados
+        run: node tools/scan-build.mjs apps/web/.next/static apps/web/public
+
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: E2E (build de produção)
+        run: pnpm --filter web e2e
+        env:
+          E2E_PROD: '1'

@@ -1,0 +1,8 @@
+@import "tailwindcss";
+@import "@vellum/ui/tokens.css";
+
+@layer base {
+  html { background: var(--color-black); color: var(--color-silver); }
+  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  ::selection { background: color-mix(in srgb, var(--color-champagne) 35%, transparent); }
+}

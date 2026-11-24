@@ -56,3 +56,8 @@ verify_enabled = true
 enabled = false
 provider = "turnstile"
 secret = "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
+
+# Link de confirmação aponta para o site (token_hash), funcionando em qualquer navegador.
+[auth.email.template.confirmation]
+subject = "Confirme seu e-mail no VELLUM"
+content_path = "./supabase/templates/confirmation.html"

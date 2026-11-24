@@ -12,5 +12,9 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.80.0"
+  },
+  "exports": {
+    "./admin-client": "./src/admin-client.ts",
+    "./grant-plan": "./src/grant-plan.ts"
   }
 }
