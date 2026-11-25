@@ -126,7 +126,8 @@
     "mfaCode": "Código de 6 dígitos do autenticador",
     "verify": "Verificar",
     "info": {
-      "verifique_email": "Se o e-mail puder ser cadastrado, enviamos um link de confirmação. Verifique sua caixa de entrada."
+      "verifique_email": "Se o e-mail puder ser cadastrado, enviamos um link de confirmação. Verifique sua caixa de entrada.",
+      "senha_trocada": "Senha trocada."
     },
     "errors": {
       "credenciais_invalidas": "E-mail ou senha inválidos, ou e-mail ainda não confirmado.",
@@ -136,7 +137,10 @@
       "muitas_tentativas": "Muitas tentativas. Aguarde alguns minutos.",
       "codigo_invalido": "Código inválido ou expirado.",
       "mfa_ja_ativo": "A verificação em duas etapas já está ativa.",
-      "falha_mfa": "Não foi possível iniciar a ativação. Tente de novo."
+      "falha_mfa": "Não foi possível iniciar a ativação. Tente de novo.",
+      "senhas_diferentes": "As senhas não são iguais.",
+      "mesma_senha": "A nova senha precisa ser diferente da atual.",
+      "falha": "Não foi possível trocar a senha. Entre de novo e tente outra vez."
     }
   },
   "panel": {

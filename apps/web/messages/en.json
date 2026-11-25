@@ -126,7 +126,8 @@
     "mfaCode": "6-digit code from your authenticator",
     "verify": "Verify",
     "info": {
-      "verifique_email": "If the email can be registered, we sent a confirmation link. Check your inbox."
+      "verifique_email": "If the email can be registered, we sent a confirmation link. Check your inbox.",
+      "senha_trocada": "Password changed."
     },
     "errors": {
       "credenciais_invalidas": "Invalid email or password, or email not confirmed yet.",
@@ -136,7 +137,10 @@
       "muitas_tentativas": "Too many attempts. Wait a few minutes.",
       "codigo_invalido": "Invalid or expired code.",
       "mfa_ja_ativo": "Two-step verification is already on.",
-      "falha_mfa": "Could not start enrollment. Try again."
+      "falha_mfa": "Could not start enrollment. Try again.",
+      "senhas_diferentes": "Passwords don't match.",
+      "mesma_senha": "The new password must differ from the current one.",
+      "falha": "Could not change the password. Sign in again and retry."
     }
   },
   "panel": {
