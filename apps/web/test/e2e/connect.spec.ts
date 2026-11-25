@@ -58,6 +58,6 @@ test('o Launcher pede, a pessoa aprova no site e o Launcher entra', async ({ pag
 test('código errado mostra erro e não aprova nada', async ({ page }) => {
   const user = await createConfirmedUser('connect-bad')
   await login(page, user.email, undefined, '/connect?code=BCDF-GHJK')
-  await expect(page.getByRole('alert')).toContainText('Código inválido')
+  await expect(page.locator('#conteudo').getByRole('alert')).toContainText('Código inválido')
   await expect(page.getByRole('button', { name: 'Aprovar' })).toHaveCount(0)
 })

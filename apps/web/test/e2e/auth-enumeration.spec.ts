@@ -7,8 +7,8 @@ async function tryLogin(page: Page, email: string, password: string) {
   await page.getByLabel('E-mail').fill(email)
   await page.getByLabel('Senha').fill(password)
   const res = await submitAction(page, () => page.getByRole('button', { name: 'Entrar' }).click())
-  await expect(page.getByRole('alert')).toBeVisible()
-  return { status: res.status(), text: await page.getByRole('alert').textContent() }
+  await expect(page.locator('#conteudo').getByRole('alert')).toBeVisible()
+  return { status: res.status(), text: await page.locator('#conteudo').getByRole('alert').textContent() }
 }
 
 test('login não revela se o e-mail existe (mesmo texto e mesmo status)', async ({ page }) => {
