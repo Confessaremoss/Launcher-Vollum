@@ -37,3 +37,6 @@ export function Badge({ children, tone = 'wine' }: { children: ReactNode; tone?:
   const look = tone === 'wine' ? 'border-wine bg-wine text-sand' : tone === 'beige' ? 'border-sand/30 bg-sand/15 text-sand' : 'border-ink/15 text-ink/50'
   return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.14em] ${look}`}>{children}</span>
 }
+
+// Controles compactos reexportados para as telas do estúdio.
+export { Section, SmallButton, Text, Pick, Toggle } from '../animator/controls'
