@@ -2,7 +2,7 @@
 // verify_jwt = false (config.toml): o Launcher não usa JWT do Supabase; cada requisição dele é assinada (ver @vellum/contracts/signing).
 // As rotas /v1/connect/lookup e /v1/connect/approve são chamadas pelo site com o JWT da pessoa logada, validado aqui (getUser).
 import { createClient } from '@supabase/supabase-js'
-import { createLauncherApi } from '@vellum/launcher-api'
+import { clientIp, createLauncherApi } from '@vellum/launcher-api'
 import { supabaseAuth, supabaseStore } from './adapters.ts'
 
 function key(jsonEnv: string, single: string): string {
@@ -22,6 +22,9 @@ if (!secretKey.startsWith('sb_secret_')) throw new Error('use a chave nova (sb_s
 const siteUrl = Deno.env.get('VELLUM_SITE_URL')
 if (!siteUrl) throw new Error('falta VELLUM_SITE_URL (endereço do site, para o link de aprovação)')
 
+// Proxies confiáveis depois do cliente no x-forwarded-for (calibrar em staging; 0 = último valor).
+const trustedHops = Number(Deno.env.get('LAUNCHER_TRUSTED_PROXY_HOPS') ?? '0')
+
 const admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } })
 
 const api = await createLauncherApi({
@@ -35,6 +38,5 @@ Deno.serve(async (req) => {
   const u = new URL(req.url)
   const i = u.pathname.indexOf('/launcher-api')
   u.pathname = i >= 0 ? u.pathname.slice(i + '/launcher-api'.length) || '/' : u.pathname
-  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0]?.trim() || 'desconhecido'
-  return api(new Request(u, req), { ip })
+  return api(new Request(u, req), { ip: clientIp(req.headers, trustedHops) })
 })

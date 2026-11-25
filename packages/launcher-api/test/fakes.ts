@@ -1,5 +1,5 @@
 import type { EntitlementRow } from '@vellum/contracts'
-import type { AuthPort, ConnectRecord, DeviceRecord, NewConnect, NewSession, SessionRecord, SiteUser, StorePort } from '../src/ports.ts'
+import type { AuthPort, ConnectLimits, ConnectRecord, ConsumeResult, DeviceRecord, NewConnect, NewSession, NewSessionTokens, SessionRecord, SiteUser, StorePort } from '../src/ports.ts'
 
 type FakeUser = { id: string; email: string; mfa: boolean }
 
@@ -29,17 +29,18 @@ export class FakeAuth implements AuthPort {
 
 type Dev = DeviceRecord & { userId: string; publicKey: string }
 type Sess = NewSession & { id: string; revoked: boolean }
-type Conn = ConnectRecord & { deviceCodeHash: string }
+type Conn = ConnectRecord & { deviceCodeHash: string; approvalHash: string | null }
 
 export class FakeStore implements StorePort {
   devices: Dev[] = []
   sessions: Sess[] = []
   connects: Conn[] = []
   nonces = new Set<string>()
+  siteAttempts: Array<{ userId: string; ok: boolean; at: number }> = []
   entitlements = new Map<string, EntitlementRow[]>()
   now = () => Date.now()
 
-  async upsertDevice(userId: string, publicKey: string, name: string, tpm: boolean) {
+  private upsertDevice(userId: string, publicKey: string, name: string, tpm: boolean) {
     let d = this.devices.find((x) => x.userId === userId && x.publicKey === publicKey)
     if (!d) {
       d = { id: crypto.randomUUID(), userId, publicKey, name, tpm, createdAt: new Date().toISOString(), lastSeenAt: null, revoked: false }
@@ -51,7 +52,7 @@ export class FakeStore implements StorePort {
     const d = this.devices.find((x) => x.id === id)
     if (d) d.lastSeenAt = at.toISOString()
   }
-  async createSession(s: NewSession) {
+  private createSession(s: NewSession) {
     const id = crypto.randomUUID()
     this.sessions.push({ ...s, id, revoked: false })
     return id
@@ -77,22 +78,19 @@ export class FakeStore implements StorePort {
   async revokeSession(id: string) {
     this.sessions.find((s) => s.id === id)!.revoked = true
   }
-  async revokeSessionsOfDevice(deviceId: string) {
-    for (const s of this.sessions) if (s.deviceId === deviceId) s.revoked = true
-  }
   async useNonce(scope: string, nonce: string) {
     const k = `${scope}|${nonce}`
     if (this.nonces.has(k)) return false
     this.nonces.add(k)
     return true
   }
-  async createConnect(c: NewConnect) {
-    if (this.connects.some((x) => x.userCode === c.userCode)) return false
-    this.connects.push({ ...c, id: crypto.randomUUID(), status: 'pending', userId: null, approvedAal: null, createdAt: this.now() })
-    return true
-  }
-  async countConnectsFromIp(ip: string, since: Date) {
-    return this.connects.filter((c) => c.requesterIp === ip && c.createdAt >= since.getTime()).length
+  async createConnect(c: NewConnect, limits: ConnectLimits) {
+    const since = limits.since.getTime()
+    if (c.requesterIp && this.connects.filter((x) => x.requesterIp === c.requesterIp && x.createdAt >= since).length >= limits.maxPerIp) return 'limit' as const
+    if (this.connects.filter((x) => x.devicePublicKey === c.devicePublicKey && x.createdAt >= since).length >= limits.maxPerKey) return 'limit' as const
+    if (this.connects.some((x) => x.userCode === c.userCode)) return 'collision' as const
+    this.connects.push({ ...c, id: crypto.randomUUID(), status: 'pending', userId: null, approvedAal: null, approvalHash: null, createdAt: this.now(), decidedAt: null })
+    return 'ok' as const
   }
   async findConnectByDeviceCodeHash(h: string) {
     return this.connects.find((c) => c.deviceCodeHash === h) ?? null
@@ -100,19 +98,33 @@ export class FakeStore implements StorePort {
   async findConnectByUserCode(code: string) {
     return this.connects.find((c) => c.userCode === code) ?? null
   }
-  async decideConnect(id: string, d: { userId: string; approve: boolean; aal: 'aal1' | 'aal2' }) {
-    const c = this.connects.find((x) => x.id === id && x.status === 'pending')
+  async decideConnect(id: string, d: { userId: string; approve: boolean; aal: 'aal1' | 'aal2'; approvalHash: string | null }) {
+    const c = this.connects.find((x) => x.id === id && x.status === 'pending' && x.expiresAt > this.now())
     if (!c) return false
     c.status = d.approve ? 'approved' : 'denied'
     c.userId = d.userId
     c.approvedAal = d.aal
+    c.approvalHash = d.approvalHash
+    c.decidedAt = this.now()
     return true
   }
-  async consumeConnect(id: string) {
-    const c = this.connects.find((x) => x.id === id && x.status === 'approved')
-    if (!c) return false
+  // Espelha public.launcher_consume_connect (testado em 11_launcher_connect_rpc.test.sql).
+  async consumeConnect(id: string, approvalHash: string, t: NewSessionTokens, decidedAfter: Date): Promise<ConsumeResult> {
+    const c = this.connects.find((x) => x.id === id)
+    if (!c || c.status !== 'approved' || c.approvalHash !== approvalHash) return { status: 'invalid' }
+    if ((c.decidedAt ?? 0) < decidedAfter.getTime()) return { status: 'expired' }
     c.status = 'consumed'
-    return true
+    const dev = this.upsertDevice(c.userId!, c.devicePublicKey, c.deviceName, c.tpm)
+    if (dev.revoked) return { status: 'revoked' }
+    for (const s of this.sessions) if (s.deviceId === dev.id) s.revoked = true
+    this.createSession({ userId: c.userId!, deviceId: dev.id, aal: c.approvedAal!, ...t })
+    return { status: 'ok', userId: c.userId!, deviceId: dev.id, aal: c.approvedAal! }
+  }
+  async recordSiteAttempt(userId: string, ok: boolean) {
+    this.siteAttempts.push({ userId, ok, at: this.now() })
+  }
+  async countSiteFailures(userId: string, since: Date) {
+    return this.siteAttempts.filter((a) => a.userId === userId && !a.ok && a.at >= since.getTime()).length
   }
   async listEntitlements(userId: string) {
     return this.entitlements.get(userId) ?? []

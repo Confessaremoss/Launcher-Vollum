@@ -26,11 +26,20 @@ async function setup(now = () => new Date()) {
 type Ctx = Awaited<ReturnType<typeof setup>>
 
 async function start(ctx: Ctx, device: Key, extra: Partial<CallOpts> = {}) {
-  return ctx.call('/v1/connect/start', { device, body: { deviceName: 'PC do Gabriel', tpm: true, devicePublicKey: device.pub }, ...extra })
+  return ctx.call('/v1/connect/start', { device, body: { deviceName: 'PC do Gabriel', tpm: true, devicePublicKey: device.pub, loopbackPort: 51234 }, ...extra })
 }
 
-async function poll(ctx: Ctx, device: Key, deviceCode: string, session: Key, extra: Partial<CallOpts> = {}) {
-  return ctx.call('/v1/connect/poll', { device, body: { deviceCode, devicePublicKey: device.pub, sessionPublicKey: session.pub }, ...extra })
+async function poll(ctx: Ctx, device: Key, deviceCode: string, session: Key, extra: Partial<CallOpts> = {}, approvalToken?: string) {
+  const body = { deviceCode, devicePublicKey: device.pub, sessionPublicKey: session.pub, ...(approvalToken ? { approvalToken } : {}) }
+  return ctx.call('/v1/connect/poll', { device, body, ...extra })
+}
+
+/** Token que o site manda para o loopback do PC que aprovou (http://127.0.0.1:<porta>/callback?token=…). */
+function tokenFrom(redirect: string): string {
+  const u = new URL(redirect)
+  assert.equal(u.origin, 'http://127.0.0.1:51234')
+  assert.equal(u.pathname, '/callback')
+  return u.searchParams.get('token') ?? ''
 }
 
 /** Fluxo completo: Launcher pede, pessoa aprova no site, Launcher recebe a sessão. */
@@ -42,7 +51,7 @@ async function connected(ctx: Ctx, email = 'a@test.dev', mfa = false) {
   assert.equal(s.status, 200, JSON.stringify(s.json))
   const ok = await ctx.site('/v1/connect/approve', fakeJwt(user.id, mfa ? 'aal2' : 'aal1'), { userCode: s.json.userCode, approve: true })
   assert.equal(ok.status, 200, JSON.stringify(ok.json))
-  const r = await poll(ctx, device, s.json.deviceCode, sk)
+  const r = await poll(ctx, device, s.json.deviceCode, sk, {}, tokenFrom(ok.json.redirect))
   assert.equal(r.status, 200, JSON.stringify(r.json))
   assert.equal(r.json.status, 'ok')
   return { user, device, sk, access: r.json.accessToken as string, refresh: r.json.refreshToken as string }
@@ -66,10 +75,15 @@ test('conexão pelo navegador: pedir, conferir, aprovar e receber a sessão', as
   const look = await ctx.site('/v1/connect/lookup', jwt, { userCode: s.json.userCode.toLowerCase().replace('-', '') })
   assert.equal(look.status, 200)
   assert.equal(look.json.deviceName, 'PC do Gabriel')
-  assert.equal(look.json.requesterIp, '10.0.0.1')
+  assert.equal(look.json.requesterIp, '10.0.x.x', 'IP do pedido aparece mascarado')
 
-  assert.equal((await ctx.site('/v1/connect/approve', jwt, { userCode: s.json.userCode, approve: true })).status, 200)
-  const r = await poll(ctx, device, s.json.deviceCode, sk)
+  const ok = await ctx.site('/v1/connect/approve', jwt, { userCode: s.json.userCode, approve: true })
+  assert.equal(ok.status, 200)
+  const token = tokenFrom(ok.json.redirect)
+  // Aprovado, mas sem a confirmação que só chega pelo loopback deste PC: continua esperando.
+  assert.deepEqual((await poll(ctx, device, s.json.deviceCode, sk)).json, { status: 'pending' })
+  assert.equal((await poll(ctx, device, s.json.deviceCode, sk, {}, 'vlc_confirmacao_falsa_123456')).status, 401)
+  const r = await poll(ctx, device, s.json.deviceCode, sk, {}, token)
   assert.equal(r.json.status, 'ok')
   assert.match(r.json.accessToken, /^vla_/)
   assert.match(r.json.refreshToken, /^vlr_/)
@@ -81,7 +95,7 @@ test('conexão pelo navegador: pedir, conferir, aprovar e receber a sessão', as
   assert.equal(me.headers.get('cache-control'), 'no-store')
 
   // O mesmo pedido não abre uma segunda sessão.
-  assert.equal((await poll(ctx, device, s.json.deviceCode, sk)).status, 401)
+  assert.equal((await poll(ctx, device, s.json.deviceCode, sk, {}, token)).status, 401)
 })
 
 test('pedido recusado, vencido e código do dispositivo usado por outra chave', async () => {
@@ -114,8 +128,9 @@ test('aprovar exige login no site, e aal2 para quem tem MFA', async () => {
   assert.equal((await ctx.site('/v1/connect/approve', 'jwt.falso.aal2', { userCode: code, approve: true })).status, 401)
   assert.deepEqual(await ctx.site('/v1/connect/approve', fakeJwt(m.id, 'aal1'), { userCode: code, approve: true }), { status: 403, json: { error: 'mfa_obrigatorio' } })
   assert.equal((await ctx.site('/v1/connect/lookup', fakeJwt(m.id, 'aal1'), { userCode: code })).status, 403)
-  assert.equal((await ctx.site('/v1/connect/approve', fakeJwt(m.id, 'aal2'), { userCode: code, approve: true })).status, 200)
-  const r = await poll(ctx, d, s.json.deviceCode, sk)
+  const ok = await ctx.site('/v1/connect/approve', fakeJwt(m.id, 'aal2'), { userCode: code, approve: true })
+  assert.equal(ok.status, 200)
+  const r = await poll(ctx, d, s.json.deviceCode, sk, {}, tokenFrom(ok.json.redirect))
   assert.equal(r.json.status, 'ok')
   assert.equal(ctx.store.sessions[0]!.aal, 'aal2')
 })
@@ -129,18 +144,64 @@ test('código curto errado ou malformado dá o mesmo 404', async () => {
   assert.equal((await ctx.site('/v1/connect/approve', fakeJwt(u.id), 'nao-e-json')).status, 400)
 })
 
-test('limite de pedidos de conexão por IP', async () => {
+test('limite de pedidos de conexão por IP e por chave do dispositivo', async () => {
   const ctx = await setup()
+  for (let i = 0; i < 10; i++) assert.equal((await start(ctx, await newKey(), { ip: '10.9.9.9' })).status, 200)
+  assert.equal((await start(ctx, await newKey(), { ip: '10.9.9.9' })).status, 429)
+  assert.equal((await start(ctx, await newKey(), { ip: '10.0.0.2' })).status, 200)
   const d = await newKey()
-  for (let i = 0; i < 10; i++) assert.equal((await start(ctx, d, { ip: '10.9.9.9' })).status, 200)
-  assert.deepEqual([(await start(ctx, d, { ip: '10.9.9.9' })).status], [429])
-  assert.equal((await start(ctx, d, { ip: '10.0.0.2' })).status, 200)
+  for (let i = 0; i < 5; i++) assert.equal((await start(ctx, d, { ip: `10.1.0.${i}` })).status, 200)
+  assert.equal((await start(ctx, d, { ip: '10.1.0.99' })).status, 429, 'a mesma chave não gera pedidos sem fim trocando de IP')
+})
+
+test('sem IP conhecido o pedido é aceito, mas sem IP para mostrar', async () => {
+  const ctx = await setup()
+  const u = ctx.auth.add('a@test.dev')
+  const s = await start(ctx, await newKey(), { ip: '' })
+  assert.equal(s.status, 200)
+  const look = await ctx.site('/v1/connect/lookup', fakeJwt(u.id), { userCode: s.json.userCode })
+  assert.equal(look.json.requesterIp, null)
+})
+
+test('aprovação perto do fim do prazo ainda vale por 2 minutos a partir da decisão', async () => {
+  let now = new Date('2026-12-01T12:00:00Z')
+  const ctx = await setup(() => now)
+  const u = ctx.auth.add('a@test.dev')
+  const ts = () => Math.floor(now.getTime() / 1000)
+  const d = await newKey(); const sk = await newKey()
+  const s = await start(ctx, d, { timestamp: ts() })
+  now = new Date(now.getTime() + 9 * 60_000 + 50_000)
+  const ok = await ctx.site('/v1/connect/approve', fakeJwt(u.id), { userCode: s.json.userCode, approve: true })
+  now = new Date(now.getTime() + 30_000) // passou dos 10 min do pedido
+  assert.equal((await poll(ctx, d, s.json.deviceCode, sk, { timestamp: ts() }, tokenFrom(ok.json.redirect))).json.status, 'ok')
+
+  const s2 = await start(ctx, d, { timestamp: ts() })
+  const ok2 = await ctx.site('/v1/connect/approve', fakeJwt(u.id), { userCode: s2.json.userCode, approve: true })
+  now = new Date(now.getTime() + 3 * 60_000)
+  assert.deepEqual((await poll(ctx, d, s2.json.deviceCode, await newKey(), { timestamp: ts() }, tokenFrom(ok2.json.redirect))).json, { status: 'expired' })
+})
+
+test('site: muitas tentativas de código errado bloqueiam a pessoa por um tempo', async () => {
+  const ctx = await setup()
+  const u = ctx.auth.add('a@test.dev')
+  for (let i = 0; i < 10; i++) assert.equal((await ctx.site('/v1/connect/lookup', fakeJwt(u.id), { userCode: 'BCDF-GHJK' })).status, 404)
+  assert.deepEqual(await ctx.site('/v1/connect/lookup', fakeJwt(u.id), { userCode: 'BCDF-GHJK' }), { status: 429, json: { error: 'muitas_tentativas' } })
+  const s = await start(ctx, await newKey())
+  assert.equal((await ctx.site('/v1/connect/approve', fakeJwt(u.id), { userCode: s.json.userCode, approve: true })).status, 429, 'nem com o código certo')
+})
+
+test('quem ativa MFA depois de conectar sem MFA precisa conectar de novo', async () => {
+  const ctx = await setup()
+  const a = await connected(ctx)
+  a.user.mfa = true
+  const r = await ctx.call('/v1/session/refresh', { device: a.device, body: { refreshToken: a.refresh, devicePublicKey: a.device.pub, sessionPublicKey: (await newKey()).pub } })
+  assert.deepEqual([r.status, r.json], [401, { error: 'sessao_invalida' }])
 })
 
 test('assinatura do dispositivo: chave errada, corpo adulterado, horário fora da janela e nonce repetido', async () => {
   const ctx = await setup()
   const d = await newKey(); const other = await newKey()
-  const body = { deviceName: 'PC', tpm: true, devicePublicKey: d.pub }
+  const body = { deviceName: 'PC', tpm: true, devicePublicKey: d.pub, loopbackPort: 51234 }
   assert.equal((await ctx.call('/v1/connect/start', { device: other, body })).status, 401)
   assert.equal((await ctx.call('/v1/connect/start', { device: d, body, tamperBody: true })).status, 401)
   assert.equal((await ctx.call('/v1/connect/start', { device: d, body, timestamp: Math.floor(Date.now() / 1000) - 120 })).status, 401)
@@ -152,9 +213,9 @@ test('reconectar o mesmo PC derruba a sessão anterior dele', async () => {
   const ctx = await setup()
   const a = await connected(ctx)
   const s = await start(ctx, a.device)
-  await ctx.site('/v1/connect/approve', fakeJwt(a.user.id), { userCode: s.json.userCode, approve: true })
+  const ok = await ctx.site('/v1/connect/approve', fakeJwt(a.user.id), { userCode: s.json.userCode, approve: true })
   const k2 = await newKey()
-  const r = await poll(ctx, a.device, s.json.deviceCode, k2)
+  const r = await poll(ctx, a.device, s.json.deviceCode, k2, {}, tokenFrom(ok.json.redirect))
   assert.equal(r.json.status, 'ok')
   assert.equal(ctx.store.devices.length, 1, 'mesma chave = mesmo dispositivo')
   assert.equal((await ctx.call('/v1/me', { session: { access: a.access, key: a.sk } })).status, 401)
@@ -169,8 +230,8 @@ test('sessão: sem assinatura, chave de sessão errada, token expirado', async (
   const user = ctx.auth.add('a@test.dev')
   const d = await newKey(); const k = await newKey()
   const s = await start(ctx, d, { timestamp: ts() })
-  await ctx.site('/v1/connect/approve', fakeJwt(user.id), { userCode: s.json.userCode, approve: true })
-  const access = (await poll(ctx, d, s.json.deviceCode, k, { timestamp: ts() })).json.accessToken
+  const ok = await ctx.site('/v1/connect/approve', fakeJwt(user.id), { userCode: s.json.userCode, approve: true })
+  const access = (await poll(ctx, d, s.json.deviceCode, k, { timestamp: ts() }, tokenFrom(ok.json.redirect))).json.accessToken
   assert.equal((await ctx.call('/v1/me', { session: { access, key: outra }, timestamp: ts() })).status, 401)
   assert.equal((await ctx.call('/v1/me', { session: { access: 'vla_falso', key: k }, timestamp: ts() })).status, 401)
   assert.equal((await ctx.call('/v1/me', { timestamp: ts() })).status, 401)
@@ -238,8 +299,8 @@ test('dispositivos: lista marca o atual; renomear/revogar só os próprios; revo
   assert.equal((await ctx.call('/v1/me', { session: sa })).status, 401)
   // A mesma chave de dispositivo revogada não volta a entrar: o Launcher precisa gerar outra.
   const again = await start(ctx, a.device)
-  await ctx.site('/v1/connect/approve', fakeJwt(a.user.id), { userCode: again.json.userCode, approve: true })
-  const denied = await poll(ctx, a.device, again.json.deviceCode, await newKey())
+  const ok2 = await ctx.site('/v1/connect/approve', fakeJwt(a.user.id), { userCode: again.json.userCode, approve: true })
+  const denied = await poll(ctx, a.device, again.json.deviceCode, await newKey(), {}, tokenFrom(ok2.json.redirect))
   assert.deepEqual([denied.status, denied.json], [403, { error: 'dispositivo_revogado' }])
 })
 

@@ -18,10 +18,15 @@ export type LauncherApiConfig = {
   accessTtlSec: number
   refreshTtlSec: number
   connectTtlSec: number
+  /** Depois de aprovado, quanto tempo o Launcher tem para trazer a confirmação do loopback. */
+  approvalGraceSec: number
   pollIntervalSec: number
   nonceTtlSec: number
   maxConnectsPerIp: number
+  maxConnectsPerKey: number
   connectWindowSec: number
+  maxSiteFailures: number
+  siteFailureWindowSec: number
   maxBodyBytes: number
 }
 
@@ -29,10 +34,14 @@ export const DEFAULT_CONFIG: LauncherApiConfig = {
   accessTtlSec: 15 * 60,
   refreshTtlSec: 30 * 24 * 3600,
   connectTtlSec: 10 * 60,
+  approvalGraceSec: 2 * 60,
   pollIntervalSec: 3,
   nonceTtlSec: 5 * 60,
   maxConnectsPerIp: 10,
+  maxConnectsPerKey: 5,
   connectWindowSec: 15 * 60,
+  maxSiteFailures: 10,
+  siteFailureWindowSec: 10 * 60,
   maxBodyBytes: 16 * 1024,
 }
 
@@ -62,6 +71,14 @@ const fail = (status: number, code: string): never => {
   throw new HttpError(status, code)
 }
 
+/** Mostra só o começo do IP na tela de aprovação (o suficiente para notar um país/provedor estranho). */
+export function maskIp(ip: string | null): string | null {
+  if (!ip) return null
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return ip.split('.').slice(0, 2).join('.') + '.x.x'
+  if (ip.includes(':')) return ip.split(':').slice(0, 2).join(':') + ':…'
+  return null
+}
+
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -73,8 +90,15 @@ const publicKey = z.string().refine((k) => {
   const raw = fromBase64Url(k)
   return raw !== null && raw.length === 65 && raw[0] === 4
 }, 'chave inválida')
-const StartBody = z.object({ deviceName: z.string().trim().min(1).max(40), tpm: z.boolean(), devicePublicKey: publicKey })
-const PollBody = z.object({ deviceCode: z.string().min(20).max(100), devicePublicKey: publicKey, sessionPublicKey: publicKey })
+// Nome informado pelo PC: só letras, números, espaço e - _ . (sem caracteres de controle/bidi que enganem na tela de aprovação).
+const deviceName = z.string().trim().min(1).max(40).regex(/^[\p{L}\p{N} ._-]+$/u)
+const StartBody = z.object({ deviceName, tpm: z.boolean(), devicePublicKey: publicKey, loopbackPort: z.number().int().min(1024).max(65535) })
+const PollBody = z.object({
+  deviceCode: z.string().min(20).max(100),
+  devicePublicKey: publicKey,
+  sessionPublicKey: publicKey,
+  approvalToken: z.string().regex(/^vlc_[A-Za-z0-9_-]{20,100}$/).optional(),
+})
 const RefreshBody = z.object({ refreshToken: z.string().min(10).max(200), devicePublicKey: publicKey, sessionPublicKey: publicKey })
 const LookupBody = z.object({ userCode: z.string().max(20) })
 const ApproveBody = z.object({ userCode: z.string().max(20), approve: z.boolean() })
@@ -150,21 +174,7 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
     return (parsed as { data: T }).data
   }
 
-  async function issueSession(userId: string, deviceId: string, sessionPublicKey: string, aal: 'aal1' | 'aal2') {
-    const accessToken = randomToken('vla_')
-    const refreshToken = randomToken('vlr_')
-    await store.createSession({
-      userId,
-      deviceId,
-      sessionPublicKey,
-      aal,
-      accessHash: await hashToken(accessToken),
-      refreshHash: await hashToken(refreshToken),
-      accessExpiresAt: nowMs() + cfg.accessTtlSec * 1000,
-      refreshExpiresAt: nowMs() + cfg.refreshTtlSec * 1000,
-    })
-    return json(200, { status: 'ok', accessToken, refreshToken, accessExpiresIn: cfg.accessTtlSec, refreshExpiresIn: cfg.refreshTtlSec })
-  }
+
 
   /** Rotas chamadas pelo SITE (servidor Next) em nome da pessoa logada: Bearer = JWT do Supabase. */
   async function siteUser(req: Request): Promise<SiteUser> {
@@ -188,11 +198,19 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
     }
   }
 
-  /** Pedido pendente e dentro do prazo pelo código curto; qualquer outra coisa é o mesmo 404. */
-  async function openConnectByCode(raw: string): Promise<ConnectRecord> {
+  /**
+   * Pedido pendente e dentro do prazo pelo código curto; qualquer outra coisa é o mesmo 404.
+   * Erros contam no limite por pessoa (contra adivinhar códigos dos outros).
+   */
+  async function openConnectByCode(user: SiteUser, raw: string): Promise<ConnectRecord> {
+    const since = new Date(nowMs() - cfg.siteFailureWindowSec * 1000)
+    if ((await store.countSiteFailures(user.userId, since)) >= cfg.maxSiteFailures) fail(429, 'muitas_tentativas')
     const code = normalizeUserCode(raw)
     const c = code ? await store.findConnectByUserCode(code) : null
-    if (!c || c.status !== 'pending' || c.expiresAt <= nowMs()) fail(404, 'codigo_invalido')
+    if (!c || c.status !== 'pending' || c.expiresAt <= nowMs()) {
+      await store.recordSiteAttempt(user.userId, false)
+      fail(404, 'codigo_invalido')
+    }
     return c!
   }
 
@@ -200,13 +218,13 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
 
   const siteRoutes: Record<string, SiteHandler> = {
     'POST /v1/connect/lookup': async (req) => {
-      await siteUser(req)
+      const user = await siteUser(req)
       const b = bodyOf({ message: '', nonce: '', body: await readJson(req) }, LookupBody)
-      const c = await openConnectByCode(b.userCode)
+      const c = await openConnectByCode(user, b.userCode)
       return json(200, {
         deviceName: c.deviceName,
         tpm: c.tpm,
-        requesterIp: c.requesterIp,
+        requesterIp: maskIp(c.requesterIp),
         createdAt: new Date(c.createdAt).toISOString(),
       })
     },
@@ -214,9 +232,22 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
     'POST /v1/connect/approve': async (req) => {
       const user = await siteUser(req)
       const b = bodyOf({ message: '', nonce: '', body: await readJson(req) }, ApproveBody)
-      const c = await openConnectByCode(b.userCode)
-      if (!(await store.decideConnect(c.id, { userId: user.userId, approve: b.approve, aal: user.aal }))) fail(404, 'codigo_invalido')
-      return json(200, { ok: true, approved: b.approve })
+      const c = await openConnectByCode(user, b.userCode)
+      // A confirmação vai só para o loopback do PC onde o navegador está. Num link de golpe, ela cai no PC da vítima
+      // (onde não há o pedido do golpista) e o Launcher do golpista nunca a recebe.
+      const approvalToken = b.approve ? randomToken('vlc_') : null
+      const decided = await store.decideConnect(c.id, {
+        userId: user.userId,
+        approve: b.approve,
+        aal: user.aal,
+        approvalHash: approvalToken ? await hashToken(approvalToken) : null,
+      })
+      if (!decided) fail(404, 'codigo_invalido')
+      await store.recordSiteAttempt(user.userId, true)
+      if (!approvalToken || !c.loopbackPort) return json(200, { ok: true, approved: false })
+      const redirect = new URL(`http://127.0.0.1:${c.loopbackPort}/callback`)
+      redirect.searchParams.set('token', approvalToken)
+      return json(200, { ok: true, approved: true, redirect: redirect.toString() })
     },
   }
 
@@ -225,21 +256,25 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
   const routes: Record<string, Handler> = {
     'POST /v1/connect/start': async (req, signed, ctx) => {
       const b = await deviceSigned(req, signed, StartBody)
-      const since = new Date(nowMs() - cfg.connectWindowSec * 1000)
-      if ((await store.countConnectsFromIp(ctx.ip, since)) >= cfg.maxConnectsPerIp) fail(429, 'muitas_tentativas')
+      const limits = { maxPerIp: cfg.maxConnectsPerIp, maxPerKey: cfg.maxConnectsPerKey, since: new Date(nowMs() - cfg.connectWindowSec * 1000) }
       const deviceCode = randomToken('vld_')
       for (let attempt = 0; attempt < 5; attempt++) {
         const userCode = newUserCode()
-        const created = await store.createConnect({
-          userCode,
-          deviceCodeHash: await hashToken(deviceCode),
-          devicePublicKey: b.devicePublicKey,
-          deviceName: b.deviceName,
-          tpm: b.tpm,
-          requesterIp: ctx.ip || null,
-          expiresAt: nowMs() + cfg.connectTtlSec * 1000,
-        })
-        if (created) {
+        const created = await store.createConnect(
+          {
+            userCode,
+            deviceCodeHash: await hashToken(deviceCode),
+            devicePublicKey: b.devicePublicKey,
+            deviceName: b.deviceName,
+            tpm: b.tpm,
+            requesterIp: ctx.ip || null,
+            loopbackPort: b.loopbackPort,
+            expiresAt: nowMs() + cfg.connectTtlSec * 1000,
+          },
+          limits,
+        )
+        if (created === 'limit') fail(429, 'muitas_tentativas')
+        if (created === 'ok') {
           const verificationUri = new URL('/connect', siteUrl)
           verificationUri.searchParams.set('code', userCode)
           return json(200, {
@@ -264,19 +299,39 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
       if (req0.status === 'pending') {
         return json(200, { status: req0.expiresAt <= nowMs() ? 'expired' : 'pending' })
       }
-      if (req0.expiresAt <= nowMs()) return json(200, { status: 'expired' })
-      // approved: consome uma vez só e abre a sessão.
-      if (!(await store.consumeConnect(req0.id))) fail(401, 'codigo_invalido')
-      const device = await store.upsertDevice(req0.userId!, req0.devicePublicKey, req0.deviceName, req0.tpm)
-      if (device.revoked) fail(403, 'dispositivo_revogado')
-      await store.revokeSessionsOfDevice(device.id)
-      return issueSession(req0.userId!, device.id, b.sessionPublicKey, req0.approvedAal ?? 'aal1')
+      // approved: vale até approvalGraceSec depois da decisão, e só com a confirmação vinda do loopback.
+      const decidedAfter = new Date(nowMs() - cfg.approvalGraceSec * 1000)
+      if ((req0.decidedAt ?? 0) < decidedAfter.getTime()) return json(200, { status: 'expired' })
+      if (!b.approvalToken) return json(200, { status: 'pending' })
+      const accessToken = randomToken('vla_')
+      const refreshToken = randomToken('vlr_')
+      const r = await store.consumeConnect(
+        req0.id,
+        await hashToken(b.approvalToken),
+        {
+          sessionPublicKey: b.sessionPublicKey,
+          accessHash: await hashToken(accessToken),
+          refreshHash: await hashToken(refreshToken),
+          accessExpiresAt: nowMs() + cfg.accessTtlSec * 1000,
+          refreshExpiresAt: nowMs() + cfg.refreshTtlSec * 1000,
+        },
+        decidedAfter,
+      )
+      if (r.status === 'expired') return json(200, { status: 'expired' })
+      if (r.status === 'revoked') fail(403, 'dispositivo_revogado')
+      if (r.status !== 'ok') fail(401, 'codigo_invalido')
+      return json(200, { status: 'ok', accessToken, refreshToken, accessExpiresIn: cfg.accessTtlSec, refreshExpiresIn: cfg.refreshTtlSec })
     },
 
     'POST /v1/session/refresh': async (req, signed) => {
       const b = await deviceSigned(req, signed, RefreshBody)
       const s = await store.findSessionByRefreshHash(await hashToken(b.refreshToken))
       if (!s || s.revoked || s.deviceRevoked || s.refreshExpiresAt <= nowMs() || s.devicePublicKey !== b.devicePublicKey) {
+        fail(401, 'sessao_invalida')
+      }
+      // Quem ativou MFA depois de conectar precisa conectar de novo (a sessão foi aprovada sem MFA).
+      if (s!.aal === 'aal1' && (await auth.getUser(s!.userId))?.hasVerifiedMfa) {
+        await store.revokeSession(s!.id)
         fail(401, 'sessao_invalida')
       }
       const accessToken = randomToken('vla_')

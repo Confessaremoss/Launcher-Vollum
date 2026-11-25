@@ -37,15 +37,19 @@ test('fluxo completo contra a Edge Function', { skip: !enabled && 'sem LAUNCHER_
 
     const device = await newKey()
     const sk = await newKey()
-    const start = await call('/v1/connect/start', { device, body: { deviceName: 'PC de teste', tpm: false, devicePublicKey: device.pub } })
+    const start = await call('/v1/connect/start', { device, body: { deviceName: 'PC de teste', tpm: false, devicePublicKey: device.pub, loopbackPort: 51234 } })
     assert.equal(start.status, 200, JSON.stringify(start.json))
     const pollBody = { deviceCode: start.json.deviceCode, devicePublicKey: device.pub, sessionPublicKey: sk.pub }
     assert.deepEqual((await call('/v1/connect/poll', { device, body: pollBody })).json, { status: 'pending' })
 
     const look = await site('/v1/connect/lookup', { userCode: start.json.userCode })
     assert.equal(look.json.deviceName, 'PC de teste')
-    assert.equal((await site('/v1/connect/approve', { userCode: start.json.userCode, approve: true })).status, 200)
-    const got = await call('/v1/connect/poll', { device, body: pollBody })
+    const approved = await site('/v1/connect/approve', { userCode: start.json.userCode, approve: true })
+    assert.equal(approved.status, 200)
+    // O site mandaria o navegador para o loopback do Launcher; aqui pegamos o token direto da resposta.
+    const approvalToken = new URL(approved.json.redirect).searchParams.get('token')!
+    assert.deepEqual((await call('/v1/connect/poll', { device, body: pollBody })).json, { status: 'pending' }, 'sem a confirmação não entra')
+    const got = await call('/v1/connect/poll', { device, body: { ...pollBody, approvalToken } })
     assert.equal(got.json.status, 'ok', JSON.stringify(got.json))
     const session = { access: got.json.accessToken as string, key: sk }
 

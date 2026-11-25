@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { EntitlementRow } from '@vellum/contracts'
-import type { AuthPort, ConnectRecord, DeviceRecord, SessionRecord, StorePort } from '@vellum/launcher-api'
+import type { AuthPort, ConnectRecord, ConsumeResult, DeviceRecord, SessionRecord, StorePort } from '@vellum/launcher-api'
 
 const noPersist = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 
@@ -81,11 +81,14 @@ type ConnectRow = {
   status: ConnectRecord['status']
   user_id: string | null
   approved_aal: 'aal1' | 'aal2' | null
+  loopback_port: number | null
   created_at: string
   expires_at: string
+  decided_at: string | null
 }
 
-const CONNECT_COLUMNS = 'id, user_code, device_public_key, device_name, tpm_backed, requester_ip, status, user_id, approved_aal, created_at, expires_at'
+const CONNECT_COLUMNS =
+  'id, user_code, device_public_key, device_name, tpm_backed, requester_ip, status, user_id, approved_aal, loopback_port, created_at, expires_at, decided_at'
 
 function toConnect(r: ConnectRow | null): ConnectRecord | null {
   if (!r) return null
@@ -99,40 +102,18 @@ function toConnect(r: ConnectRow | null): ConnectRecord | null {
     status: r.status,
     userId: r.user_id,
     approvedAal: r.approved_aal,
+    loopbackPort: r.loopback_port,
     createdAt: Date.parse(r.created_at),
     expiresAt: Date.parse(r.expires_at),
+    decidedAt: r.decided_at ? Date.parse(r.decided_at) : null,
   }
 }
 
 /** Banco com a chave secreta. Toda consulta é filtrada pelo user_id vindo da sessão validada. */
 export function supabaseStore(db: SupabaseClient): StorePort {
   return {
-    async upsertDevice(userId, publicKey, name, tpm) {
-      await db.from('devices').upsert({ user_id: userId, public_key: publicKey, name, tpm_backed: tpm }, { onConflict: 'user_id,public_key', ignoreDuplicates: true })
-      const d = check(await db.from('devices').select('id, revoked_at').eq('user_id', userId).eq('public_key', publicKey).single())
-      return { id: d.id as string, revoked: d.revoked_at !== null }
-    },
     async touchDevice(deviceId, at) {
       await db.from('devices').update({ last_seen_at: at.toISOString() }).eq('id', deviceId).is('revoked_at', null)
-    },
-    async createSession(s) {
-      const r = check(
-        await db
-          .from('launcher_sessions')
-          .insert({
-            user_id: s.userId,
-            device_id: s.deviceId,
-            access_hash: s.accessHash,
-            refresh_hash: s.refreshHash,
-            session_public_key: s.sessionPublicKey,
-            aal: s.aal,
-            access_expires_at: iso(s.accessExpiresAt),
-            refresh_expires_at: iso(s.refreshExpiresAt),
-          })
-          .select('id')
-          .single(),
-      )
-      return r.id as string
     },
     async findSessionByAccessHash(hash) {
       return toSession(check(await db.from('launcher_sessions').select(SESSION_COLUMNS).eq('access_hash', hash).maybeSingle()) as SessionRow | null)
@@ -157,9 +138,6 @@ export function supabaseStore(db: SupabaseClient): StorePort {
     async revokeSession(id) {
       check(await db.from('launcher_sessions').update({ revoked_at: new Date().toISOString() }).eq('id', id))
     },
-    async revokeSessionsOfDevice(deviceId) {
-      check(await db.from('launcher_sessions').update({ revoked_at: new Date().toISOString() }).eq('device_id', deviceId).is('revoked_at', null))
-    },
     async useNonce(scope, nonce, expiresAt) {
       const { error } = await db.from('launcher_nonces').insert({ scope, nonce, expires_at: expiresAt.toISOString() })
       if (error && (error as { code?: string }).code === '23505') return false
@@ -167,24 +145,24 @@ export function supabaseStore(db: SupabaseClient): StorePort {
       if (Math.random() < 0.01) await db.rpc('launcher_purge_expired')
       return true
     },
-    async createConnect(c) {
-      const { error } = await db.from('launcher_connect_requests').insert({
-        user_code: c.userCode,
-        device_code_hash: c.deviceCodeHash,
-        device_public_key: c.devicePublicKey,
-        device_name: c.deviceName,
-        tpm_backed: c.tpm,
-        requester_ip: c.requesterIp,
-        expires_at: iso(c.expiresAt),
-      })
-      if (error && (error as { code?: string }).code === '23505') return false
-      if (error) throw error
-      return true
-    },
-    async countConnectsFromIp(ip, since) {
-      const r = await db.from('launcher_connect_requests').select('id', { count: 'exact', head: true }).eq('requester_ip', ip).gte('created_at', since.toISOString())
-      if (r.error) throw r.error
-      return r.count ?? 0
+    async createConnect(c, limits) {
+      const r = check(
+        await db.rpc('launcher_create_connect', {
+          p_user_code: c.userCode,
+          p_device_code_hash: c.deviceCodeHash,
+          p_device_public_key: c.devicePublicKey,
+          p_device_name: c.deviceName,
+          p_tpm: c.tpm,
+          p_ip: c.requesterIp,
+          p_port: c.loopbackPort,
+          p_expires_at: iso(c.expiresAt),
+          p_max_per_ip: limits.maxPerIp,
+          p_max_per_key: limits.maxPerKey,
+          p_since: limits.since.toISOString(),
+        }),
+      ) as string
+      if (r !== 'ok' && r !== 'limit' && r !== 'collision') throw new Error(`launcher_create_connect: ${r}`)
+      return r
     },
     async findConnectByDeviceCodeHash(hash) {
       return toConnect(check(await db.from('launcher_connect_requests').select(CONNECT_COLUMNS).eq('device_code_hash', hash).maybeSingle()) as ConnectRow | null)
@@ -196,7 +174,13 @@ export function supabaseStore(db: SupabaseClient): StorePort {
       const r = check(
         await db
           .from('launcher_connect_requests')
-          .update({ status: d.approve ? 'approved' : 'denied', user_id: d.userId, approved_aal: d.aal, decided_at: new Date().toISOString() })
+          .update({
+            status: d.approve ? 'approved' : 'denied',
+            user_id: d.userId,
+            approved_aal: d.aal,
+            approval_hash: d.approvalHash,
+            decided_at: new Date().toISOString(),
+          })
           .eq('id', id)
           .eq('status', 'pending')
           .gt('expires_at', new Date().toISOString())
@@ -204,9 +188,30 @@ export function supabaseStore(db: SupabaseClient): StorePort {
       )
       return (r?.length ?? 0) > 0
     },
-    async consumeConnect(id) {
-      const r = check(await db.from('launcher_connect_requests').update({ status: 'consumed' }).eq('id', id).eq('status', 'approved').select('id'))
-      return (r?.length ?? 0) > 0
+    async consumeConnect(id, approvalHash, t, decidedAfter) {
+      const r = check(
+        await db.rpc('launcher_consume_connect', {
+          p_id: id,
+          p_approval_hash: approvalHash,
+          p_session_public_key: t.sessionPublicKey,
+          p_access_hash: t.accessHash,
+          p_refresh_hash: t.refreshHash,
+          p_access_expires_at: iso(t.accessExpiresAt),
+          p_refresh_expires_at: iso(t.refreshExpiresAt),
+          p_decided_after: decidedAfter.toISOString(),
+        }),
+      ) as { status: string; user_id?: string; device_id?: string; aal?: 'aal1' | 'aal2' }
+      if (r.status === 'ok') return { status: 'ok', userId: r.user_id!, deviceId: r.device_id!, aal: r.aal! } satisfies ConsumeResult
+      if (r.status === 'invalid' || r.status === 'expired' || r.status === 'revoked') return { status: r.status }
+      throw new Error(`launcher_consume_connect: ${r.status}`)
+    },
+    async recordSiteAttempt(userId, ok) {
+      check(await db.from('launcher_site_attempts').insert({ user_id: userId, ok }))
+    },
+    async countSiteFailures(userId, since) {
+      const r = await db.from('launcher_site_attempts').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('ok', false).gte('at', since.toISOString())
+      if (r.error) throw r.error
+      return r.count ?? 0
     },
     async listEntitlements(userId) {
       const rows = check(

@@ -39,13 +39,30 @@ export type ConnectRecord = {
   status: ConnectStatus
   userId: string | null
   approvedAal: 'aal1' | 'aal2' | null
+  loopbackPort: number | null
   createdAt: number
   expiresAt: number
+  decidedAt: number | null
 }
 
 export type NewConnect = Pick<ConnectRecord, 'userCode' | 'devicePublicKey' | 'deviceName' | 'tpm' | 'requesterIp' | 'expiresAt'> & {
   deviceCodeHash: string
+  loopbackPort: number
 }
+
+export type ConnectLimits = { maxPerIp: number; maxPerKey: number; since: Date }
+
+export type NewSessionTokens = {
+  sessionPublicKey: string
+  accessHash: string
+  refreshHash: string
+  accessExpiresAt: number
+  refreshExpiresAt: number
+}
+
+export type ConsumeResult =
+  | { status: 'ok'; userId: string; deviceId: string; aal: 'aal1' | 'aal2' }
+  | { status: 'invalid' | 'expired' | 'revoked' }
 
 export type DeviceRecord = {
   id: string
@@ -57,10 +74,7 @@ export type DeviceRecord = {
 }
 
 export interface StorePort {
-  /** Devolve o dispositivo dessa chave para o usuário, criando se não existir. */
-  upsertDevice(userId: string, publicKey: string, name: string, tpm: boolean): Promise<{ id: string; revoked: boolean }>
   touchDevice(deviceId: string, at: Date): Promise<void>
-  createSession(s: NewSession): Promise<string>
   findSessionByAccessHash(hash: string): Promise<SessionRecord | null>
   findSessionByRefreshHash(hash: string): Promise<SessionRecord | null>
   rotateSession(
@@ -68,19 +82,21 @@ export interface StorePort {
     next: { accessHash: string; refreshHash: string; sessionPublicKey: string; accessExpiresAt: number; refreshExpiresAt: number },
   ): Promise<void>
   revokeSession(id: string): Promise<void>
-  /** Uma sessão ativa por dispositivo: derruba as anteriores antes de abrir a nova. */
-  revokeSessionsOfDevice(deviceId: string): Promise<void>
   /** false se o nonce já foi usado nesse escopo. */
   useNonce(scope: string, nonce: string, expiresAt: Date): Promise<boolean>
-  /** false se o código curto colidiu com outro (o chamador sorteia outro). */
-  createConnect(c: NewConnect): Promise<boolean>
-  countConnectsFromIp(ip: string, since: Date): Promise<number>
+  /** Atômico: respeita os limites por IP e por chave. 'collision' = código curto repetido (sortear outro). */
+  createConnect(c: NewConnect, limits: ConnectLimits): Promise<'ok' | 'limit' | 'collision'>
   findConnectByDeviceCodeHash(hash: string): Promise<ConnectRecord | null>
   findConnectByUserCode(userCode: string): Promise<ConnectRecord | null>
   /** Só decide pedido ainda pendente; false se outro já decidiu (corrida). */
-  decideConnect(id: string, d: { userId: string; approve: boolean; aal: 'aal1' | 'aal2' }): Promise<boolean>
-  /** approved → consumed, uma vez só; false se já foi consumido. */
-  consumeConnect(id: string): Promise<boolean>
+  decideConnect(id: string, d: { userId: string; approve: boolean; aal: 'aal1' | 'aal2'; approvalHash: string | null }): Promise<boolean>
+  /**
+   * Atômico: confere a confirmação do loopback, marca consumido, cria/acha o dispositivo,
+   * derruba as sessões antigas dele e cria a nova. Aprovação anterior a decidedAfter = 'expired'.
+   */
+  consumeConnect(id: string, approvalHash: string, session: NewSessionTokens, decidedAfter: Date): Promise<ConsumeResult>
+  recordSiteAttempt(userId: string, ok: boolean): Promise<void>
+  countSiteFailures(userId: string, since: Date): Promise<number>
   listEntitlements(userId: string): Promise<EntitlementRow[]>
   listDevices(userId: string): Promise<DeviceRecord[]>
   renameDevice(userId: string, deviceId: string, name: string): Promise<boolean>
