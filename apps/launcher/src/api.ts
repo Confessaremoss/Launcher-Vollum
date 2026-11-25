@@ -9,7 +9,7 @@ export type License = {
   status: 'pending' | 'available'
   durationDays: number | null
   expiresAt: string | null
-  keyHint: charset: string
+  keyHint: string | null
   expired: boolean
   where: 'none' | 'this' | 'other'
 }
