@@ -28,12 +28,19 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     }
   }
   // Linha vazia no .env ("CHAVE=") conta como ausente.
-  const present = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined && v !== ''))
+  const present: Record<string, string | undefined> = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined && v !== ''))
+  // Na Vercel, sem NEXT_PUBLIC_SITE_URL, usa o domínio de produção do projeto (variável de sistema da Vercel).
+  if (!present.NEXT_PUBLIC_SITE_URL && present.VERCEL_PROJECT_PRODUCTION_URL) {
+    present.NEXT_PUBLIC_SITE_URL = `https://${present.VERCEL_PROJECT_PRODUCTION_URL}`
+  }
   const env = Schema.parse(present)
   // Build de produção rodando na própria máquina (next start em localhost) é tratado como local.
   const local = isLocalHost(env.NEXT_PUBLIC_SITE_URL)
   if (env.NODE_ENV === 'production' && !local) {
-    if (!env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) throw new Error('NEXT_PUBLIC_TURNSTILE_SITE_KEY é obrigatório em produção')
+    // Staging (VELLUM_STAGE=staging) pode subir sem CAPTCHA; produção de verdade, não.
+    if (!env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && present.VELLUM_STAGE !== 'staging') {
+      throw new Error('NEXT_PUBLIC_TURNSTILE_SITE_KEY é obrigatório em produção')
+    }
     for (const key of ['NEXT_PUBLIC_SITE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_DOWNLOAD_URL'] as const) {
       const v = env[key]
       if (v !== undefined && !v.startsWith('https://')) throw new Error(`${key} precisa ser https em produção`)

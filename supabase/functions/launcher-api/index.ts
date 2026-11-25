@@ -19,8 +19,9 @@ function key(jsonEnv: string, single: string): string {
 const url = Deno.env.get('SUPABASE_URL')!
 const secretKey = key('SUPABASE_SECRET_KEYS', 'VELLUM_SECRET_KEY')
 if (!secretKey.startsWith('sb_secret_')) throw new Error('use a chave nova (sb_secret_)')
-const siteUrl = Deno.env.get('VELLUM_SITE_URL')
-if (!siteUrl) throw new Error('falta VELLUM_SITE_URL (endereço do site, para o link de aprovação)')
+// Endereço do site (link de aprovação). Sem ele a API sobe, mas o link aponta para um endereço inválido.
+const siteUrl = Deno.env.get('VELLUM_SITE_URL') ?? 'https://site-nao-configurado.invalid'
+if (!Deno.env.get('VELLUM_SITE_URL')) console.error('VELLUM_SITE_URL não configurado: defina nos secrets das Edge Functions')
 
 // Proxies confiáveis depois do cliente no x-forwarded-for (calibrar em staging; 0 = último valor).
 const trustedHops = Number(Deno.env.get('LAUNCHER_TRUSTED_PROXY_HOPS') ?? '0')

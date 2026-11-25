@@ -52,3 +52,16 @@ test('link de download precisa ser https em produção', () => {
   assert.throws(() => parseEnv({ ...prod, NEXT_PUBLIC_DOWNLOAD_URL: 'http://github.com/x.msi' }), /DOWNLOAD/)
   assert.doesNotThrow(() => parseEnv({ ...prod, NEXT_PUBLIC_DOWNLOAD_URL: 'https://github.com/x.msi' }))
 })
+
+test('na Vercel, sem NEXT_PUBLIC_SITE_URL, usa o domínio de produção do projeto', () => {
+  const { NEXT_PUBLIC_SITE_URL: _omit, ...rest } = valid
+  const env = parseEnv({ ...rest, VERCEL_PROJECT_PRODUCTION_URL: 'vellum-launcher.vercel.app' })
+  assert.equal(env.NEXT_PUBLIC_SITE_URL, 'https://vellum-launcher.vercel.app')
+})
+
+test('staging (VELLUM_STAGE=staging) dispensa Turnstile, mas não https', () => {
+  const stg = { ...valid, NODE_ENV: 'production', NEXT_PUBLIC_SITE_URL: 'https://vellum.vercel.app', NEXT_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', VELLUM_STAGE: 'staging' }
+  assert.doesNotThrow(() => parseEnv(stg))
+  assert.throws(() => parseEnv({ ...stg, NEXT_PUBLIC_SITE_URL: 'http://vellum.vercel.app' }), /https/)
+  assert.throws(() => parseEnv({ ...stg, VELLUM_STAGE: 'production' }), /TURNSTILE/)
+})

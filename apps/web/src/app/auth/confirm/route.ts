@@ -16,8 +16,17 @@ function esc(v: string): string {
  * (que abrem o link antes da pessoa) não queimam o token.
  * Link do e-mail: {{ .SiteURL }}/auth/confirm?token_hash=...&type=email
  */
-export function GET(request: NextRequest) {
+export async function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams
+  // Link padrão do Supabase (PKCE): ?code=… só funciona no navegador que fez o cadastro (cookie do verificador),
+  // então scanners de e-mail não conseguem usá-lo. O e-mail já foi confirmado pelo Supabase antes de chegar aqui.
+  const code = p.get('code')
+  if (code) {
+    const supabase = await createServerSupabase()
+    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    const base = env.NEXT_PUBLIC_SITE_URL
+    return NextResponse.redirect(new URL(error ? '/login?confirmado=1' : safeRedirect(p.get('next')), base), 303)
+  }
   const tokenHash = p.get('token_hash') ?? ''
   const type = p.get('type') ?? ''
   const next = safeRedirect(p.get('next'))
