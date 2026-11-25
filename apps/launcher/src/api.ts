@@ -17,7 +17,7 @@ export type ConnectStart = { userCode: string; expiresIn: number; interval: numb
 export type BuildInfo = { siteUrl: string; testMode: boolean }
 export type SitePage = '/painel' | '/painel/seguranca' | '/painel/dispositivos' | '/painel/licencas' | '/precos' | '/cadastro' | '/download'
 
-/** Única ponte com o núcleo Rust. A interface nunca vê token, chave nem senha. */
+/** Única ponte com o núcleo Rust. A interface nunca vê token, chave nem senha (a senha nem passa pelo Launcher). */
 export const api = {
   sessionRestore: () => invoke<boolean>('session_restore'),
   buildInfo: () => invoke<BuildInfo>('build_info'),
