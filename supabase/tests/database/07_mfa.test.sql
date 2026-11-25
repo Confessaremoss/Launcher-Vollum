@@ -5,9 +5,9 @@ select plan(10);
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'com-mfa@test.dev'),
   ('22222222-2222-4222-8222-222222222222', 'sem-mfa@test.dev');
-insert into auth.mfa_factors (user_id, factor_type, status) values
-  ('11111111-1111-4111-8111-111111111111', 'totp', 'verified'),
-  ('22222222-2222-4222-8222-222222222222', 'totp', 'unverified');
+insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values
+  (gen_random_uuid(), '11111111-1111-4111-8111-111111111111', 'totp', 'verified', now(), now()),
+  (gen_random_uuid(), '22222222-2222-4222-8222-222222222222', 'totp', 'unverified', now(), now());
 insert into public.devices (id, user_id, name, public_key, tpm_backed) values
   ('aaaaaaaa-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'PC', 'pk-a', true),
   ('bbbbbbbb-0000-4000-8000-000000000001', '22222222-2222-4222-8222-222222222222', 'PC', 'pk-b', true);

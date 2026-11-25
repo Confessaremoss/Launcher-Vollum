@@ -48,8 +48,7 @@ insert into ids select 'redeemed', id from public.licenses;
 
 -- Pedido para o admin aprovar; no máximo 3 pendentes.
 select is(public.license_request('studio', 'quero testar'), 'ok', 'pede licença');
-select public.license_request('pro', null);
-select public.license_request('pro', null);
+do $$ begin perform public.license_request('pro', null); perform public.license_request('pro', null); end $$;
 select is(public.license_request('pro', null), 'limit', 'quarto pedido pendente é barrado');
 select throws_ok($$ select public.license_request('free', null) $$, '22023', null, 'não pede o plano free');
 select throws_ok($$ update public.licenses set status = 'available' $$, '42501', null, 'cliente não altera licença direto');
