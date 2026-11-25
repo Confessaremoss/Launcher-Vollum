@@ -21,17 +21,25 @@ create table public.launcher_sessions (
 create index launcher_sessions_user_idx on public.launcher_sessions (user_id) where revoked_at is null;
 create index launcher_sessions_device_idx on public.launcher_sessions (device_id) where revoked_at is null;
 
--- Login aguardando código MFA ou ativação de MFA em andamento. payload_enc = JSON cifrado (AES-GCM) pela API.
-create table public.launcher_pending (
+-- Conexão pelo navegador: o Launcher pede (com a chave do dispositivo), a pessoa confere o código curto
+-- e aprova no site, logada e com MFA. O Launcher nunca vê senha nem token do Supabase.
+create table public.launcher_connect_requests (
   id uuid primary key default gen_random_uuid(),
-  kind text not null check (kind in ('login_mfa', 'mfa_enroll')),
-  user_id uuid not null references auth.users (id) on delete cascade,
+  user_code text not null unique check (user_code ~ '^[A-Z0-9]{4}-[A-Z0-9]{4}$'),
+  device_code_hash text not null unique check (device_code_hash ~ '^[0-9a-f]{64}$'),
   device_public_key text not null,
-  payload_enc text not null,
-  attempts int not null default 0,
+  device_name text not null check (char_length(device_name) between 1 and 40),
+  tpm_backed boolean not null,
+  requester_ip text,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'denied', 'consumed')),
+  user_id uuid references auth.users (id) on delete cascade,
+  approved_aal text check (approved_aal in ('aal1', 'aal2')),
   created_at timestamptz not null default now(),
-  expires_at timestamptz not null
+  expires_at timestamptz not null default now() + interval '10 minutes',
+  decided_at timestamptz,
+  check (status not in ('approved', 'consumed') or (user_id is not null and approved_aal is not null))
 );
+create index launcher_connect_requests_ip_idx on public.launcher_connect_requests (requester_ip, created_at);
 
 -- Anti-replay: cada nonce vale uma vez por escopo (chave de dispositivo ou de sessão) até expirar.
 create table public.launcher_nonces (
@@ -42,23 +50,10 @@ create table public.launcher_nonces (
 );
 create index launcher_nonces_expires_idx on public.launcher_nonces (expires_at);
 
--- Limite de tentativas de login por e-mail (hash) e por IP.
-create table public.launcher_login_attempts (
-  id bigint generated always as identity primary key,
-  email_hash text not null,
-  ip text not null,
-  success boolean not null,
-  at timestamptz not null default now()
-);
-create index launcher_login_attempts_email_idx on public.launcher_login_attempts (email_hash, at);
-create index launcher_login_attempts_ip_idx on public.launcher_login_attempts (ip, at);
-
 alter table public.launcher_sessions enable row level security;
-alter table public.launcher_pending enable row level security;
+alter table public.launcher_connect_requests enable row level security;
 alter table public.launcher_nonces enable row level security;
-alter table public.launcher_login_attempts enable row level security;
-revoke all on public.launcher_sessions, public.launcher_pending, public.launcher_nonces, public.launcher_login_attempts
-  from anon, authenticated;
+revoke all on public.launcher_sessions, public.launcher_connect_requests, public.launcher_nonces from anon, authenticated;
 
 -- Revogar um dispositivo (pelo Launcher ou pelo banco) derruba as sessões dele na hora.
 create function private.revoke_device_sessions()

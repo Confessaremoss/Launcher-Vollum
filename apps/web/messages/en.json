@@ -1,10 +1,11 @@
 {
   "home": {
     "headline": "The weapon studio for FiveM.",
-    "sub": "Animate, add effects and export server-ready. All in the VELLUM Launcher.",
+    "sub": "Animate, add effects and export server-ready.",
+    "pricing": "Plans",
+    "login": "Sign in",
     "download": "Download the Launcher",
-    "signup": "Create account",
-    "pricing": "Plans"
+    "signup": "Create account"
   },
   "pricing": {
     "title": "Plans",
@@ -14,22 +15,54 @@
     "email": "Email",
     "password": "Password",
     "passwordRule": "At least 10 characters, with a lowercase letter, an uppercase letter and a number.",
+    "login": "Sign in",
     "signup": "Create account",
-    "haveAccount": "Already have an account? Download the Launcher and sign in there.",
+    "noAccount": "No account yet? Create one",
+    "haveAccount": "Already have an account? Sign in",
+    "mfaTitle": "Two-step verification",
+    "mfaCode": "6-digit code from your authenticator",
+    "verify": "Verify",
     "info": {
       "verifique_email": "If the email can be registered, we sent a confirmation link. Check your inbox."
     },
     "errors": {
+      "credenciais_invalidas": "Invalid email or password, or email not confirmed yet.",
       "dados_invalidos": "Check your email and password.",
       "senha_fraca": "Weak password. Use at least 10 characters with lowercase, uppercase and a number.",
       "captcha": "Could not validate the anti-bot check. Try again.",
-      "muitas_tentativas": "Too many attempts. Wait a few minutes."
+      "muitas_tentativas": "Too many attempts. Wait a few minutes.",
+      "codigo_invalido": "Invalid or expired code.",
+      "mfa_ja_ativo": "Two-step verification is already on.",
+      "falha_mfa": "Could not start enrollment. Try again."
     }
   },
-  "confirmed": {
-    "title": "Email confirmed",
-    "body": "Your account is active. Open the VELLUM Launcher and sign in with your email and password.",
-    "download": "Download the Launcher"
+  "panel": {
+    "overview": "Overview",
+    "plan": "Current plan",
+    "addons": "Add-ons",
+    "none": "None",
+    "account": "Account",
+    "security": "Security",
+    "devices": "Devices",
+    "signOut": "Sign out",
+    "email": "Email",
+    "mfa": "Two-step verification",
+    "mfaOn": "On",
+    "mfaOff": "Off",
+    "enableMfa": "Turn on two-step verification",
+    "mfaExplain": "Protect your account with an authenticator app (Google Authenticator, 1Password, Authy...).",
+    "mfaScan": "Scan the QR code in your authenticator app and type the generated code.",
+    "mfaManual": "No camera? Type the key:",
+    "mfaQrAlt": "QR code for the authenticator app",
+    "noDevices": "No connected devices. Connect the VELLUM Launcher to see it here.",
+    "tpm": "TPM-protected key",
+    "noTpm": "Windows-protected key (no TPM)",
+    "since": "since",
+    "lastSeen": "seen",
+    "revoked": "REVOKED",
+    "rename": "Rename",
+    "revoke": "Revoke",
+    "invalid": "Could not save. Check the name (1 to 40 characters)."
   },
   "download": {
     "title": "VELLUM Launcher",

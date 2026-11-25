@@ -12,6 +12,7 @@ export default async function Home() {
         <Link href="/download" className="rounded-lg bg-champagne px-4 py-2 font-medium text-black hover:bg-champagne/90">{t('download')}</Link>
         <Link href="/cadastro" className="px-2 py-2 text-silver/80 hover:text-champagne">{t('signup')}</Link>
         <Link href="/precos" className="px-2 py-2 text-silver/80 hover:text-champagne">{t('pricing')}</Link>
+        <Link href="/login" className="px-2 py-2 text-silver/80 hover:text-champagne">{t('login')}</Link>
       </nav>
     </main>
   )
