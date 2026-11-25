@@ -87,9 +87,9 @@ jobs:
       - name: Build do instalador
         run: pnpm --filter launcher tauri build
         env:
-          # Sem os secrets, o Launcher aponta para o Supabase e o site locais (só serve para testar no PC).
-          VELLUM_API_URL: ${{ secrets.VELLUM_API_URL }}
-          VELLUM_SITE_URL: ${{ secrets.VELLUM_SITE_URL }}
+          # Endereços públicos de staging (não são segredos).
+          VELLUM_API_URL: https://kmvxvnlqahwnsmkozwif.supabase.co/functions/v1/launcher-api
+          VELLUM_SITE_URL: https://launcher-vollum.vercel.app
       - name: Nada sensível no app publicado
         shell: bash
         run: node tools/scan-build.mjs apps/launcher/dist
@@ -115,6 +115,6 @@ jobs:
           gh release delete launcher-teste --yes --cleanup-tag || true
           gh release create launcher-teste --prerelease --target "$GITHUB_SHA" \
             --title "VELLUM Launcher (build de teste)" \
-            --notes "Build automático do commit $GITHUB_SHA. Sem VELLUM_API_URL/VELLUM_SITE_URL aponta para servidores locais (MODO DE TESTE)." \
+            --notes "Build automático do commit $GITHUB_SHA. Aponta para o staging: API no Supabase e site em launcher-vollum.vercel.app." \
             apps/launcher/src-tauri/target/release/bundle/msi/*.msi \
             apps/launcher/src-tauri/target/release/bundle/nsis/*.exe
