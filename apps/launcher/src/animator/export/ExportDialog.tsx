@@ -4,6 +4,8 @@ import { api } from '../../api'
 import { errorMessage } from '../../messages'
 import { SmallButton } from '../controls'
 import { pictureCanvas } from '../pictures'
+import { attachmentFiles } from '../store'
+import { Stage } from '../engine'
 import type { Project } from '../types'
 import { buildResource, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
 import { zip } from './zip'
@@ -15,6 +17,17 @@ async function imageFromUrl(url: string): Promise<HTMLImageElement> {
     img.onerror = reject
     img.src = url
   })
+}
+
+async function texturesOf(p: Project): Promise<Map<string, Uint8Array>> {
+  const out = new Map<string, Uint8Array>()
+  for (const o of p.materials ?? []) {
+    if (!o.map) continue
+    const canvas = Stage.processImage(await imageFromUrl(o.map), o)
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'))
+    if (blob) out.set(o.material.replace(/[^a-z0-9_-]/gi, '_'), new Uint8Array(await blob.arrayBuffer()))
+  }
+  return out
 }
 
 async function picturesOf(p: Project): Promise<Map<string, Uint8Array>> {
@@ -56,7 +69,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
     setBusy(true)
     setError(null)
     try {
-      const files = buildResource(project, streams, await picturesOf(project))
+      const files = buildResource(project, streams, await picturesOf(project), attachmentFiles, await texturesOf(project))
       const bytes = zip(files)
       setDone(await api.saveExport(`${resourceName(code)}.zip`, bytes))
     } catch (e) {
@@ -85,7 +98,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
                 <span className={`font-mono text-xs ${has(n!) ? 'text-sand' : 'text-ink/35'}`}>{has(n!) ? '✓ ' + n : 'faltando'}</span>
               </div>
             ))}
-            <label className="mt-1 inline-flex h-8 w-fit cursor-pointer items-center rounded-md border border-sand/20 px-3 font-mono text-[11px] uppercase tracking-[0.12em] text-sand hover:border-sand/50">
+            <label className="mt-1 inline-flex h-8 w-fit cursor-pointer items-center rounded-md border border-sand/20 px-3 text-xs font-medium text-sand hover:border-sand/50">
               Escolher .ydr / .ytd
               <input type="file" multiple accept=".ydr,.ytd" className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = '' }} />
             </label>
@@ -95,6 +108,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
           <ul className="flex flex-col gap-1 text-xs text-ink/55">
             <li>◆ fxmanifest.lua, weapons.meta, weaponarchetypes.meta, weaponanimations.meta</li>
             <li>◆ Script dos efeitos ({project.effects.length} efeito{project.effects.length === 1 ? '' : 's'}) visível para quem estiver perto</li>
+            <li>◆ {(project.attachments ?? []).length} anexo(s) como componentes da arma · {(project.materials ?? []).filter((m) => m.map).length} textura(s) editada(s)</li>
             <li>◆ LEIA-ME com instalação e os trechos do ox_inventory e do qb-core</li>
           </ul>
 

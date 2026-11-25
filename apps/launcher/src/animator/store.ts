@@ -2,6 +2,24 @@
 import { newProject, type Project } from './types'
 
 let current: Project = newProject()
+let model: { name: string; buffer: ArrayBuffer } | null = null
+const modelListeners = new Set<() => void>()
+
+/** Bytes dos arquivos .ydr/.ytd de cada anexo (não vão para o arquivo de projeto). */
+export const attachmentFiles = new Map<string, Array<{ name: string; data: Uint8Array }>>()
+
+/** Último modelo aberto (o Texture Lab abre o mesmo). */
+export const modelStore = {
+  get: () => model,
+  set: (m: { name: string; buffer: ArrayBuffer }) => {
+    model = m
+    for (const l of modelListeners) l()
+  },
+  subscribe: (l: () => void) => {
+    modelListeners.add(l)
+    return () => modelListeners.delete(l)
+  },
+}
 const listeners = new Set<() => void>()
 
 export const projectStore = {

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { routing } from '@/i18n/routing'
 import '../globals.css'
 
-export const metadata: Metadata = { title: 'VELLUM', description: 'Estúdio de armas para FiveM.' }
+export const metadata: Metadata = { title: 'VELLUM', description: 'Ferramentas por assinatura para criadores de FiveM: armas, texturas e mais.' }
 
 export default async function LocaleLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params

@@ -56,3 +56,16 @@ test('resource tem manifest, metas, script, imagens e stream', () => {
   const luaFile = String(files.find((f) => f.path.endsWith('vellum_fx.lua'))!.data)
   assert.match(luaFile, /kind = "tracers"/)
 })
+
+test('anexos viram componentes com osso, modelo e stream próprios', async () => {
+  const { newAttachment } = await import('../src/animator/types.ts')
+  const { componentsMeta, fxmanifest: fx } = await import('../src/animator/export/resource.ts')
+  const p = newProject()
+  p.weapon.code = 'WEAPON_G36'
+  p.attachments = [newAttachment('suppressor')]
+  const files = buildResource(p, [], new Map(), new Map([[p.attachments[0]!.id, [{ name: 'silenciador.ydr', data: new Uint8Array([9]) }]]]))
+  assert.ok(files.some((f) => f.path === 'vellum_g36/stream/w_vl_g36_c1.ydr'))
+  assert.match(componentsMeta(p), /<AttachBone>WAPSupp<\/AttachBone>/)
+  assert.match(weaponsMeta(p), /<Name>COMPONENT_G36_1<\/Name>/)
+  assert.match(fx(p, false), /WEAPONCOMPONENTSINFO_FILE/)
+})

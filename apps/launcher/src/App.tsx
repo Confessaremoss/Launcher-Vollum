@@ -8,18 +8,19 @@ import { Overview } from './screens/Overview'
 import { GunAnimator } from './animator/GunAnimator'
 import { Splash } from './Splash'
 import { MetaInventory } from './screens/MetaInventory'
+import { TextureLab } from './screens/TextureLab'
 import { Studio, type StudioTab } from './screens/Studio'
 
 type Stage = 'loading' | 'login' | 'app'
 type Tab = 'overview' | StudioTab | 'account' | 'licenses' | 'devices'
 
-const MAIN: Array<[Tab, string]> = [
-  ['overview', 'Dashboard'],
-  ['animator', 'Gun Animator'],
-  ['texture', 'Texture & Shader Lab'],
-  ['meta', 'Meta & Inventory'],
-  ['vault', 'Cloud Vault'],
+const GROUPS: Array<{ title: string | null; items: Array<[Tab, string]> }> = [
+  { title: null, items: [['overview', 'Início']] },
+  { title: 'Armas', items: [['animator', 'Gun Animator'], ['meta', 'Meta & Inventory']] },
+  { title: 'Texturas', items: [['texture', 'Texture & Shader Lab']] },
+  { title: 'Projetos', items: [['vault', 'Cloud Vault']] },
 ]
+const SOON = ['Roupas', 'Tatuagens']
 const ACCOUNT: Array<[Tab, string]> = [
   ['account', 'Conta'],
   ['licenses', 'Licenças'],
@@ -83,20 +84,29 @@ export function App() {
       {overlay}
       {banner}
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-56 shrink-0 flex-col gap-1 border-r border-sand/10 bg-[linear-gradient(180deg,rgb(128_0_32/0.16),rgb(0_0_0/0.9)_40%)] p-5">
+        <aside className="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto border-r border-sand/10 bg-[linear-gradient(180deg,rgb(128_0_32/0.16),rgb(0_0_0/0.9)_40%)] p-5">
           <div className="mb-8 flex items-center gap-2.5">
             <img src="/brand/vellum-logo.png" alt="" aria-hidden="true" className="h-6 w-auto drop-shadow-[0_0_10px_rgb(128_0_32/0.55)]" />
             <span className="text-[15px] font-black tracking-[0.28em] text-sand">VELLUM</span>
           </div>
-          {MAIN.map(item)}
-          <p className="mb-1 mt-6 px-3 font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/40">Conta</p>
+          {GROUPS.map((g) => (
+            <div key={g.title ?? 'top'} className="flex flex-col gap-0.5">
+              {g.title ? <p className="mb-1 mt-5 px-3 text-xs font-medium text-sand/45">{g.title}</p> : null}
+              {g.items.map(item)}
+            </div>
+          ))}
+          <p className="mb-1 mt-5 px-3 text-xs font-medium text-sand/45">Em breve</p>
+          {SOON.map((x) => (
+            <span key={x} className="flex items-center justify-between rounded-md px-3 py-1.5 text-sm text-ink/30">{x}<span className="text-[10px]">em breve</span></span>
+          ))}
+          <p className="mb-1 mt-5 px-3 text-xs font-medium text-sand/45">Sua conta</p>
           {ACCOUNT.map(item)}
           <button
             onClick={async () => {
               await api.logout()
               setStage('login')
             }}
-            className="mt-auto rounded-md px-3 py-2 text-left text-sm text-ink/50 hover:bg-sand/5 hover:text-sand"
+            className="mt-auto pt-4 rounded-md px-3 py-2 text-left text-sm text-ink/50 hover:bg-sand/5 hover:text-sand"
           >
             Sair
           </button>
@@ -104,15 +114,18 @@ export function App() {
         <div className="relative min-w-0 flex-1">
           {/* O Gun Animator fica montado para não perder o projeto aberto ao trocar de aba. */}
           <div className={tab === 'animator' ? 'absolute inset-0' : 'hidden'}>
-            <GunAnimator />
+            <GunAnimator active={tab === 'animator'} />
           </div>
-          {tab !== 'animator' ? (
+          <div className={tab === 'texture' ? 'absolute inset-0' : 'hidden'}>
+            <TextureLab active={tab === 'texture'} onAnimator={() => setTab('animator')} />
+          </div>
+          {tab !== 'animator' && tab !== 'texture' ? (
             <main className="relative h-full overflow-y-auto p-10">
               <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 h-72 w-[520px] rounded-full bg-wine/15 blur-[120px]" />
               <div className="relative">
                 {tab === 'overview' && <Overview key={refresh} onSessionLost={onSessionLost} onLicenses={() => setTab('licenses')} onAnimator={() => setTab('animator')} />}
                 {tab === 'meta' && <MetaInventory onAnimator={() => setTab('animator')} />}
-                {(tab === 'texture' || tab === 'vault') && <Studio tab={tab} />}
+                {tab === 'vault' && <Studio tab={tab} />}
                 {tab === 'account' && <Account onSessionLost={onSessionLost} />}
                 {tab === 'licenses' && <Licenses onSessionLost={onSessionLost} onChanged={() => setRefresh((n) => n + 1)} />}
                 {tab === 'devices' && <Devices onSessionLost={onSessionLost} />}

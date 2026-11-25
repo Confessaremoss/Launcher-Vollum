@@ -1,6 +1,6 @@
 // Monta o resource FiveM (addon) a partir do projeto do Gun Animator.
 // Saída: fxmanifest.lua, meta/*.meta, client/vellum_fx.lua, fx/*.png, stream/*.ydr|ytd, LEIA-ME.txt.
-import type { Anchor, Effect, Project, Vec3 } from '../types'
+import type { Anchor, Attachment, Effect, Project, Vec3 } from '../types'
 
 export type StreamFile = { name: string; data: Uint8Array }
 export type ResourceFile = { path: string; data: Uint8Array | string }
@@ -36,6 +36,14 @@ export function modelName(code: string): string {
 export function resourceName(code: string): string {
   return `vellum_${weaponCode(code).slice(7).toLowerCase()}`
 }
+
+export function componentName(code: string, i: number): string {
+  return `COMPONENT_${weaponCode(code).slice(7)}_${i + 1}`
+}
+export function componentModel(code: string, i: number): string {
+  return `${modelName(code)}_c${i + 1}`.slice(0, 40)
+}
+const attachmentsOf = (p: Project): Attachment[] => p.attachments ?? []
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const num = (n: number, d = 3) => (Number.isFinite(n) ? Number(n.toFixed(d)) : 0)
@@ -142,13 +150,59 @@ export function weaponsMeta(p: Project): string {
           <HumanNameHash>${code}</HumanNameHash>
           <MovementModeConditionalIdle>MMI_2Handed</MovementModeConditionalIdle>
           <StatName>${code.slice(7)}</StatName>
-          <WeaponFlags>${flags(base.kind, w.fullAuto)}</WeaponFlags>
+          <WeaponFlags>${flags(base.kind, w.fullAuto)}</WeaponFlags>${attachPointsXml(p)}
         </Item>
       </Infos>
     </Item>
   </Infos>
   <Name>VELLUM_${code}</Name>
 </CWeaponInfoBlob>
+`
+}
+
+function attachPointsXml(p: Project): string {
+  const list = attachmentsOf(p)
+  if (!list.length) return ''
+  const bones = [...new Set(list.map((a) => a.bone))]
+  const items = bones.map((bone) => `
+            <Item>
+              <AttachBone>${xml(bone)}</AttachBone>
+              <Components>${list.map((a, i) => ({ a, i })).filter((x) => x.a.bone === bone).map(({ a, i }) => `
+                <Item>
+                  <Name>${componentName(p.weapon.code, i)}</Name>
+                  <Default value="${a.installed}" />
+                </Item>`).join('')}
+              </Components>
+            </Item>`).join('')
+  return `
+          <AttachPoints>${items}
+          </AttachPoints>`
+}
+
+export function componentsMeta(p: Project): string {
+  const list = attachmentsOf(p)
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<CWeaponComponentInfoBlob>
+  <Infos>${list.map((a, i) => `
+    <Item type="CWeaponComponentInfo">
+      <Name>${componentName(p.weapon.code, i)}</Name>
+      <Model>${componentModel(p.weapon.code, i)}</Model>
+      <LocName>WCT_INVALID</LocName>
+      <LocDesc>WCD_INVALID</LocDesc>
+      <AttachBone>${xml(a.bone)}</AttachBone>
+      <AccuracyModifier type="NULL" />
+      <DamageModifier type="NULL" />
+      <bShownOnWheel value="false" />
+      <CreateObject value="true" />
+      <HudDamage value="0" />
+      <HudSpeed value="0" />
+      <HudCapacity value="0" />
+      <HudAccuracy value="0" />
+      <HudRange value="0" />
+    </Item>`).join('')}
+  </Infos>
+  <InfoBlobName>VELLUM_${weaponCode(p.weapon.code)}_COMPONENTS</InfoBlobName>
+</CWeaponComponentInfoBlob>
 `
 }
 
@@ -162,7 +216,13 @@ export function archetypesMeta(p: Project): string {
       <txdName>${m}</txdName>
       <ptfxAssetName>NULL</ptfxAssetName>
       <lodDist value="500" />
-    </Item>
+    </Item>${attachmentsOf(p).map((_, i) => `
+    <Item>
+      <modelName>${componentModel(p.weapon.code, i)}</modelName>
+      <txdName>${componentModel(p.weapon.code, i)}</txdName>
+      <ptfxAssetName>NULL</ptfxAssetName>
+      <lodDist value="500" />
+    </Item>`).join('')}
   </InitDatas>
 </CWeaponModelInfo__InitDataList>
 `
@@ -228,6 +288,7 @@ export function animationsMeta(p: Project): string {
 }
 
 export function fxmanifest(p: Project, hasPictures: boolean): string {
+  const comps = attachmentsOf(p).length > 0
   return `-- Gerado pelo VELLUM Launcher · ${p.weapon.displayName}
 fx_version 'cerulean'
 game 'gta5'
@@ -238,13 +299,13 @@ description ${lua(`${p.weapon.displayName} (${weaponCode(p.weapon.code)})`)}
 version '1.0.0'
 
 files {
-  'meta/weaponarchetypes.meta',
+  'meta/weaponarchetypes.meta',${comps ? "\n  'meta/weaponcomponents.meta'," : ''}
   'meta/weaponanimations.meta',
   'meta/weapons.meta',${hasPictures ? "\n  'fx/*.png'," : ''}
 }
 
 data_file 'WEAPON_METADATA_FILE' 'meta/weaponarchetypes.meta'
-data_file 'WEAPON_ANIMATIONS_FILE' 'meta/weaponanimations.meta'
+data_file 'WEAPON_ANIMATIONS_FILE' 'meta/weaponanimations.meta'${comps ? "\ndata_file 'WEAPONCOMPONENTSINFO_FILE' 'meta/weaponcomponents.meta'" : ''}
 data_file 'WEAPONINFO_FILE' 'meta/weapons.meta'
 
 client_script 'client/vellum_fx.lua'
@@ -274,7 +335,7 @@ export function clientLua(p: Project): string {
     const base = `id = ${lua(e.id)}, kind = ${lua(e.kind)}, anchor = ${anchorLua(e.anchor, p)}`
     if (e.kind === 'pictures')
       return `  { ${base}, texture = ${lua(pictureFile(e))}, color = ${rgb(e.color)}, movement = ${lua(e.movement)}, count = ${Math.round(e.count)}, size = ${num(e.size)}, distance = ${num(e.distance)}, circleSpeed = ${num(e.circleSpeed)}, spin = ${num(e.spin)}, wobble = ${num(e.wobble)}, flicker = ${num(e.flicker)}, opacity = ${num(e.opacity)}, spread = ${num(e.spread)}, lifetime = ${num(e.lifetime)}, gravity = ${num(e.gravity)} },`
-    if (e.kind === 'trail') return `  { ${base}, colors = { ${e.colors.map(rgb).join(', ')} }, length = ${num(e.length)} },`
+    if (e.kind === 'trail') return `  { ${base}, colors = { ${e.colors.map(rgb).join(', ')} }, length = ${num(e.length)}, width = ${num(e.width, 4)} },`
     return `  { ${base}, colors = { ${e.colors.map(rgb).join(', ')} }, range = ${num(e.range)}, speed = ${num(e.bulletSpeed)}, tail = ${num(e.tail)} },`
   })
   return `-- Gerado pelo VELLUM Launcher. Não precisa editar.
@@ -284,8 +345,20 @@ local EFFECTS = {
 ${fx.join('\n')}
 }
 
+local COMPONENTS = { ${attachmentsOf(p).map((a, i) => (a.installed ? `\`${componentName(p.weapon.code, i)}\`` : '')).filter(Boolean).join(', ')} }
+
 CreateThread(function()
   AddTextEntry('${code}', LABEL)
+  -- Anexos que já vêm instalados.
+  while #COMPONENTS > 0 do
+    local ped = PlayerPedId()
+    if HasPedGotWeapon(ped, WEAPON, false) then
+      for _, c in ipairs(COMPONENTS) do
+        if not HasPedGotWeaponComponent(ped, WEAPON, c) then GiveWeaponComponentToPed(ped, WEAPON, c) end
+      end
+    end
+    Wait(2000)
+  end
 end)
 
 -- Texturas das imagens flutuantes (fx/*.png).
@@ -347,9 +420,24 @@ local function tick(ped, weapon, dt, t)
       local list = s.trail[e.id] or {}
       list[#list + 1] = { p = origin, t = t }
       while #list > 0 and t - list[1].t > e.length do table.remove(list, 1) end
+      -- Fita com a grossura escolhida (dois triângulos por trecho, visível dos dois lados).
+      local cam = GetFinalRenderedCamCoord()
       for i = 2, #list do
-        local c = e.colors[1]
-        DrawLine(list[i - 1].p.x, list[i - 1].p.y, list[i - 1].p.z, list[i].p.x, list[i].p.y, list[i].p.z, c[1], c[2], c[3], math.floor(255 * i / #list))
+        local a, b = list[i - 1].p, list[i].p
+        local dir = b - a
+        local view = a - cam
+        local side = vec3(dir.y * view.z - dir.z * view.y, dir.z * view.x - dir.x * view.z, dir.x * view.y - dir.y * view.x)
+        local len = #side
+        if len > 0.0001 then
+          side = side / len * (e.width * 0.5 * (0.25 + 0.75 * i / #list))
+          local c = (i / #list > 0.5) and e.colors[1] or (e.colors[2] or e.colors[1])
+          local al = math.floor(255 * i / #list)
+          local p1, p2, p3, p4 = a + side, a - side, b + side, b - side
+          DrawPoly(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z, c[1], c[2], c[3], al)
+          DrawPoly(p2.x, p2.y, p2.z, p4.x, p4.y, p4.z, p3.x, p3.y, p3.z, c[1], c[2], c[3], al)
+          DrawPoly(p3.x, p3.y, p3.z, p2.x, p2.y, p2.z, p1.x, p1.y, p1.z, c[1], c[2], c[3], al)
+          DrawPoly(p3.x, p3.y, p3.z, p4.x, p4.y, p4.z, p2.x, p2.y, p2.z, c[1], c[2], c[3], al)
+        end
       end
       s.trail[e.id] = list
     end
@@ -438,6 +526,12 @@ QB-CORE (qb-core/shared/weapons.lua)
 [\`${code.toLowerCase()}\`] = { name = '${code.toLowerCase()}', label = '${p.weapon.displayName.replace(/'/g, "\\'")}', weapontype = '${p.weapon.basedOn}', ammotype = '${AMMO_BY_CHOICE[p.weapon.ammo] ?? 'AMMO_RIFLE'}', damagereason = 'Shot' },
 (e em qb-core/shared/items.lua adicione o item '${code.toLowerCase()}' como type = 'weapon')
 
+ANEXOS
+${attachmentsOf(p).map((a, i) => `- ${a.name}: ${componentName(p.weapon.code, i)} (osso ${a.bone})${a.installed ? ' · já vem instalado' : ''}`).join('\n') || '- nenhum'}
+
+TEXTURAS
+Se você editou texturas no Texture & Shader Lab, elas estão em texturas/. Importe no .ytd (Sollumz ou OpenIV) com o mesmo nome do material.
+
 EFEITOS
 O script client/vellum_fx.lua desenha os efeitos (imagens, rastro, traçantes) para todos os jogadores perto.
 Animação de peças e brilho vêm do próprio modelo (.ydr) nesta versão.
@@ -445,7 +539,7 @@ Animação de peças e brilho vêm do próprio modelo (.ydr) nesta versão.
 }
 
 /** Todos os arquivos do resource. pictures = PNGs já gerados (nome sem extensão → bytes). */
-export function buildResource(p: Project, streams: StreamFile[], pictures: Map<string, Uint8Array>): ResourceFile[] {
+export function buildResource(p: Project, streams: StreamFile[], pictures: Map<string, Uint8Array>, attachmentStreams: Map<string, StreamFile[]> = new Map(), textures: Map<string, Uint8Array> = new Map()): ResourceFile[] {
   const root = resourceName(p.weapon.code)
   const files: ResourceFile[] = [
     { path: `${root}/fxmanifest.lua`, data: fxmanifest(p, pictures.size > 0) },
@@ -458,6 +552,15 @@ export function buildResource(p: Project, streams: StreamFile[], pictures: Map<s
   ]
   for (const [name, data] of pictures) files.push({ path: `${root}/fx/${name}.png`, data })
   for (const s of streams) files.push({ path: `${root}/stream/${s.name}`, data: s.data })
+  if (attachmentsOf(p).length) files.push({ path: `${root}/meta/weaponcomponents.meta`, data: componentsMeta(p) })
+  attachmentsOf(p).forEach((a, i) => {
+    const m = componentModel(p.weapon.code, i)
+    for (const f of attachmentStreams.get(a.id) ?? []) {
+      const ext = f.name.toLowerCase().endsWith('.ytd') ? 'ytd' : 'ydr'
+      files.push({ path: `${root}/stream/${m}.${ext}`, data: f.data })
+    }
+  })
+  for (const [name, data] of textures) files.push({ path: `${root}/texturas/${name}.png`, data })
   return files
 }
 

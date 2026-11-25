@@ -29,8 +29,8 @@ export function Footer() {
         <div className="flex max-w-sm flex-col gap-4">
           <Logo />
           <p className="text-sm leading-relaxed text-ink/55">
-            Feito por quem passa a madrugada ajustando recoil. Uma ferramenta para levar armas do Blender ao servidor
-            FiveM sem gambiarra.
+            Feito por quem passa a madrugada ajustando recoil. Ferramentas por assinatura para criadores de FiveM: armas hoje,
+            roupas e tatuagens em breve.
           </p>
         </div>
         {cols.map((c) => (

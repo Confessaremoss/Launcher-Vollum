@@ -3,6 +3,7 @@ import { Badge, Button, Card, ErrorText } from '../ui'
 import { useLoad } from '../useLoad'
 
 const CHANGELOG = [
+  { version: '0.5.0', notes: ['Texture & Shader Lab: trocar e ajustar texturas e materiais, textura animada, exportar PNG', 'Anexos: supressor, mira, lanterna... com .ydr/.ytd viram componentes da arma', 'Rastro com grossura ajustável, imagens novas (sem emoji) e painel mais limpo'] },
   { version: '0.4.0', notes: ['Exportar arma: resource addon pronto (.zip) com metas, efeitos e inventário', 'Abrir .fbx e .obj além de .glb', 'Aba Meta & Inventory com os arquivos gerados'] },
   { version: '0.3.1', notes: ['Abertura animada do VELLUM', 'Dashboard e instalador com o visual novo'] },
   { version: '0.3.0', notes: ['Gun Animator: abrir arma .glb em 3D, animar peças (10 movimentos), brilho por peça', 'Efeitos com prévia: imagens flutuantes, rastro de luz e traçantes', 'Aba Arma com os dados do weapons.meta; visual novo igual ao site'] },
@@ -20,7 +21,7 @@ export function Overview({ onSessionLost, onLicenses, onAnimator }: { onSessionL
         <div aria-hidden="true" className="grain absolute inset-0 opacity-60" />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div className="flex flex-col gap-3">
-            <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.24em] text-sand/60"><span aria-hidden="true" className="h-px w-6 bg-wine" />Dashboard</p>
+            <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.24em] text-sand/60"><span aria-hidden="true" className="h-px w-6 bg-wine" />Início</p>
             <h1 className="text-4xl font-black tracking-[-0.02em] text-sand">{me ? 'Bem-vindo de volta.' : 'Carregando…'}</h1>
             <p className="text-sm text-ink/60">{me ? `${me.email} · ${me.device.name || 'este PC'}` : ' '}</p>
           </div>
@@ -57,12 +58,14 @@ export function Overview({ onSessionLost, onLicenses, onAnimator }: { onSessionL
       )}
       <div className="grid gap-4 md:grid-cols-[1.3fr_1fr]">
         <Card className="vl-rise flex flex-col gap-4 [animation-delay:320ms]">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Estúdio</p>
+          <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Ferramentas</p>
           {[
             ['01', 'Gun Animator', 'Disponível', true],
-            ['02', 'Texture & Shader Lab', 'Em desenvolvimento', false],
+            ['02', 'Texture & Shader Lab', 'Disponível', true],
             ['03', 'Meta & Inventory', 'Disponível', true],
             ['04', 'Cloud Vault', 'Em breve', false],
+            ['05', 'Texturas de roupa', 'Em breve', false],
+            ['06', 'Texturas de tatuagem', 'Em breve', false],
           ].map(([n, name, st, ok]) => (
             <div key={String(n)} className="flex items-center justify-between border-b border-sand/10 pb-3 last:border-0 last:pb-0">
               <div className="flex items-baseline gap-3"><span className="font-mono text-xs text-wine brightness-150">{n}</span><span className="text-sand">{name}</span></div>

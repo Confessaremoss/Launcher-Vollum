@@ -7,17 +7,17 @@ export function Section({ title, hint, children, right }: { title: string; hint?
   return (
     <section className="flex flex-col gap-3 border-b border-sand/10 px-4 py-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/70">{title}</p>
+        <p className="text-[13px] font-semibold text-sand">{title}</p>
         {right}
       </div>
-      {hint ? <p className="-mt-1 text-[11px] leading-relaxed text-ink/45">{hint}</p> : null}
+      {hint ? <p className="-mt-1.5 text-xs leading-relaxed text-ink/50">{hint}</p> : null}
       {children}
     </section>
   )
 }
 
 export function Label({ children }: { children: ReactNode }) {
-  return <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink/50">{children}</span>
+  return <span className="text-xs text-ink/60">{children}</span>
 }
 
 export function Slider({
@@ -27,7 +27,7 @@ export function Slider({
     <label className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between">
         <Label>{label}</Label>
-        <span className="font-mono text-[11px] text-sand">{Number(value.toFixed(3))}{unit}</span>
+        <span className="text-xs tabular-nums text-sand">{Number(value.toFixed(3))}{unit}</span>
       </div>
       <input
         type="range" min={min} max={max} step={step} value={value}
@@ -97,7 +97,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
       {options.map(([v, l]) => (
         <button
           key={v} type="button" onClick={() => onChange(v)}
-          className={`h-7 min-w-8 rounded-md px-2 font-mono text-[11px] uppercase transition ${value === v ? 'bg-wine text-sand' : 'border border-sand/15 text-ink/60 hover:border-sand/40'}`}
+          className={`h-7 min-w-8 rounded-md px-2.5 text-xs transition ${value === v ? 'bg-wine text-sand' : 'border border-sand/15 text-ink/65 hover:border-sand/40'}`}
         >
           {l}
         </button>
@@ -140,7 +140,7 @@ export function SmallButton({ children, onClick, tone = 'ghost', disabled, title
         : 'border border-sand/20 text-sand hover:border-sand/50 hover:bg-sand/5'
   return (
     <button type="button" onClick={onClick} disabled={disabled} title={title}
-      className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 font-mono text-[11px] uppercase tracking-[0.12em] transition disabled:opacity-40 ${look}`}>
+      className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition disabled:opacity-40 ${look}`}>
       {children}
     </button>
   )

@@ -88,23 +88,23 @@ const tools = [
   {
     n: '01',
     name: 'Gun Animator',
-    status: 'Em desenvolvimento',
-    tone: 'sand' as const,
+    status: 'Disponível no beta',
+    tone: 'wine' as const,
     desc: 'Linha do tempo por peça, curvas suaves e preview em tempo real da recarga, da inspeção e do disparo.',
     mock: <AnimatorMockup />,
   },
   {
     n: '02',
     name: 'Texture & Shader Lab',
-    status: 'Em desenvolvimento',
-    tone: 'sand' as const,
+    status: 'Disponível no beta',
+    tone: 'wine' as const,
     desc: 'Troque acabamento, desgaste e brilho com o modelo aberto. O que você vê é o que vai para o jogo.',
     mock: <TextureMockup />,
   },
   {
     n: '03',
     name: 'Meta & Inventory',
-    status: 'Próximo lançamento',
+    status: 'Disponível no beta',
     tone: 'wine' as const,
     desc: 'Dano, recuo e pente num formulário. O weapons.meta sai gerado e validado, junto com a entrada do inventário.',
     mock: <MetaMockup />,
@@ -131,7 +131,7 @@ export function Tools() {
             </h2>
           </div>
           <p className="max-w-sm text-pretty text-sm leading-relaxed text-ink/55">
-            Estamos liberando por partes. O status de cada módulo fica sempre visível aqui, sem promessa de data.
+            Começamos pelas armas. Em seguida vêm texturas de roupa e de tatuagem, no mesmo launcher e na mesma assinatura.
           </p>
         </Reveal>
         <div className="grid gap-5 md:grid-cols-2">

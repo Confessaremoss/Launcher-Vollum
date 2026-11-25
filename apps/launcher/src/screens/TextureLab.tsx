@@ -1,0 +1,185 @@
+// Texture & Shader Lab: troca e ajusta as texturas e os materiais da arma aberta, com prévia em 3D.
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { api } from '../api'
+import { Colors, Num, Section, Slider, SmallButton } from '../animator/controls'
+import { Stage } from '../animator/engine'
+import { zip } from '../animator/export/zip'
+import { modelStore, projectStore } from '../animator/store'
+import { newMaterialOverride, type MaterialOverride } from '../animator/types'
+import { errorMessage } from '../messages'
+
+const PRESETS: Array<{ name: string; o: Partial<MaterialOverride> }> = [
+  { name: 'Metal escovado', o: { roughness: 0.35, metalness: 1, tint: '#d9d9d9' } },
+  { name: 'Preto fosco', o: { roughness: 0.9, metalness: 0.2, tint: '#202020' } },
+  { name: 'Cromado', o: { roughness: 0.05, metalness: 1, tint: '#ffffff' } },
+  { name: 'Ouro', o: { roughness: 0.25, metalness: 1, tint: '#d4a017' } },
+  { name: 'Bordô VELLUM', o: { roughness: 0.4, metalness: 0.6, tint: '#800020' } },
+  { name: 'Neon', o: { emissive: '#ff2d55', emissiveIntensity: 2.5 } },
+]
+
+function readAsDataUrl(f: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result))
+    r.onerror = reject
+    r.readAsDataURL(f)
+  })
+}
+
+export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator: () => void }) {
+  const host = useRef<HTMLDivElement>(null)
+  const stage = useRef<Stage | null>(null)
+  const project = useSyncExternalStore(projectStore.subscribe, projectStore.get)
+  const model = useSyncExternalStore(modelStore.subscribe, modelStore.get)
+  const [materials, setMaterials] = useState<string[]>([])
+  const [selected, setSelected] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!host.current) return
+    const s = new Stage(host.current)
+    stage.current = s
+    return () => s.dispose()
+  }, [])
+  useEffect(() => stage.current?.setActive(active), [active])
+  useEffect(() => {
+    if (!model || !stage.current) return
+    void stage.current.load(model.buffer.slice(0), model.name).then((info) => {
+      setMaterials(info.materialNames)
+      setSelected((cur) => (cur && info.materialNames.includes(cur) ? cur : info.materialNames[0] ?? null))
+      stage.current?.applyProject(projectStore.get())
+    })
+  }, [model])
+  useEffect(() => stage.current?.applyProject(project), [project])
+
+  const overrides = project.materials ?? []
+  const current = selected ? overrides.find((o) => o.material === selected) : undefined
+  const o = current ?? (selected ? newMaterialOverride(selected) : null)
+  const set = (patch: Partial<MaterialOverride>) => {
+    if (!selected || !o) return
+    const next = { ...o, ...patch }
+    const p = projectStore.get()
+    const list = p.materials ?? []
+    projectStore.set({ ...p, materials: list.some((x) => x.material === selected) ? list.map((x) => (x.material === selected ? next : x)) : [...list, next] })
+  }
+  const reset = () => {
+    if (!selected) return
+    const p = projectStore.get()
+    projectStore.set({ ...p, materials: (p.materials ?? []).filter((x) => x.material !== selected) })
+  }
+
+  const exportTextures = async () => {
+    setMsg(null)
+    try {
+      const files: Array<{ path: string; data: Uint8Array | string }> = []
+      for (const ov of overrides) {
+        if (!ov.map) continue
+        const img = new Image()
+        img.src = ov.map
+        await img.decode()
+        const canvas = Stage.processImage(img, ov)
+        const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'))
+        if (blob) files.push({ path: `${ov.material.replace(/[^a-z0-9_-]/gi, '_')}.png`, data: new Uint8Array(await blob.arrayBuffer()) })
+      }
+      if (!files.length) {
+        setMsg('Nenhuma textura nova para exportar. Troque a textura de algum material primeiro.')
+        return
+      }
+      files.push({ path: 'materiais.json', data: JSON.stringify(overrides.map(({ map: _m, ...rest }) => rest), null, 2) })
+      const path = await api.saveExport('vellum_texturas.zip', zip(files))
+      setMsg(`Texturas salvas em ${path}`)
+    } catch (e) {
+      setMsg(errorMessage(e))
+    }
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-sand/10 px-4">
+        <div className="flex items-center gap-3">
+          <p className="text-sm font-semibold text-sand">Texture & Shader Lab</p>
+          {model ? <p className="truncate text-xs text-ink/45">{model.name} · {materials.length} materiais · {overrides.length} editados</p> : null}
+        </div>
+        <SmallButton tone="primary" onClick={() => void exportTextures()} disabled={!overrides.some((x) => x.map)}>Exportar texturas</SmallButton>
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <aside className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-sand/10">
+          <Section title="Materiais" hint="Escolha o material que você quer mudar.">
+            {!model ? <p className="text-xs text-ink/40">Abra uma arma no Gun Animator.</p> : null}
+            {materials.map((m) => {
+              const edited = overrides.some((x) => x.material === m)
+              return (
+                <button key={m} type="button" onClick={() => setSelected(m)}
+                  className={`flex items-center justify-between truncate rounded-md px-2 py-1.5 text-left text-xs ${selected === m ? 'bg-wine/25 text-sand' : 'text-ink/65 hover:bg-sand/5 hover:text-sand'}`}>
+                  <span className="truncate">{m}</span>{edited ? <span className="text-wine brightness-150">●</span> : null}
+                </button>
+              )
+            })}
+          </Section>
+        </aside>
+        <div className="relative min-w-0 flex-1">
+          <div ref={host} className="absolute inset-0" />
+          {!model ? (
+            <div className="absolute inset-0 grid place-items-center">
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-sand/20 bg-black/70 px-10 py-8 text-center">
+                <p className="text-xl font-bold text-sand">Nenhuma arma aberta</p>
+                <p className="max-w-xs text-sm text-ink/55">O Lab usa a mesma arma aberta no Gun Animator.</p>
+                <SmallButton tone="primary" onClick={onAnimator}>Ir para o Gun Animator</SmallButton>
+              </div>
+            </div>
+          ) : null}
+          {msg ? <div role="status" className="absolute inset-x-3 bottom-3 rounded-md border border-wine bg-black/85 px-3 py-2 text-sm text-sand">{msg} <button type="button" className="ml-2 text-ink/50 underline" onClick={() => setMsg(null)}>fechar</button></div> : null}
+        </div>
+        <aside className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-sand/10">
+          {o && selected ? (
+            <>
+              <Section title={selected} right={current ? <button type="button" onClick={reset} className="text-xs text-ink/45 hover:text-sand">desfazer tudo</button> : null}>
+                <div className="flex flex-wrap gap-1.5">
+                  {PRESETS.map((p) => <SmallButton key={p.name} onClick={() => set(p.o)}>{p.name}</SmallButton>)}
+                </div>
+              </Section>
+              <Section title="Textura" hint="PNG, JPG ou WEBP. Para .dds, converta antes (o navegador não lê .dds).">
+                {o.map ? <img src={o.map} alt="" className="h-28 w-full rounded-md border border-sand/10 object-contain" /> : <p className="text-xs text-ink/40">Usando a textura original do modelo.</p>}
+                <div className="flex gap-2">
+                  <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-sand/20 px-3 text-xs text-sand hover:border-sand/50">
+                    {o.map ? 'Trocar imagem' : 'Escolher imagem'}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => {
+                      const f = e.target.files?.[0]
+                      if (f) set({ map: await readAsDataUrl(f) })
+                      e.target.value = ''
+                    }} />
+                  </label>
+                  {o.map ? <SmallButton onClick={() => set({ map: null })}>Voltar à original</SmallButton> : null}
+                </div>
+              </Section>
+              <Section title="Ajustes da imagem">
+                <Slider label="Brilho" min={0} max={2} value={o.brightness} onChange={(v) => set({ brightness: v })} />
+                <Slider label="Contraste" min={0} max={2} value={o.contrast} onChange={(v) => set({ contrast: v })} />
+                <Slider label="Saturação" min={0} max={2} value={o.saturation} onChange={(v) => set({ saturation: v })} />
+                <Slider label="Matiz" unit="°" min={-180} max={180} step={1} value={o.hue} onChange={(v) => set({ hue: v })} />
+              </Section>
+              <Section title="Material">
+                <span className="text-xs text-ink/60">Cor (multiplica a textura)</span>
+                <Colors value={[o.tint]} onChange={(c) => set({ tint: c[0] ?? o.tint })} />
+                <Slider label="Aspereza" min={0} max={1} value={o.roughness} onChange={(v) => set({ roughness: v })} hint="0 = espelhado, 1 = fosco" />
+                <Slider label="Metálico" min={0} max={1} value={o.metalness} onChange={(v) => set({ metalness: v })} />
+              </Section>
+              <Section title="Brilho próprio (emissivo)">
+                <Colors value={[o.emissive]} onChange={(c) => set({ emissive: c[0] ?? o.emissive })} />
+                <Slider label="Intensidade" min={0} max={10} step={0.1} value={o.emissiveIntensity} onChange={(v) => set({ emissiveIntensity: v })} />
+              </Section>
+              <Section title="Textura animada" hint="Faz a textura correr pela peça (veios, energia, fluxo).">
+                <div className="grid grid-cols-2 gap-2">
+                  <Num label="Velocidade U" step={0.05} value={o.scrollU} onChange={(v) => set({ scrollU: v })} />
+                  <Num label="Velocidade V" step={0.05} value={o.scrollV} onChange={(v) => set({ scrollV: v })} />
+                </div>
+              </Section>
+            </>
+          ) : (
+            <Section title="Materiais"><p className="text-sm text-ink/50">Escolha um material na lista.</p></Section>
+          )}
+        </aside>
+      </div>
+    </div>
+  )
+}

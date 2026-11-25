@@ -23,7 +23,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
           ))}
         </p>
         <span aria-hidden="true" className="vl-splash-line h-px w-48 bg-[linear-gradient(90deg,transparent,#800020,#ECD3B5,#800020,transparent)]" />
-        <p className="vl-splash-sub font-mono text-[11px] uppercase tracking-[0.4em] text-ink/45">Estúdio de armas para FiveM</p>
+        <p className="vl-splash-sub text-sm tracking-[0.12em] text-ink/50">Ferramentas para criadores de FiveM</p>
       </div>
     </div>
   )

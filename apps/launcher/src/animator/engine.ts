@@ -7,9 +7,9 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { pictureCanvas } from './pictures'
-import type { Anchor, Axis, Effect, Motion, PartConfig, PicturesEffect, Project, TracersEffect, TrailEffect, Vec3 } from './types'
+import type { Anchor, Attachment, Axis, Effect, MaterialOverride, Motion, PartConfig, PicturesEffect, Project, TracersEffect, TrailEffect, Vec3 } from './types'
 
-export type ModelInfo = { name: string; triangles: number; materials: number; parts: string[] }
+export type ModelInfo = { name: string; triangles: number; materials: number; parts: string[]; materialNames: string[] }
 export type PreviewState = 'idle' | 'walk' | 'sprint' | 'turn' | 'aim' | 'fire' | 'reload' | 'jolt'
 export type ViewOptions = { partColours: boolean; grid: boolean; partsOnly: boolean }
 export type PickHandler = (hit: { mesh: string; point: Vec3 } | null) => void
@@ -26,7 +26,7 @@ type FxState = {
   key: string
   sprites: THREE.Sprite[]
   particles: Particle[]
-  trail?: { line: THREE.Line; points: Array<{ p: THREE.Vector3; t: number }> }
+  trail?: { mesh: THREE.Mesh; points: Array<{ p: THREE.Vector3; t: number }> }
   tracers: Tracer[]
 }
 
@@ -57,6 +57,11 @@ export class Stage {
   private resize: ResizeObserver
   private raf = 0
   private size = 1
+  private active = true
+  private attachObjs = new Map<string, { obj: THREE.Object3D; key: string }>()
+  private attachPreviews = new Map<string, THREE.Object3D>()
+  private texCache = new Map<string, THREE.Texture>()
+  private scrolling: Array<{ tex: THREE.Texture; u: number; v: number }> = []
   placing = false
   onPick: PickHandler = () => {}
 
@@ -120,6 +125,7 @@ export class Stage {
     let triangles = 0
     const materials = new Set<string>()
     let i = 0
+    const matNames = new Set<string>()
     model.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return
       const mesh = o as THREE.Mesh
@@ -132,7 +138,11 @@ export class Stage {
       this.originals.set(mesh, mesh.material)
       const g = mesh.geometry
       triangles += (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3
-      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(m.uuid)
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        materials.add(m.uuid)
+        if (!m.name) m.name = `material_${materials.size}`
+        matNames.add(m.name)
+      }
     })
     // Centraliza a arma na origem, apoiada no grid.
     const box = new THREE.Box3().setFromObject(model)
@@ -150,13 +160,14 @@ export class Stage {
     this.camera.far = this.size * 60
     this.camera.updateProjectionMatrix()
     if (this.project) this.applyProject(this.project)
-    return { name, triangles: Math.round(triangles), materials: materials.size, parts: [...this.meshes.keys()] }
+    return { name, triangles: Math.round(triangles), materials: materials.size, parts: [...this.meshes.keys()], materialNames: [...matNames] }
   }
 
   private clearModel() {
     for (const s of this.fx.values()) this.disposeFx(s)
     this.fx.clear()
     this.pivots.clear()
+    this.attachObjs.clear()
     this.meshes.clear()
     this.originals.clear()
     this.setSelected(null)
@@ -173,6 +184,7 @@ export class Stage {
       if (!p.parts.some((x) => x.mesh === name)) this.removePivot(name, pv)
     }
     this.applyMaterials()
+    this.syncAttachments(p.attachments ?? [])
     const ids = new Set(p.effects.map((e) => e.id))
     for (const [id, s] of this.fx) if (!ids.has(id)) { this.disposeFx(s); this.fx.delete(id) }
   }
@@ -274,6 +286,7 @@ export class Stage {
   }
 
   private applyMaterials() {
+    this.scrolling = []
     let i = 0
     const configured = new Set(this.project?.parts.map((p) => p.mesh) ?? [])
     for (const [name, mesh] of this.meshes) {
@@ -286,13 +299,28 @@ export class Stage {
         continue
       }
       const glow = this.project?.parts.find((p) => p.mesh === name)?.glow
-      if (!glow || glow.intensity <= 0) {
+      const overrides = this.project?.materials ?? []
+      const touched = (Array.isArray(original) ? original : [original]).some((m) => overrides.some((o) => o.material === m.name))
+      if ((!glow || glow.intensity <= 0) && !touched) {
         mesh.material = original
         continue
       }
       const list = (Array.isArray(original) ? original : [original]).map((m) => {
         const c = m.clone() as THREE.MeshStandardMaterial
-        if ('emissive' in c) {
+        const o = overrides.find((x) => x.material === m.name)
+        if (o && 'roughness' in c) {
+          const map = this.textureFor(o, (m as THREE.MeshStandardMaterial).map ?? null)
+          c.map = map
+          c.color = new THREE.Color(o.tint)
+          c.roughness = o.roughness
+          c.metalness = o.metalness
+          c.emissive = new THREE.Color(o.emissive)
+          c.emissiveIntensity = o.emissiveIntensity
+          if (o.emissiveIntensity > 0 && map) c.emissiveMap = map
+          if (map && (o.scrollU || o.scrollV)) this.scrolling.push({ tex: map, u: o.scrollU, v: o.scrollV })
+          c.needsUpdate = true
+        }
+        if (glow && glow.intensity > 0 && 'emissive' in c) {
           c.emissive = new THREE.Color(glow.color)
           c.emissiveIntensity = glow.intensity
         }
@@ -300,6 +328,93 @@ export class Stage {
       })
       mesh.material = Array.isArray(original) ? list : list[0]!
     }
+  }
+
+  /** Pausa a renderização quando a aba não está visível. */
+  setActive(on: boolean) {
+    this.active = on
+  }
+
+  /** Modelo de prévia de um anexo (glb/fbx/obj) ou null para voltar ao marcador. */
+  async setAttachmentPreview(id: string, file: { name: string; buffer: ArrayBuffer } | null) {
+    const old = this.attachPreviews.get(id)
+    old?.removeFromParent()
+    this.attachPreviews.delete(id)
+    if (file) {
+      const ext = file.name.toLowerCase().split('.').pop() ?? ''
+      const obj = ext === 'fbx' ? new FBXLoader().parse(file.buffer, '') : ext === 'obj' ? new OBJLoader().parse(new TextDecoder().decode(file.buffer)) : (await new GLTFLoader().parseAsync(file.buffer, '')).scene
+      this.attachPreviews.set(id, obj)
+    }
+    const cur = this.attachObjs.get(id)
+    if (cur) cur.key = ''
+    if (this.project) this.syncAttachments(this.project.attachments ?? [])
+  }
+
+  private syncAttachments(list: Attachment[]) {
+    if (!this.model) return
+    const ids = new Set(list.map((a) => a.id))
+    for (const [id, a] of this.attachObjs) if (!ids.has(id)) { a.obj.removeFromParent(); this.attachObjs.delete(id) }
+    for (const a of list) {
+      const preview = this.attachPreviews.get(a.id)
+      const key = `${preview ? preview.uuid : 'marker'}|${a.at.join(',')}`
+      const cur = this.attachObjs.get(a.id)
+      if (cur && cur.key === key) continue
+      cur?.obj.removeFromParent()
+      const obj = preview ?? new THREE.Mesh(new THREE.OctahedronGeometry(this.size * 0.025), new THREE.MeshBasicMaterial({ color: 0xecd3b5, wireframe: true }))
+      obj.position.set(...a.at)
+      obj.name = `attach:${a.id}`
+      this.model.add(obj)
+      this.attachObjs.set(a.id, { obj, key })
+    }
+  }
+
+  materialNames(): string[] {
+    const names = new Set<string>()
+    for (const m of this.originals.values()) for (const x of Array.isArray(m) ? m : [m]) names.add(x.name)
+    return [...names]
+  }
+
+  /** Aplica filtros (brilho, contraste, saturação, matiz) numa imagem e devolve um canvas. */
+  static processImage(img: CanvasImageSource & { width: number; height: number }, o: MaterialOverride): HTMLCanvasElement {
+    const c = document.createElement('canvas')
+    const max = 2048
+    const k = Math.min(1, max / Math.max(img.width, img.height))
+    c.width = Math.max(1, Math.round(img.width * k))
+    c.height = Math.max(1, Math.round(img.height * k))
+    const g = c.getContext('2d')!
+    g.filter = `brightness(${o.brightness}) contrast(${o.contrast}) saturate(${o.saturation}) hue-rotate(${o.hue}deg)`
+    g.drawImage(img, 0, 0, c.width, c.height)
+    return c
+  }
+
+  private textureFor(o: MaterialOverride, original: THREE.Texture | null): THREE.Texture | null {
+    const filtersOff = o.brightness === 1 && o.contrast === 1 && o.saturation === 1 && o.hue === 0
+    const key = `${o.map ? o.map.length + ':' + o.map.slice(-40) : original?.uuid ?? 'none'}|${o.brightness}|${o.contrast}|${o.saturation}|${o.hue}`
+    const hit = this.texCache.get(key)
+    if (hit) return hit
+    let source: (CanvasImageSource & { width: number; height: number }) | null = null
+    if (o.map) {
+      const img = new Image()
+      img.src = o.map
+      if (!img.complete) {
+        img.onload = () => { this.texCache.delete(key); this.applyMaterials() }
+        return original
+      }
+      source = img
+    } else if (original && !filtersOff) {
+      const im = original.image as (CanvasImageSource & { width: number; height: number }) | undefined
+      if (im && im.width) source = im
+    }
+    if (!source) return original
+    const tex = new THREE.CanvasTexture(Stage.processImage(source, o))
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+    if (original) {
+      tex.flipY = original.flipY
+      tex.repeat.copy(original.repeat)
+    } else tex.flipY = false
+    this.texCache.set(key, tex)
+    return tex
   }
 
   // ------------------------------------------------------------------ seleção
@@ -326,6 +441,11 @@ export class Stage {
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop)
     const dt = Math.min(this.clock.getDelta(), 0.05)
+    if (!this.active) return
+    for (const s of this.scrolling) {
+      s.tex.offset.x = (s.tex.offset.x + s.u * dt) % 1
+      s.tex.offset.y = (s.tex.offset.y + s.v * dt) % 1
+    }
     this.time += dt
     const t = this.time
     const w = this.project?.weapon
@@ -497,7 +617,7 @@ export class Stage {
       sp.material.dispose()
     }
     for (const tr of s.tracers) tr.mesh.removeFromParent()
-    s.trail?.line.removeFromParent()
+    s.trail?.mesh.removeFromParent()
     s.sprites = []
     s.particles = []
     s.tracers = []
@@ -593,28 +713,42 @@ export class Stage {
 
   private updateTrail(e: TrailEffect, s: FxState, t: number) {
     if (!s.trail) {
-      const geo = new THREE.BufferGeometry()
-      const mat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
-      const line = new THREE.Line(geo, mat)
-      line.frustumCulled = false
-      this.scene.add(line)
-      s.trail = { line, points: [] }
+      const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat)
+      mesh.frustumCulled = false
+      this.scene.add(mesh)
+      s.trail = { mesh, points: [] }
     }
     const tr = s.trail
     tr.points.push({ p: this.anchorWorld(e.anchor), t })
     tr.points = tr.points.filter((x) => t - x.t <= Math.max(0.05, e.length))
     const n = tr.points.length
-    const pos = new Float32Array(n * 3)
-    const col = new Float32Array(n * 3)
+    const pos = new Float32Array(n * 2 * 3)
+    const col = new Float32Array(n * 2 * 4)
     const c0 = new THREE.Color(e.colors[0] ?? '#ECD3B5')
     const c1 = new THREE.Color(e.colors[1] ?? e.colors[0] ?? '#800020')
+    const camDir = this.camera.getWorldDirection(new THREE.Vector3())
+    const side = new THREE.Vector3()
     tr.points.forEach((x, i) => {
-      pos.set([x.p.x, x.p.y, x.p.z], i * 3)
-      const c = c1.clone().lerp(c0, n > 1 ? i / (n - 1) : 1)
-      col.set([c.r, c.g, c.b], i * 3)
+      const prev = tr.points[Math.max(0, i - 1)]!.p
+      const next = tr.points[Math.min(n - 1, i + 1)]!.p
+      side.subVectors(next, prev).cross(camDir).normalize()
+      if (!Number.isFinite(side.x) || side.lengthSq() === 0) side.set(0, 1, 0)
+      const k = n > 1 ? i / (n - 1) : 1
+      const half = (e.width / 2) * (0.25 + 0.75 * k)
+      pos.set([x.p.x + side.x * half, x.p.y + side.y * half, x.p.z + side.z * half, x.p.x - side.x * half, x.p.y - side.y * half, x.p.z - side.z * half], i * 6)
+      const c = c1.clone().lerp(c0, k)
+      col.set([c.r, c.g, c.b, k, c.r, c.g, c.b, k], i * 8)
     })
-    tr.line.geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    tr.line.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    const idx: number[] = []
+    for (let i = 0; i < n - 1; i++) {
+      const a = i * 2
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+    }
+    const g = tr.mesh.geometry
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    g.setAttribute('color', new THREE.BufferAttribute(col, 4))
+    g.setIndex(idx)
   }
 
   private updateTracers(e: TracersEffect, s: FxState, dt: number) {

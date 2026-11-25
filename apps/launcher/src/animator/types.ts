@@ -121,12 +121,61 @@ export type WeaponConfig = {
   barrelFlip: boolean
 }
 
+export const ATTACHMENT_KINDS = {
+  suppressor: { label: 'Supressor', bone: 'WAPSupp' },
+  scope: { label: 'Mira', bone: 'WAPScop' },
+  flashlight: { label: 'Lanterna / laser', bone: 'WAPFlshLasr' },
+  clip: { label: 'Carregador', bone: 'WAPClip' },
+  grip: { label: 'Empunhadura', bone: 'WAPGrip' },
+  other: { label: 'Outro', bone: 'gun_root' },
+} as const
+export type AttachmentKind = keyof typeof ATTACHMENT_KINDS
+
+export type Attachment = {
+  id: string
+  name: string
+  kind: AttachmentKind
+  /** Osso da arma no GTA onde o componente encaixa. */
+  bone: string
+  /** Ponto no modelo (prévia no launcher). */
+  at: Vec3
+  /** Já vem instalado quando o jogador pega a arma. */
+  installed: boolean
+  /** Nomes dos arquivos .ydr/.ytd escolhidos (os bytes ficam em memória até exportar). */
+  files: string[]
+  /** Arquivo de prévia (.glb/.fbx/.obj) aberto para ver no launcher. */
+  preview: string | null
+}
+
+export type MaterialOverride = {
+  material: string
+  /** Textura nova (data URL) ou null para manter a do modelo. */
+  map: string | null
+  tint: string
+  brightness: number
+  contrast: number
+  saturation: number
+  hue: number
+  roughness: number
+  metalness: number
+  emissive: string
+  emissiveIntensity: number
+  scrollU: number
+  scrollV: number
+}
+
+export function newMaterialOverride(material: string): MaterialOverride {
+  return { material, map: null, tint: '#ffffff', brightness: 1, contrast: 1, saturation: 1, hue: 0, roughness: 0.5, metalness: 0.5, emissive: '#000000', emissiveIntensity: 0, scrollU: 0, scrollV: 0 }
+}
+
 export type Project = {
   version: 1
   model: string | null
   parts: PartConfig[]
   effects: Effect[]
   weapon: WeaponConfig
+  attachments?: Attachment[]
+  materials?: MaterialOverride[]
 }
 
 export const BASE_WEAPONS = [
@@ -148,6 +197,8 @@ export function newProject(): Project {
     model: null,
     parts: [],
     effects: [],
+    attachments: [],
+    materials: [],
     weapon: {
       displayName: 'Minha arma',
       code: 'WEAPON_MINHAARMA',
@@ -181,6 +232,10 @@ export function newMotion(kind: MotionKind): Motion {
   return { id: uid(), kind, axis: 'x', flip: false, speed: rotation ? 90 : 0.5, amount: kind === 'tick' ? 30 : kind === 'bob' || kind === 'hover' || kind === 'shuttle' || kind === 'orbit' ? 0.02 : 15, plays: 'always' }
 }
 
+export function newAttachment(kind: AttachmentKind): Attachment {
+  return { id: uid(), name: ATTACHMENT_KINDS[kind].label, kind, bone: ATTACHMENT_KINDS[kind].bone, at: [0, 0, 0], installed: true, files: [], preview: null }
+}
+
 export function newEffect(kind: EffectKind): Effect {
   if (kind === 'pictures')
     return {
@@ -188,6 +243,6 @@ export function newEffect(kind: EffectKind): Effect {
       movement: 'circle', count: 4, size: 0.06, distance: 0.19, circleSpeed: 40, spin: 15, wobble: 0.5, flicker: 0, opacity: 1,
       spread: 0.25, lifetime: 2.5, gravity: 0,
     }
-  if (kind === 'trail') return { id: uid(), kind, name: 'Rastro de luz', colors: ['#ECD3B5', '#800020'], anchor: { kind: 'gun' }, width: 0.012, length: 0.6 }
+  if (kind === 'trail') return { id: uid(), kind, name: 'Rastro de luz', colors: ['#ECD3B5', '#800020'], anchor: { kind: 'gun' }, width: 0.03, length: 0.6 }
   return { id: uid(), kind, name: 'Traçantes', colors: ['#800020', '#ECD3B5'], anchor: { kind: 'gun' }, width: 0.012, range: 300, bulletSpeed: 60, tail: 4 }
 }

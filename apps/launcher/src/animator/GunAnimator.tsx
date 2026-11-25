@@ -1,17 +1,17 @@
 // Gun Animator: abrir a arma, animar peças, empilhar efeitos e configurar a arma, com prévia em tempo real.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Colors, Label, Num, Pick, Section, Segmented, Slider, SmallButton, Text, Toggle } from './controls'
 import { Stage, type ModelInfo, type PreviewState, type ViewOptions } from './engine'
-import { PICTURES, glyphOf } from './pictures'
+import { PICTURES, pictureThumb } from './pictures'
 import { ExportDialog } from './export/ExportDialog'
-import { projectStore } from './store'
+import { attachmentFiles, modelStore, projectStore } from './store'
 import {
-  BASE_WEAPONS, LOOP_MOTIONS, MOTION_LABEL, newEffect, newMotion, newProject,
-  type Anchor, type Effect, type EffectKind, type Motion, type PartConfig, type PivotPreset, type Project,
+  ATTACHMENT_KINDS, BASE_WEAPONS, LOOP_MOTIONS, MOTION_LABEL, newAttachment, newEffect, newMotion,
+  type Anchor, type Attachment, type AttachmentKind, type Effect, type EffectKind, type Motion, type PartConfig, type PivotPreset, type Project,
 } from './types'
 
 type Tab = 'animate' | 'weapon' | 'attach' | 'effects' | 'glow'
-type Placing = { kind: 'effect'; id: string } | { kind: 'pivot'; mesh: string } | null
+type Placing = { kind: 'effect'; id: string } | { kind: 'attach'; id: string } | { kind: 'pivot'; mesh: string } | null
 
 const TABS: Array<[Tab, string]> = [['animate', 'Animar'], ['weapon', 'Arma'], ['attach', 'Anexos'], ['effects', 'Efeitos'], ['glow', 'Brilho']]
 const STATES: Array<[PreviewState, string]> = [['walk', 'Andar'], ['sprint', 'Correr'], ['turn', 'Virar'], ['aim', 'Mirar'], ['fire', 'Atirar'], ['reload', 'Recarregar'], ['jolt', 'Tranco']]
@@ -24,10 +24,11 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
 
-export function GunAnimator() {
+export function GunAnimator({ active = true }: { active?: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage | null>(null)
-  const [project, setProject] = useState<Project>(() => newProject())
+  const project = useSyncExternalStore(projectStore.subscribe, projectStore.get)
+  const setProject = projectStore.set
   const [info, setInfo] = useState<ModelInfo | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('animate')
@@ -41,7 +42,7 @@ export function GunAnimator() {
   const placingRef = useRef<Placing>(null)
   placingRef.current = placing
 
-  const update = useCallback((fn: (p: Project) => Project) => setProject((p) => fn(p)), [])
+  const update = useCallback((fn: (p: Project) => Project) => projectStore.set(fn(projectStore.get())), [])
 
   useEffect(() => {
     if (!host.current) return
@@ -52,11 +53,11 @@ export function GunAnimator() {
 
   useEffect(() => {
     stage.current?.applyProject(project)
-    projectStore.set(project)
   }, [project])
   useEffect(() => stage.current?.setView(view), [view])
   useEffect(() => stage.current?.setPreview(mode === 'preview' ? state : 'idle'), [mode, state])
   useEffect(() => stage.current?.setSelected(selected), [selected])
+  useEffect(() => stage.current?.setActive(active), [active])
 
   useEffect(() => {
     const s = stage.current
@@ -64,7 +65,9 @@ export function GunAnimator() {
     s.onPick = (hit) => {
       const pl = placingRef.current
       if (pl && hit) {
-        if (pl.kind === 'effect') {
+        if (pl.kind === 'attach') {
+          update((p) => ({ ...p, attachments: (p.attachments ?? []).map((a) => (a.id === pl.id ? { ...a, at: hit.point } : a)) }))
+        } else if (pl.kind === 'effect') {
           update((p) => ({ ...p, effects: p.effects.map((e) => (e.id === pl.id ? { ...e, anchor: { kind: 'point', at: hit.point } } : e)) }))
         } else {
           update((p) => ({ ...p, parts: p.parts.map((x) => (x.mesh === pl.mesh ? { ...x, pivotPreset: 'custom', pivot: hit.point } : x)) }))
@@ -99,7 +102,9 @@ export function GunAnimator() {
       return
     }
     try {
-      const i = await stage.current!.load(await file.arrayBuffer(), file.name)
+      const buffer = await file.arrayBuffer()
+      const i = await stage.current!.load(buffer.slice(0), file.name)
+      modelStore.set({ name: file.name, buffer })
       setInfo(i)
       setSelected(null)
       update((p) => ({ ...p, model: file.name }))
@@ -131,9 +136,9 @@ export function GunAnimator() {
       {/* Topo */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-sand/10 px-4">
         <div className="flex min-w-0 items-center gap-3">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.24em] text-sand">Gun Animator</p>
+          <p className="text-sm font-semibold text-sand">Gun Animator</p>
           {info ? (
-            <p className="truncate font-mono text-[11px] text-ink/45">
+            <p className="truncate text-xs text-ink/45">
               {info.name} · {info.triangles.toLocaleString('pt-BR')} triângulos · {info.materials} materiais · {info.parts.length} peças
             </p>
           ) : null}
@@ -178,14 +183,14 @@ export function GunAnimator() {
           {!info ? (
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
               <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-sand/20 bg-black/60 px-10 py-8 text-center backdrop-blur">
-                <p className="text-2xl font-black uppercase tracking-[0.12em] text-sand">Abra uma arma</p>
+                <p className="text-xl font-bold text-sand">Comece abrindo uma arma</p>
                 <p className="max-w-xs text-sm text-ink/55">Exporte do Blender como .glb, .fbx ou .obj e clique em <span className="text-sand">Abrir arma</span>.</p>
               </div>
             </div>
           ) : null}
           <div className="absolute left-3 top-3 flex items-center gap-2">
-            {mode === 'preview' ? <span className="rounded-full border border-wine bg-wine/30 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-sand">Prévia ao vivo · arraste para girar</span> : null}
-            {placing ? <span className="rounded-full border border-sand/40 bg-black/70 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-sand">Clique no modelo para posicionar · <button type="button" className="underline" onClick={() => setPlacing(null)}>cancelar</button></span> : null}
+            {mode === 'preview' ? <span className="rounded-full border border-wine bg-wine/30 px-3 py-1 text-xs text-sand">Prévia ao vivo · arraste para girar a câmera</span> : null}
+            {placing ? <span className="rounded-full border border-sand/40 bg-black/70 px-3 py-1 text-xs text-sand">Clique no modelo para posicionar · <button type="button" className="underline" onClick={() => setPlacing(null)}>cancelar</button></span> : null}
           </div>
           <div className="absolute right-3 top-3 flex gap-3 rounded-md border border-sand/10 bg-black/70 px-3 py-1.5 backdrop-blur">
             <Toggle label="Cores por peça" value={view.partColours} onChange={(v) => setView({ ...view, partColours: v })} />
@@ -202,7 +207,7 @@ export function GunAnimator() {
             <span className="mx-1 h-5 w-px bg-sand/15" />
             {STATES.map(([s, l]) => (
               <button key={s} type="button" disabled={mode !== 'preview'} onClick={() => setState(s)}
-                className={`h-7 rounded px-2 font-mono text-[10.5px] uppercase tracking-[0.1em] transition disabled:opacity-30 ${mode === 'preview' && state === s ? 'bg-sand/15 text-sand' : 'text-ink/55 hover:text-sand'}`}>
+                className={`h-7 rounded px-2.5 text-xs transition disabled:opacity-30 ${mode === 'preview' && state === s ? 'bg-sand/15 text-sand' : 'text-ink/60 hover:text-sand'}`}>
                 {l}
               </button>
             ))}
@@ -216,7 +221,7 @@ export function GunAnimator() {
           <nav className="flex border-b border-sand/10">
             {TABS.map(([t, l]) => (
               <button key={t} type="button" onClick={() => setTab(t)}
-                className={`flex-1 py-2.5 font-mono text-[10.5px] uppercase tracking-[0.14em] transition ${tab === t ? 'border-b-2 border-wine text-sand' : 'text-ink/45 hover:text-sand'}`}>
+                className={`flex-1 py-2.5 text-xs font-medium transition ${tab === t ? 'border-b-2 border-wine text-sand' : 'text-ink/50 hover:text-sand'}`}>
                 {l}
               </button>
             ))}
@@ -229,9 +234,9 @@ export function GunAnimator() {
             )}
             {tab === 'weapon' && <WeaponPanel project={project} update={update} />}
             {tab === 'attach' && (
-              <Section title="Anexos" hint="Prender props e componentes (mira, supressor, lanterna) a pontos da arma.">
-                <p className="text-sm text-ink/55">Chega numa próxima etapa. O vídeo de referência não mostra essa tela por dentro, então ela será feita depois de confirmarmos o comportamento.</p>
-              </Section>
+              <AttachPanel project={project} update={update}
+                place={(id) => setPlacing({ kind: 'attach', id })}
+                setPreview={(id, f) => void stage.current?.setAttachmentPreview(id, f)} />
             )}
             {tab === 'effects' && (
               <EffectsPanel project={project} parts={info?.parts ?? []} open={openEffect} setOpen={setOpenEffect}
@@ -251,7 +256,7 @@ export function GunAnimator() {
 
 function FileButton({ label, accept, onFile }: { label: string; accept: string; onFile: (f: File) => void }) {
   return (
-    <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-sand/20 px-3 font-mono text-[11px] uppercase tracking-[0.12em] text-sand transition hover:border-sand/50 hover:bg-sand/5">
+    <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-sand/20 px-3 text-xs font-medium text-sand transition hover:border-sand/50 hover:bg-sand/5">
       {label}
       <input type="file" accept={accept} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = '' }} />
     </label>
@@ -271,7 +276,7 @@ function AnimatePanel({ selected, part, onAdd, setPart, onPlacePivot, onRemove }
   if (!part) {
     return (
       <Section title="Peça selecionada">
-        <p className="font-mono text-sm text-sand">{selected}</p>
+        <p className="text-sm text-sand">{selected}</p>
         <SmallButton tone="primary" onClick={() => onAdd(selected)}>+ Animar peça</SmallButton>
       </Section>
     )
@@ -428,7 +433,7 @@ function EffectsPanel({ project, parts, open, setOpen, add, remove, setEffect, p
       {project.effects.map((e) => (
         <div key={e.id} className="border-b border-sand/10">
           <button type="button" onClick={() => setOpen(open === e.id ? null : e.id)} className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-sand/5">
-            <span className="text-sm text-sand">{e.kind === 'pictures' ? glyphOf(e.picture) + ' ' : e.kind === 'trail' ? '〰 ' : '➶ '}{e.name}</span>
+            <span className="flex items-center gap-2 text-sm text-sand">{e.kind === 'pictures' ? <img src={pictureThumb(e.picture)} alt="" className="size-5" /> : <span className="text-wine brightness-150">{e.kind === 'trail' ? '〰' : '➶'}</span>}{e.name}</span>
             <span className="font-mono text-xs text-ink/40">{open === e.id ? '−' : '+'}</span>
           </button>
           {open === e.id ? (
@@ -443,6 +448,7 @@ function EffectsPanel({ project, parts, open, setOpen, add, remove, setEffect, p
                 <>
                   <Label>Cores</Label>
                   <Colors multi value={e.colors} onChange={(c) => setEffect(e.id, (x) => ({ ...x, colors: c }) as Effect)} />
+                  <Slider label="Grossura" unit=" m" min={0.002} max={0.3} step={0.001} value={e.width} onChange={(v) => setEffect(e.id, (x) => ({ ...x, width: v }) as Effect)} />
                   <Slider label="Duração do rastro" unit=" s" min={0.05} max={2} value={e.length} onChange={(v) => setEffect(e.id, (x) => ({ ...x, length: v }) as Effect)} />
                 </>
               )}
@@ -479,7 +485,7 @@ function PicturesFields({ e, set, setImage }: {
         {PICTURES.map((p) => (
           <button key={p.id} type="button" title={p.label} onClick={() => { setImage(null); set((x) => ({ ...x, picture: p.id, customImage: null })) }}
             className={`grid aspect-square place-items-center rounded-md border text-lg ${e.picture === p.id && !e.customImage ? 'border-wine bg-wine/20' : 'border-sand/10 hover:border-sand/40'}`}>
-            {p.glyph === 'HA' ? <span className="text-xs font-black text-[#7CFF3A]">HA</span> : p.glyph}
+            <img src={pictureThumb(p.id)} alt="" className="size-7" />
           </button>
         ))}
         <label title="Enviar PNG" className={`grid aspect-square cursor-pointer place-items-center rounded-md border text-lg text-ink/50 ${e.customImage ? 'border-wine bg-wine/20' : 'border-dashed border-sand/20 hover:border-sand/50'}`}>
@@ -530,12 +536,80 @@ function GlowPanel({ selected, part, onAdd, setPart }: {
   setPart: (mesh: string, fn: (p: PartConfig) => PartConfig) => void
 }) {
   if (!selected) return <Section title="Brilho"><p className="text-sm text-ink/55">Selecione uma peça para fazer ela brilhar.</p></Section>
-  if (!part) return <Section title="Brilho"><p className="font-mono text-sm text-sand">{selected}</p><SmallButton tone="primary" onClick={() => onAdd(selected)}>+ Usar esta peça</SmallButton></Section>
+  if (!part) return <Section title="Brilho"><p className="text-sm text-sand">{selected}</p><SmallButton tone="primary" onClick={() => onAdd(selected)}>+ Usar esta peça</SmallButton></Section>
   const glow = part.glow ?? { color: '#800020', intensity: 0 }
   return (
     <Section title={`Brilho · ${part.mesh}`} hint="Faz a peça emitir luz (emissivo).">
       <Colors value={[glow.color]} onChange={(c) => setPart(part.mesh, (p) => ({ ...p, glow: { ...glow, color: c[0] ?? glow.color } }))} />
       <Slider label="Intensidade" min={0} max={10} step={0.1} value={glow.intensity} onChange={(v) => setPart(part.mesh, (p) => ({ ...p, glow: { ...glow, intensity: v } }))} />
     </Section>
+  )
+}
+
+// ------------------------------------------------------------------ ANEXOS
+const GTA_BONES = ['WAPSupp', 'WAPScop', 'WAPFlshLasr', 'WAPClip', 'WAPGrip', 'WAPScop_2', 'WAPSupp_2', 'WAPClip_2', 'gun_root', 'gun_muzzle']
+
+function AttachPanel({ project, update, place, setPreview }: {
+  project: Project
+  update: (fn: (p: Project) => Project) => void
+  place: (id: string) => void
+  setPreview: (id: string, f: { name: string; buffer: ArrayBuffer } | null) => void
+}) {
+  const [, force] = useState(0)
+  const list = project.attachments ?? []
+  const set = (id: string, fn: (a: Attachment) => Attachment) => update((p) => ({ ...p, attachments: (p.attachments ?? []).map((a) => (a.id === id ? fn(a) : a)) }))
+  const add = (k: AttachmentKind) => update((p) => ({ ...p, attachments: [...(p.attachments ?? []), newAttachment(k)] }))
+  return (
+    <>
+      <Section title="Anexos" hint="Supressor, mira, lanterna, carregador... Cada anexo vira um componente da arma no jogo.">
+        <div className="flex flex-wrap gap-1.5">
+          {(Object.keys(ATTACHMENT_KINDS) as AttachmentKind[]).map((k) => (
+            <SmallButton key={k} onClick={() => add(k)}>+ {ATTACHMENT_KINDS[k].label}</SmallButton>
+          ))}
+        </div>
+      </Section>
+      {list.map((a) => {
+        const files = attachmentFiles.get(a.id) ?? []
+        return (
+          <Section key={a.id} title={a.name} right={<button type="button" className="text-xs text-ink/40 hover:text-sand" onClick={() => { attachmentFiles.delete(a.id); setPreview(a.id, null); update((p) => ({ ...p, attachments: (p.attachments ?? []).filter((x) => x.id !== a.id) })) }}>remover</button>}>
+            <Text label="Nome no jogo" value={a.name} onChange={(v) => set(a.id, (x) => ({ ...x, name: v }))} />
+            <div className="grid grid-cols-2 gap-2">
+              <Pick label="Tipo" value={a.kind} options={(Object.keys(ATTACHMENT_KINDS) as AttachmentKind[]).map((k) => [k, ATTACHMENT_KINDS[k].label])}
+                onChange={(v) => set(a.id, (x) => ({ ...x, kind: v, bone: ATTACHMENT_KINDS[v].bone }))} />
+              <Pick label="Osso da arma" value={a.bone} options={GTA_BONES.map((b) => [b, b])} onChange={(v) => set(a.id, (x) => ({ ...x, bone: v }))} />
+            </div>
+            <Toggle label="Já vem instalado na arma" value={a.installed} onChange={(v) => set(a.id, (x) => ({ ...x, installed: v }))} />
+            <div className="flex flex-col gap-1.5 rounded-md border border-sand/10 p-2.5">
+              <span className="text-xs text-ink/60">Arquivos do jogo (.ydr / .ytd)</span>
+              {files.length ? files.map((f) => <span key={f.name} className="font-mono text-[11px] text-sand">✓ {f.name}</span>) : <span className="text-[11px] text-ink/35">Nenhum ainda</span>}
+              <label className="inline-flex h-8 w-fit cursor-pointer items-center rounded-md border border-sand/20 px-3 text-xs text-sand hover:border-sand/50">
+                Escolher .ydr / .ytd
+                <input type="file" multiple accept=".ydr,.ytd" className="hidden" onChange={async (e) => {
+                  const picked = Array.from(e.target.files ?? []).filter((f) => /\.(ydr|ytd)$/i.test(f.name))
+                  const next = [...files.filter((f) => !picked.some((p) => p.name === f.name))]
+                  for (const f of picked) next.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })
+                  attachmentFiles.set(a.id, next)
+                  set(a.id, (x) => ({ ...x, files: next.map((f) => f.name) }))
+                  force((n) => n + 1)
+                  e.target.value = ''
+                }} />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <SmallButton onClick={() => place(a.id)}>◎ Posicionar no modelo</SmallButton>
+              <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-sand/20 px-3 text-xs text-sand hover:border-sand/50" title="Para ver o anexo em 3D aqui no launcher">
+                {a.preview ? 'Trocar prévia 3D' : 'Prévia 3D (.glb/.fbx/.obj)'}
+                <input type="file" accept=".glb,.gltf,.fbx,.obj" className="hidden" onChange={async (e) => {
+                  const f = e.target.files?.[0]
+                  if (f) { setPreview(a.id, { name: f.name, buffer: await f.arrayBuffer() }); set(a.id, (x) => ({ ...x, preview: f.name })) }
+                  e.target.value = ''
+                }} />
+              </label>
+            </div>
+          </Section>
+        )
+      })}
+      {list.length ? <Section title="Importante"><p className="text-xs leading-relaxed text-ink/50">Para o anexo encaixar no jogo, o modelo da arma (.ydr) precisa ter o osso escolhido (ex.: WAPSupp). No Sollumz, crie esses ossos no esqueleto da arma antes de exportar.</p></Section> : null}
+    </>
   )
 }
