@@ -11,7 +11,7 @@ export function AnimatorMockup() {
       ))}
       <path d="M20 210 C 80 210, 90 166, 150 166 S 220 214, 270 200 S 350 166, 400 172" stroke="#800020" strokeWidth="2.4" fill="none" />
       <path d="M20 190 C 100 190, 140 182, 200 190 S 320 206, 400 196" stroke="#ECD3B5" strokeOpacity="0.45" strokeWidth="1.4" fill="none" strokeDasharray="4 5" />
-      {[[150, 166], [270, 200], [400, 172]].map(([x, y]) => (
+      {([[150, 166], [270, 200], [400, 172]] as const).map(([x, y]) => (
         <rect key={x} x={x - 4} y={y - 4} width="8" height="8" transform={`rotate(45 ${x} ${y})`} fill="#ECD3B5" />
       ))}
       <path d="M232 150 V230" stroke="#ECD3B5" strokeOpacity="0.8" />
@@ -35,7 +35,7 @@ export function TextureMockup() {
       <ellipse cx="120" cy="206" rx="60" ry="6" fill="#800020" fillOpacity="0.25" />
       {['rugosidade', 'metal', 'desgaste'].map((l, i) => {
         const y = 62 + i * 46
-        const w = [118, 72, 140][i]
+        const w = [118, 72, 140][i] ?? 0
         return (
           <g key={l}>
             <text x="236" y={y} fontSize="10" fill="#E9E9E9" fillOpacity="0.55" fontFamily="ui-monospace, monospace">{l}</text>

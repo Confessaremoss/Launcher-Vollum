@@ -32,11 +32,11 @@ export function PlansGrid() {
         if (e.key === 'ArrowLeft') goTo(active - 1)
       }}
       onTouchStart={(e) => {
-        touchX.current = e.touches[0].clientX
+        touchX.current = e.touches[0]?.clientX ?? null
       }}
       onTouchEnd={(e) => {
         if (touchX.current === null) return
-        const delta = e.changedTouches[0].clientX - touchX.current
+        const delta = (e.changedTouches[0]?.clientX ?? touchX.current) - touchX.current
         if (Math.abs(delta) > 40) goTo(active + (delta < 0 ? 1 : -1))
         touchX.current = null
       }}
@@ -128,7 +128,7 @@ export function PlansGrid() {
         ))}
       </div>
       <p className="sr-only" aria-live="polite">
-        Plano {plans[active].id} selecionado
+        Plano {plans[active]?.id} selecionado
       </p>
     </div>
   )
