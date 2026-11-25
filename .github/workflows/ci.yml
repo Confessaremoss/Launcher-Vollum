@@ -83,8 +83,9 @@ jobs:
       - name: Build do instalador
         run: pnpm --filter launcher tauri build
         env:
-          # Sem o secret, o Launcher aponta para o Supabase local (só serve para testar no PC).
+          # Sem os secrets, o Launcher aponta para o Supabase e o site locais (só serve para testar no PC).
           VELLUM_API_URL: ${{ secrets.VELLUM_API_URL }}
+          VELLUM_SITE_URL: ${{ secrets.VELLUM_SITE_URL }}
       - name: Nada sensível no app publicado
         shell: bash
         run: node tools/scan-build.mjs apps/launcher/dist

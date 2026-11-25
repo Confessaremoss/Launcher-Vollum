@@ -1,6 +1,6 @@
 # Rodar o VELLUM no Windows
 
-O produto é o **VELLUM Launcher** (app instalável). O site é mínimo: landing, cadastro, confirmação de e-mail e download.
+O produto é o **VELLUM Launcher** (app instalável). O site cuida da conta e das compras: cadastro, login com MFA, aprovar o Launcher (`/connect`), plano, segurança, revogar dispositivo perdido e download.
 
 ## 1. Instalar uma vez
 
@@ -23,10 +23,11 @@ node tools/local-env.mjs          # gera apps/web/.env.local, tools/.env e supab
 pnpm --filter @vellum/tools seed-dev   # cria dev@vellum.local (mostra a senha) e 2 dispositivos de exemplo
 ```
 
-## 3. Subir a API do Launcher (deixe esse terminal aberto)
+## 3. Subir a API do Launcher e o site (dois terminais, deixe abertos)
 
 ```powershell
 supabase functions serve launcher-api --env-file supabase/functions/.env --no-verify-jwt
+pnpm --filter web dev             # http://localhost:3000 — e-mails em http://127.0.0.1:54324 (Mailpit)
 ```
 
 ## 4. Abrir o Launcher
@@ -35,7 +36,7 @@ supabase functions serve launcher-api --env-file supabase/functions/.env --no-ve
 pnpm --filter launcher tauri dev
 ```
 
-Entre com `dev@vellum.local` e a senha do passo 2. Para testar plano pago:
+Clique em **Entrar com o navegador**. O site abre em `/connect` com o código; entre com `dev@vellum.local` e a senha do passo 2, confira o código e aprove. O Launcher entra sozinho em alguns segundos. Para testar plano pago:
 `pnpm --filter @vellum/tools grant-plan -- --email dev@vellum.local --product pro`.
 
 ## 5. Conferir tudo
@@ -47,13 +48,15 @@ pnpm --filter @vellum/tools test              # integração das ferramentas
 $env:LAUNCHER_API_URL="http://127.0.0.1:54321/functions/v1/launcher-api"; pnpm --filter @vellum/launcher-api test
 cd apps/launcher/src-tauri; cargo test; cd ../../..   # formato de assinatura Rust = TypeScript
 pnpm --filter web exec playwright install chromium
-pnpm --filter web e2e                         # cadastro, confirmação, headers
+pnpm --filter web e2e                         # cadastro, MFA, painel, aprovação do Launcher, headers
 ```
 
 Se algum passo falhar, mande a saída completa para o Claude.
 
-## 6. Site (opcional)
+## 6. Gerar o instalador
 
 ```powershell
-pnpm --filter web dev     # http://localhost:3000 — e-mails em http://127.0.0.1:54324 (Mailpit)
+pnpm --filter launcher tauri build   # src-tauri/target/release/bundle/msi/*.msi e nsis/*.exe
 ```
+
+Sem certificado de assinatura de código, o Windows mostra o aviso do SmartScreen ao instalar ("Mais informações" → "Executar assim mesmo"). Para vender, o instalador precisa ser assinado (Fase 8).

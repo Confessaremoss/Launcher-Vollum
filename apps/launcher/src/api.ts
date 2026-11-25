@@ -3,17 +3,20 @@ import { invoke } from '@tauri-apps/api/core'
 export type Plan = 'free' | 'pro' | 'studio' | 'enterprise'
 export type Me = { email: string; plan: Plan; addons: string[]; mfaEnabled: boolean; device: { id: string; name: string } }
 export type Device = { id: string; name: string; tpm: boolean; createdAt: string; lastSeenAt: string | null; revoked: boolean; current: boolean }
+export type ConnectStart = { userCode: string; expiresIn: number; interval: number }
+export type SitePage = '/painel' | '/painel/seguranca' | '/painel/dispositivos' | '/precos' | '/cadastro' | '/download'
 
-/** Única ponte com o núcleo Rust. A interface nunca vê token, senha guardada nem chave. */
+/** Única ponte com o núcleo Rust. A interface nunca vê token, chave nem senha (a senha nem passa pelo Launcher). */
 export const api = {
   sessionRestore: () => invoke<boolean>('session_restore'),
-  login: (email: string, password: string) => invoke<'ok' | 'mfa_required'>('login', { email, password }),
-  verifyMfa: (code: string) => invoke<void>('verify_mfa', { code }),
+  connectStart: () => invoke<ConnectStart>('connect_start'),
+  connectPoll: () => invoke<string>('connect_poll'),
+  connectReopen: () => invoke<void>('connect_reopen'),
+  connectCancel: () => invoke<void>('connect_cancel'),
+  openSite: (page: SitePage) => invoke<void>('open_site', { page }),
   me: () => invoke<Me>('me'),
   devices: async () => (await invoke<{ devices: Device[] }>('devices')).devices,
   renameDevice: (deviceId: string, name: string) => invoke<void>('rename_device', { deviceId, name }),
   revokeDevice: (deviceId: string) => invoke<void>('revoke_device', { deviceId }),
-  mfaEnrollStart: (password: string) => invoke<{ qr: string; secret: string }>('mfa_enroll_start', { password }),
-  mfaEnrollConfirm: (code: string) => invoke<void>('mfa_enroll_confirm', { code }),
   logout: () => invoke<void>('logout'),
 }

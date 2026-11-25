@@ -13,12 +13,34 @@ use tokio::sync::Mutex;
 const KEYRING_SERVICE: &str = "VELLUM Launcher";
 const KEYRING_REFRESH: &str = "refresh-token";
 
+/// Pedido de conexão aguardando a aprovação no navegador.
+struct PendingConnect {
+    device_code: String,
+    session_key: SessionKey,
+    verification_uri: String,
+}
+
 #[derive(Default)]
 struct State {
     access: Option<String>,
     session_key: Option<SessionKey>,
-    pending_login: Option<(String, SessionKey)>,
-    pending_enroll: Option<String>,
+    pending_connect: Option<PendingConnect>,
+}
+
+/// Endereço do site (compilado no binário). Só páginas desta lista podem ser abertas pelo Launcher.
+fn site_url() -> &'static str {
+    option_env!("VELLUM_SITE_URL").filter(|s| !s.is_empty()).unwrap_or("http://localhost:3000").trim_end_matches('/')
+}
+const SITE_PAGES: &[&str] = &["/painel", "/painel/seguranca", "/painel/dispositivos", "/precos", "/cadastro", "/download"];
+
+/// Abre no navegador padrão só endereços do próprio site (nunca uma URL qualquer vinda de fora).
+fn open_on_site(url: &str) -> Result<(), ApiError> {
+    let site = site_url();
+    let ok = url == site || url.starts_with(&format!("{site}/"));
+    if !ok {
+        return Err(ApiError::local("url_nao_permitida"));
+    }
+    open::that_detached(url).map_err(|_| ApiError::local("navegador"))
 }
 
 struct App {
@@ -109,25 +131,28 @@ impl App {
         Err(ApiError::local("sessao_invalida"))
     }
 
-    async fn login_once(&self, email: &str, password: &str) -> CmdResult<String> {
+    /// Pede a conexão à API (assinado pela chave do dispositivo) e abre o navegador na página de aprovação.
+    async fn connect_start_once(&self) -> CmdResult<Value> {
         let dev = device()?;
-        let key = SessionKey::generate();
         let body = json!({
-            "email": email,
-            "password": password,
             "deviceName": device_name(),
             "tpm": dev.tpm_backed(),
             "devicePublicKey": dev.public_b64u().map_err(|_| ApiError::local("chave_dispositivo"))?,
-            "sessionPublicKey": key.public_b64u(),
         });
-        let res = self.api.call("POST", "/v1/auth/login", Some(&body), Signer::Device(dev.as_ref())).await?;
-        if res.get("status").and_then(Value::as_str) == Some("mfa_required") {
-            let pending = res.get("pendingId").and_then(Value::as_str).ok_or_else(|| ApiError::local("resposta_invalida"))?;
-            self.state.lock().await.pending_login = Some((pending.to_string(), key));
-            return Ok("mfa_required".into());
-        }
-        self.apply_tokens(&res, key).await?;
-        Ok("ok".into())
+        let res = self.api.call("POST", "/v1/connect/start", Some(&body), Signer::Device(dev.as_ref())).await?;
+        let field = |k: &str| res.get(k).and_then(Value::as_str).map(str::to_string).ok_or_else(|| ApiError::local("resposta_invalida"));
+        let device_code = field("deviceCode")?;
+        let user_code = field("userCode")?;
+        let verification_uri = field("verificationUri")?;
+        self.state.lock().await.pending_connect =
+            Some(PendingConnect { device_code, session_key: SessionKey::generate(), verification_uri: verification_uri.clone() });
+        // Se o navegador não abrir, a interface mostra o código e o botão "Abrir de novo".
+        let _ = open_on_site(&verification_uri);
+        Ok(json!({
+            "userCode": user_code,
+            "expiresIn": res.get("expiresIn"),
+            "interval": res.get("interval"),
+        }))
     }
 }
 
@@ -137,37 +162,66 @@ async fn session_restore(app: tauri::State<'_, App>) -> CmdResult<bool> {
 }
 
 #[tauri::command]
-async fn login(app: tauri::State<'_, App>, email: String, password: String) -> CmdResult<String> {
-    match app.login_once(&email, &password).await {
-        // Este PC foi revogado: gera uma chave nova (vira um dispositivo novo) e tenta de novo.
-        Err(e) if e.code == "dispositivo_revogado" => {
-            device_key::reset().map_err(|_| ApiError::local("chave_dispositivo"))?;
-            app.login_once(&email, &password).await
+async fn connect_start(app: tauri::State<'_, App>) -> CmdResult<Value> {
+    app.connect_start_once().await
+}
+
+/// Consulta uma vez se o pedido foi aprovado. A interface chama de tempos em tempos ("interval" da API).
+/// Respostas: "pending", "denied", "expired", "ok" e "device_reset" (este PC foi revogado: chave nova, recomeçar).
+#[tauri::command]
+async fn connect_poll(app: tauri::State<'_, App>) -> CmdResult<String> {
+    let dev = device()?;
+    let body = {
+        let st = app.state.lock().await;
+        let p = st.pending_connect.as_ref().ok_or_else(|| ApiError::local("sem_conexao_pendente"))?;
+        json!({
+            "deviceCode": p.device_code,
+            "devicePublicKey": dev.public_b64u().map_err(|_| ApiError::local("chave_dispositivo"))?,
+            "sessionPublicKey": p.session_key.public_b64u(),
+        })
+    };
+    match app.api.call("POST", "/v1/connect/poll", Some(&body), Signer::Device(dev.as_ref())).await {
+        Ok(res) => {
+            let status = res.get("status").and_then(Value::as_str).unwrap_or("").to_string();
+            if status == "ok" {
+                let p = app.state.lock().await.pending_connect.take().ok_or_else(|| ApiError::local("sem_conexao_pendente"))?;
+                app.apply_tokens(&res, p.session_key).await?;
+                return Ok("ok".into());
+            }
+            if status == "denied" || status == "expired" {
+                app.state.lock().await.pending_connect = None;
+            }
+            Ok(status)
         }
-        other => other,
+        Err(e) if e.code == "dispositivo_revogado" => {
+            // Este PC foi revogado: gera uma chave nova (vira um dispositivo novo) e a pessoa conecta de novo.
+            app.state.lock().await.pending_connect = None;
+            device_key::reset().map_err(|_| ApiError::local("chave_dispositivo"))?;
+            Ok("device_reset".into())
+        }
+        Err(e) => Err(e),
     }
 }
 
 #[tauri::command]
-async fn verify_mfa(app: tauri::State<'_, App>, code: String) -> CmdResult<()> {
-    let (pending, key) = app.state.lock().await.pending_login.take().ok_or_else(|| ApiError::local("sem_login_pendente"))?;
-    let dev = device()?;
-    let body = json!({
-        "pendingId": pending,
-        "code": code,
-        "devicePublicKey": dev.public_b64u().map_err(|_| ApiError::local("chave_dispositivo"))?,
-        "sessionPublicKey": key.public_b64u(),
-    });
-    match app.api.call("POST", "/v1/auth/mfa", Some(&body), Signer::Device(dev.as_ref())).await {
-        Ok(res) => app.apply_tokens(&res, key).await,
-        Err(e) => {
-            // Código errado: mantém o pendente para nova tentativa (o servidor limita a 5).
-            if e.code == "codigo_invalido" {
-                app.state.lock().await.pending_login = Some((pending, key));
-            }
-            Err(e)
-        }
+async fn connect_reopen(app: tauri::State<'_, App>) -> CmdResult<()> {
+    let uri = app.state.lock().await.pending_connect.as_ref().map(|p| p.verification_uri.clone()).ok_or_else(|| ApiError::local("sem_conexao_pendente"))?;
+    open_on_site(&uri)
+}
+
+#[tauri::command]
+async fn connect_cancel(app: tauri::State<'_, App>) -> CmdResult<()> {
+    app.state.lock().await.pending_connect = None;
+    Ok(())
+}
+
+/// Abre uma página do site (conta, segurança, planos). Só caminhos da lista SITE_PAGES.
+#[tauri::command]
+fn open_site(page: String) -> CmdResult<()> {
+    if !SITE_PAGES.contains(&page.as_str()) {
+        return Err(ApiError::local("url_nao_permitida"));
     }
+    open_on_site(&format!("{}{}", site_url(), page))
 }
 
 #[tauri::command]
@@ -191,22 +245,6 @@ async fn revoke_device(app: tauri::State<'_, App>, device_id: String) -> CmdResu
 }
 
 #[tauri::command]
-async fn mfa_enroll_start(app: tauri::State<'_, App>, password: String) -> CmdResult<Value> {
-    let res = app.session_call("POST", "/v1/mfa/enroll/start", Some(json!({ "password": password }))).await?;
-    let pending = res.get("pendingId").and_then(Value::as_str).ok_or_else(|| ApiError::local("resposta_invalida"))?;
-    app.state.lock().await.pending_enroll = Some(pending.to_string());
-    Ok(json!({ "qr": res.get("qr"), "secret": res.get("secret") }))
-}
-
-#[tauri::command]
-async fn mfa_enroll_confirm(app: tauri::State<'_, App>, code: String) -> CmdResult<()> {
-    let pending = app.state.lock().await.pending_enroll.clone().ok_or_else(|| ApiError::local("sem_mfa_pendente"))?;
-    app.session_call("POST", "/v1/mfa/enroll/confirm", Some(json!({ "pendingId": pending, "code": code }))).await?;
-    app.state.lock().await.pending_enroll = None;
-    Ok(())
-}
-
-#[tauri::command]
 async fn logout(app: tauri::State<'_, App>) -> CmdResult<()> {
     let _ = app.session_call("POST", "/v1/session/logout", Some(json!({}))).await;
     app.clear().await;
@@ -222,14 +260,15 @@ pub fn run() {
         .manage(App { api, state: Mutex::new(State::default()) })
         .invoke_handler(tauri::generate_handler![
             session_restore,
-            login,
-            verify_mfa,
+            connect_start,
+            connect_poll,
+            connect_reopen,
+            connect_cancel,
+            open_site,
             me,
             devices,
             rename_device,
             revoke_device,
-            mfa_enroll_start,
-            mfa_enroll_confirm,
             logout
         ])
         .run(tauri::generate_context!())

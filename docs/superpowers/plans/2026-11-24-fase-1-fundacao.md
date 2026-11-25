@@ -510,3 +510,14 @@ Pedido do Gabriel: "tem que ser um launcher". Decisões:
 - **Instalador:** job `launcher` no CI (windows-latest) roda `cargo test` e gera `.msi` + `.exe`. `VELLUM_API_URL` (secret) define o servidor; sem ele, aponta para o Supabase local.
 
 **Não testado neste ambiente (sem rede):** compilação Rust/Tauri (a API NCrypt do crate `windows` 0.61 pode pedir ajuste de assinatura nas chamadas), Edge Function em Deno, build do Next e e2e. O núcleo da API (14 testes), o banco (10 arquivos pgTAP) e o formato de assinatura (vetor fixo compartilhado TS/Rust) foram testados aqui.
+
+### Revisão da mudança de rumo (2026-11-24, noite): login pelo navegador
+
+O Gabriel escolheu **login pelo navegador** e **site para conta e compras**. Substitui o login por senha dentro do Launcher (a versão anterior ficou no branch `launcher-login-no-app`):
+
+- **Conexão:** o Launcher chama `/v1/connect/start` (assinado pela chave do TPM) e recebe um código curto `XXXX-XXXX` + um código de dispositivo (só o hash vai para o banco). Abre o site em `/connect?code=…`; a pessoa entra (com MFA, se ativo), confere computador, chave e IP do pedido, e aprova. O Launcher consulta `/v1/connect/poll` a cada 3 s e recebe a sessão. Pedido vale 10 min, uma vez, e só para a chave que pediu. Limite de 10 pedidos por IP a cada 15 min.
+- **Aprovação exige aal2** para quem tem MFA, checado na API com o JWT do site (getUser no Supabase Auth).
+- **Saíram do Launcher:** senha, desafio MFA e ativação de MFA (agora só no site). Saíram do banco `launcher_pending` e `launcher_login_attempts`; entrou `launcher_connect_requests`.
+- **Site voltou** a ter login, MFA, painel (plano, segurança, revogar dispositivo perdido) e ganhou `/connect`. Mantém download.
+- **Launcher:** Dashboard (plano, add-ons, este PC, projetos recentes, novidades), abas do estúdio visíveis e bloqueadas (Gun Animator, Texture & Shader Lab, Meta & Inventory, Cloud Vault), Conta (status e "gerenciar no site") e Dispositivos. O núcleo Rust só abre páginas do próprio site (`VELLUM_SITE_URL`).
+- Reconectar o mesmo PC derruba a sessão anterior dele (uma sessão por dispositivo).

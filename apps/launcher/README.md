@@ -2,10 +2,11 @@
 
 App Windows (Tauri v2). Interface React em `src/`, núcleo Rust em `src-tauri/`.
 
-- Só o núcleo Rust fala com a rede. A interface chama uma lista fechada de comandos (`src/api.ts`) e nunca vê token, senha guardada nem chave.
+- **Login pelo navegador:** o Launcher pede um código (assinado pela chave do dispositivo), abre o site em `/connect`, a pessoa aprova logada (com MFA, se ativo) e o Launcher recebe a sessão. A senha nunca passa pelo Launcher.
+- Só o núcleo Rust fala com a rede e abre o navegador (só páginas do próprio site). A interface chama uma lista fechada de comandos (`src/api.ts`) e nunca vê token nem chave.
 - **Chave do dispositivo:** P-256 não exportável no TPM ("Microsoft Platform Crypto Provider"). Sem TPM, usa o "Microsoft Software Key Storage Provider".
 - **Refresh token:** fica no Gerenciador de Credenciais do Windows (DPAPI).
-- **Chave de sessão:** nova a cada login/refresh, só em memória.
+- **Chave de sessão:** nova a cada conexão/refresh, só em memória.
 - Todas as requisições são assinadas no formato de `packages/contracts/src/signing.ts`, com o mesmo vetor de teste em `src-tauri/src/signing.rs`.
 
 ## Rodar em desenvolvimento (Windows)
@@ -15,11 +16,12 @@ Pré-requisitos: Rust (`rustup`), Visual Studio Build Tools com "Desenvolvimento
 ```powershell
 supabase start
 supabase functions serve launcher-api --env-file supabase/functions/.env --no-verify-jwt
+pnpm --filter web dev            # o site, para aprovar o login em /connect
 pnpm --filter launcher tauri dev
 ```
 
-Sem `VELLUM_API_URL`, o Launcher aponta para `http://127.0.0.1:54321/functions/v1/launcher-api`.
+Sem `VELLUM_API_URL` e `VELLUM_SITE_URL`, o Launcher aponta para `http://127.0.0.1:54321/functions/v1/launcher-api` e `http://localhost:3000`.
 
 ## Gerar o instalador
 
-`pnpm --filter launcher tauri build` gera `src-tauri/target/release/bundle/msi/*.msi` e `nsis/*.exe`. No GitHub, o workflow `launcher` gera os dois a cada push. Para builds de produção, defina `VELLUM_API_URL` (https) na hora do build.
+`pnpm --filter launcher tauri build` gera `src-tauri/target/release/bundle/msi/*.msi` e `nsis/*.exe`. No GitHub, o workflow `launcher` gera os dois a cada push. Para builds de produção, defina `VELLUM_API_URL` e `VELLUM_SITE_URL` (https) na hora do build.

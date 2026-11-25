@@ -19,5 +19,5 @@ test('todo código de erro da API e do núcleo Rust tem mensagem em português',
 test('erro desconhecido ou fora do formato vira mensagem genérica', () => {
   assert.equal(errorMessage({ status: 500, code: 'algo_novo' }), MESSAGES.erro_desconhecido)
   assert.equal(errorMessage('texto'), MESSAGES.erro_desconhecido)
-  assert.equal(errorMessage({ status: 401, code: 'credenciais_invalidas' }), MESSAGES.credenciais_invalidas)
+  assert.equal(errorMessage({ status: 401, code: 'sessao_invalida' }), MESSAGES.sessao_invalida)
 })
