@@ -62,7 +62,9 @@
     "revoked": "REVOGADO",
     "rename": "Renomear",
     "revoke": "Revogar",
-    "invalid": "Não foi possível salvar. Verifique o nome (1 a 40 caracteres)."
+    "invalid": "Não foi possível salvar. Verifique o nome (1 a 40 caracteres).",
+    "launcherHint": "Tudo do VELLUM acontece no Launcher. Aqui você cuida da conta, do plano e da segurança.",
+    "launcherDownload": "Baixar o Launcher"
   },
   "download": {
     "title": "VELLUM Launcher",
@@ -70,5 +72,30 @@
     "button": "Baixar para Windows",
     "soon": "O instalador estará disponível em breve.",
     "requirements": "Windows 10 ou 11, 64 bits. TPM 2.0 recomendado."
+  },
+  "connect": {
+    "title": "Conectar o VELLUM Launcher",
+    "codeLabel": "Código mostrado no Launcher",
+    "continue": "Continuar",
+    "code": "Código",
+    "device": "Computador",
+    "key": "Chave",
+    "tpm": "Protegida por TPM",
+    "noTpm": "Protegida pelo Windows (sem TPM)",
+    "when": "Pedido",
+    "ip": "IP do pedido",
+    "warning": "Só aprove se você acabou de abrir o VELLUM Launcher neste computador e o código é o mesmo. Nunca aprove um código que alguém te mandou.",
+    "approve": "Aprovar",
+    "deny": "Recusar",
+    "info": {
+      "aprovado": "Pronto! Volte ao Launcher: ele vai entrar sozinho em alguns segundos.",
+      "recusado": "Pedido recusado. O Launcher não foi conectado."
+    },
+    "errors": {
+      "codigo_invalido": "Código inválido ou vencido. Gere um novo no Launcher.",
+      "mfa_obrigatorio": "Confirme a verificação em duas etapas para continuar.",
+      "sessao_invalida": "Sua sessão expirou. Entre de novo.",
+      "falha": "Não foi possível falar com o servidor. Tente de novo."
+    }
   }
 }

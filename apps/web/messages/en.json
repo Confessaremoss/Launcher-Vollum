@@ -62,7 +62,9 @@
     "revoked": "REVOKED",
     "rename": "Rename",
     "revoke": "Revoke",
-    "invalid": "Could not save. Check the name (1 to 40 characters)."
+    "invalid": "Could not save. Check the name (1 to 40 characters).",
+    "launcherHint": "Everything in VELLUM happens in the Launcher. Here you manage your account, plan and security.",
+    "launcherDownload": "Download the Launcher"
   },
   "download": {
     "title": "VELLUM Launcher",
@@ -70,5 +72,30 @@
     "button": "Download for Windows",
     "soon": "The installer will be available soon.",
     "requirements": "Windows 10 or 11, 64-bit. TPM 2.0 recommended."
+  },
+  "connect": {
+    "title": "Connect VELLUM Launcher",
+    "codeLabel": "Code shown in the Launcher",
+    "continue": "Continue",
+    "code": "Code",
+    "device": "Computer",
+    "key": "Key",
+    "tpm": "TPM-protected",
+    "noTpm": "Windows-protected (no TPM)",
+    "when": "Requested",
+    "ip": "Request IP",
+    "warning": "Only approve if you just opened VELLUM Launcher on this computer and the code matches. Never approve a code someone sent you.",
+    "approve": "Approve",
+    "deny": "Deny",
+    "info": {
+      "aprovado": "Done! Go back to the Launcher: it will sign in on its own in a few seconds.",
+      "recusado": "Request denied. The Launcher was not connected."
+    },
+    "errors": {
+      "codigo_invalido": "Invalid or expired code. Generate a new one in the Launcher.",
+      "mfa_obrigatorio": "Complete two-step verification to continue.",
+      "sessao_invalida": "Your session expired. Sign in again.",
+      "falha": "Could not reach the server. Try again."
+    }
   }
 }
