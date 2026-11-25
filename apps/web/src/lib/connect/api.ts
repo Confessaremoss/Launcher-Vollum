@@ -9,7 +9,7 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: 'codigo_invalido' |
  * Chama a API do Launcher em nome da pessoa logada no site. O cliente do Supabase manda o JWT da sessão;
  * a API valida esse JWT no Supabase Auth (getUser) e exige aal2 para quem tem MFA.
  */
-async function call<T>(route: 'lookup' | 'approve', body: unknown): Promise<Result<T>> {
+async function call<T>(route: 'lookup' | 'approve', body: Record<string, unknown>): Promise<Result<T>> {
   const supabase = await createServerSupabase()
   const { data, error } = await supabase.functions.invoke(`launcher-api/v1/connect/${route}`, { body })
   if (!error) return { ok: true, data: data as T }
