@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { EntitlementRow } from '@vellum/contracts'
-import type { AuthPort, AuthTokens, DeviceRecord, PendingRecord, SessionRecord, StorePort } from '@vellum/launcher-api'
+import type { AuthPort, ConnectRecord, DeviceRecord, SessionRecord, StorePort } from '@vellum/launcher-api'
 
 const noPersist = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 
@@ -9,55 +9,31 @@ function check<T>(r: { data: T; error: unknown }): T {
   return r.data
 }
 
-/** Supabase Auth do lado do servidor. Os tokens do Supabase nunca saem daqui. */
-export function supabaseAuth(url: string, publishableKey: string, admin: SupabaseClient): AuthPort {
-  const userClient = async (t: AuthTokens) => {
-    const c = createClient(url, publishableKey, noPersist)
-    const { error } = await c.auth.setSession({ access_token: t.accessToken, refresh_token: t.refreshToken })
-    if (error) throw error
-    return c
+/** Lê o claim `aal` do JWT. Só é chamado DEPOIS de o Supabase Auth validar o token (getUser). */
+function aalOf(jwt: string): 'aal1' | 'aal2' {
+  try {
+    const part = jwt.split('.')[1] ?? ''
+    const payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (part.length % 4)) % 4)))
+    return payload.aal === 'aal2' ? 'aal2' : 'aal1'
+  } catch {
+    return 'aal1'
   }
+}
+
+const verifiedMfa = (factors: Array<{ status: string }> | undefined) => (factors ?? []).some((f) => f.status === 'verified')
+
+/** Supabase Auth do lado do servidor (chave secreta). */
+export function supabaseAuth(admin: SupabaseClient): AuthPort {
   return {
-    async signInWithPassword(email, password) {
-      const c = createClient(url, publishableKey, noPersist)
-      const { data, error } = await c.auth.signInWithPassword({ email, password })
-      if (error || !data.session || !data.user) return { ok: false }
-      return {
-        ok: true,
-        userId: data.user.id,
-        email: data.user.email ?? email,
-        hasVerifiedMfa: (data.user.factors ?? []).some((f) => f.status === 'verified'),
-        tokens: { accessToken: data.session.access_token, refreshToken: data.session.refresh_token },
-      }
-    },
-    async verifyMfa(tokens, code) {
-      const c = await userClient(tokens)
-      const { data } = await c.auth.mfa.listFactors()
-      const factor = data?.totp.find((f) => f.status === 'verified')
-      if (!factor) return false
-      const { error } = await c.auth.mfa.challengeAndVerify({ factorId: factor.id, code })
-      return !error
-    },
-    async startEnroll(tokens) {
-      const c = await userClient(tokens)
-      const { data: factors } = await c.auth.mfa.listFactors()
-      for (const f of factors?.all ?? []) if (f.status === 'unverified') await c.auth.mfa.unenroll({ factorId: f.id })
-      const { data, error } = await c.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'VELLUM' })
-      if (error || !data) return null
-      return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret }
-    },
-    async confirmEnroll(tokens, factorId, code) {
-      const c = await userClient(tokens)
-      const { error } = await c.auth.mfa.challengeAndVerify({ factorId, code })
-      return !error
+    async verifyUserJwt(jwt) {
+      const { data, error } = await admin.auth.getUser(jwt)
+      if (error || !data.user) return null
+      return { userId: data.user.id, email: data.user.email ?? '', aal: aalOf(jwt), hasVerifiedMfa: verifiedMfa(data.user.factors) }
     },
     async getUser(userId) {
       const { data, error } = await admin.auth.admin.getUserById(userId)
       if (error || !data.user) return null
-      return { email: data.user.email ?? '', hasVerifiedMfa: (data.user.factors ?? []).some((f) => f.status === 'verified') }
-    },
-    async signOut(tokens) {
-      await admin.auth.admin.signOut(tokens.accessToken, 'local')
+      return { email: data.user.email ?? '', hasVerifiedMfa: verifiedMfa(data.user.factors) }
     },
   }
 }
@@ -94,6 +70,39 @@ function toSession(r: SessionRow | null): SessionRecord | null {
 }
 
 const iso = (ms: number) => new Date(ms).toISOString()
+
+type ConnectRow = {
+  id: string
+  user_code: string
+  device_public_key: string
+  device_name: string
+  tpm_backed: boolean
+  requester_ip: string | null
+  status: ConnectRecord['status']
+  user_id: string | null
+  approved_aal: 'aal1' | 'aal2' | null
+  created_at: string
+  expires_at: string
+}
+
+const CONNECT_COLUMNS = 'id, user_code, device_public_key, device_name, tpm_backed, requester_ip, status, user_id, approved_aal, created_at, expires_at'
+
+function toConnect(r: ConnectRow | null): ConnectRecord | null {
+  if (!r) return null
+  return {
+    id: r.id,
+    userCode: r.user_code,
+    devicePublicKey: r.device_public_key,
+    deviceName: r.device_name,
+    tpm: r.tpm_backed,
+    requesterIp: r.requester_ip,
+    status: r.status,
+    userId: r.user_id,
+    approvedAal: r.approved_aal,
+    createdAt: Date.parse(r.created_at),
+    expiresAt: Date.parse(r.expires_at),
+  }
+}
 
 /** Banco com a chave secreta. Toda consulta é filtrada pelo user_id vindo da sessão validada. */
 export function supabaseStore(db: SupabaseClient): StorePort {
@@ -145,14 +154,11 @@ export function supabaseStore(db: SupabaseClient): StorePort {
           .eq('id', id),
       )
     },
-    async setSessionAal(id, aal) {
-      check(await db.from('launcher_sessions').update({ aal }).eq('id', id))
-    },
     async revokeSession(id) {
       check(await db.from('launcher_sessions').update({ revoked_at: new Date().toISOString() }).eq('id', id))
     },
-    async revokeOtherSessions(userId, except) {
-      check(await db.from('launcher_sessions').update({ revoked_at: new Date().toISOString() }).eq('user_id', userId).neq('id', except).is('revoked_at', null))
+    async revokeSessionsOfDevice(deviceId) {
+      check(await db.from('launcher_sessions').update({ revoked_at: new Date().toISOString() }).eq('device_id', deviceId).is('revoked_at', null))
     },
     async useNonce(scope, nonce, expiresAt) {
       const { error } = await db.from('launcher_nonces').insert({ scope, nonce, expires_at: expiresAt.toISOString() })
@@ -161,44 +167,46 @@ export function supabaseStore(db: SupabaseClient): StorePort {
       if (Math.random() < 0.01) await db.rpc('launcher_purge_expired')
       return true
     },
-    async createPending(p) {
+    async createConnect(c) {
+      const { error } = await db.from('launcher_connect_requests').insert({
+        user_code: c.userCode,
+        device_code_hash: c.deviceCodeHash,
+        device_public_key: c.devicePublicKey,
+        device_name: c.deviceName,
+        tpm_backed: c.tpm,
+        requester_ip: c.requesterIp,
+        expires_at: iso(c.expiresAt),
+      })
+      if (error && (error as { code?: string }).code === '23505') return false
+      if (error) throw error
+      return true
+    },
+    async countConnectsFromIp(ip, since) {
+      const r = await db.from('launcher_connect_requests').select('id', { count: 'exact', head: true }).eq('requester_ip', ip).gte('created_at', since.toISOString())
+      if (r.error) throw r.error
+      return r.count ?? 0
+    },
+    async findConnectByDeviceCodeHash(hash) {
+      return toConnect(check(await db.from('launcher_connect_requests').select(CONNECT_COLUMNS).eq('device_code_hash', hash).maybeSingle()) as ConnectRow | null)
+    },
+    async findConnectByUserCode(code) {
+      return toConnect(check(await db.from('launcher_connect_requests').select(CONNECT_COLUMNS).eq('user_code', code).maybeSingle()) as ConnectRow | null)
+    },
+    async decideConnect(id, d) {
       const r = check(
         await db
-          .from('launcher_pending')
-          .insert({ kind: p.kind, user_id: p.userId, device_public_key: p.devicePublicKey, payload_enc: p.payloadEnc, expires_at: iso(p.expiresAt) })
-          .select('id')
-          .single(),
+          .from('launcher_connect_requests')
+          .update({ status: d.approve ? 'approved' : 'denied', user_id: d.userId, approved_aal: d.aal, decided_at: new Date().toISOString() })
+          .eq('id', id)
+          .eq('status', 'pending')
+          .gt('expires_at', new Date().toISOString())
+          .select('id'),
       )
-      return r.id as string
+      return (r?.length ?? 0) > 0
     },
-    async getPending(id) {
-      const r = check(await db.from('launcher_pending').select('*').eq('id', id).maybeSingle())
-      if (!r) return null
-      return {
-        id: r.id,
-        kind: r.kind,
-        userId: r.user_id,
-        devicePublicKey: r.device_public_key,
-        payloadEnc: r.payload_enc,
-        attempts: r.attempts,
-        expiresAt: Date.parse(r.expires_at),
-      } satisfies PendingRecord
-    },
-    async bumpPendingAttempts(id) {
-      return (check(await db.rpc('launcher_bump_pending', { p_id: id })) as number | null) ?? 999
-    },
-    async deletePending(id) {
-      check(await db.from('launcher_pending').delete().eq('id', id))
-    },
-    async recordLoginAttempt(emailHash, ip, success) {
-      check(await db.from('launcher_login_attempts').insert({ email_hash: emailHash, ip, success }))
-    },
-    async countLoginFailures(emailHash, ip, since) {
-      const base = () => db.from('launcher_login_attempts').select('id', { count: 'exact', head: true }).eq('success', false).gte('at', since.toISOString())
-      const [byEmail, byIp] = await Promise.all([base().eq('email_hash', emailHash), base().eq('ip', ip)])
-      if (byEmail.error) throw byEmail.error
-      if (byIp.error) throw byIp.error
-      return { byEmail: byEmail.count ?? 0, byIp: byIp.count ?? 0 }
+    async consumeConnect(id) {
+      const r = check(await db.from('launcher_connect_requests').update({ status: 'consumed' }).eq('id', id).eq('status', 'approved').select('id'))
+      return (r?.length ?? 0) > 0
     },
     async listEntitlements(userId) {
       const rows = check(

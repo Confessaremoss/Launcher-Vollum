@@ -1,5 +1,6 @@
 // VELLUM · API do Launcher (Supabase Edge Function).
-// verify_jwt = false (config.toml): o Launcher não usa JWT do Supabase; cada requisição é assinada (ver @vellum/contracts/signing).
+// verify_jwt = false (config.toml): o Launcher não usa JWT do Supabase; cada requisição dele é assinada (ver @vellum/contracts/signing).
+// As rotas /v1/connect/lookup e /v1/connect/approve são chamadas pelo site com o JWT da pessoa logada, validado aqui (getUser).
 import { createClient } from '@supabase/supabase-js'
 import { createLauncherApi } from '@vellum/launcher-api'
 import { supabaseAuth, supabaseStore } from './adapters.ts'
@@ -17,16 +18,16 @@ function key(jsonEnv: string, single: string): string {
 
 const url = Deno.env.get('SUPABASE_URL')!
 const secretKey = key('SUPABASE_SECRET_KEYS', 'VELLUM_SECRET_KEY')
-const publishableKey = key('SUPABASE_PUBLISHABLE_KEYS', 'VELLUM_PUBLISHABLE_KEY')
-if (!secretKey.startsWith('sb_secret_') || !publishableKey.startsWith('sb_publishable_')) throw new Error('use as chaves novas (sb_secret_/sb_publishable_)')
+if (!secretKey.startsWith('sb_secret_')) throw new Error('use a chave nova (sb_secret_)')
+const siteUrl = Deno.env.get('VELLUM_SITE_URL')
+if (!siteUrl) throw new Error('falta VELLUM_SITE_URL (endereço do site, para o link de aprovação)')
 
 const admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } })
 
 const api = await createLauncherApi({
-  auth: supabaseAuth(url, publishableKey, admin),
+  auth: supabaseAuth(admin),
   store: supabaseStore(admin),
-  pendingKeyBase64: Deno.env.get('LAUNCHER_PENDING_KEY') ?? '',
-  emailPepper: Deno.env.get('LAUNCHER_EMAIL_PEPPER') ?? '',
+  siteUrl,
 })
 
 Deno.serve(async (req) => {

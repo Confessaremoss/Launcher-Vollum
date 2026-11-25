@@ -15,6 +15,7 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
-    "@vellum/tools": "workspace:*"
+    "@vellum/tools": "workspace:*",
+    "@supabase/supabase-js": "^2.58.0"
   }
 }

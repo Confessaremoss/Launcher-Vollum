@@ -1,19 +1,12 @@
 import type { EntitlementRow } from '@vellum/contracts'
 
-/** Tokens de uma sessão do Supabase Auth. Ficam só no servidor (cifrados quando guardados), nunca vão para o PC. */
-export type AuthTokens = { accessToken: string; refreshToken: string }
-
-export type SignInResult =
-  | { ok: true; userId: string; email: string; hasVerifiedMfa: boolean; tokens: AuthTokens }
-  | { ok: false }
+/** Usuário do site validado a partir do JWT do Supabase (rotas chamadas pelo site, nunca pelo Launcher). */
+export type SiteUser = { userId: string; email: string; aal: 'aal1' | 'aal2'; hasVerifiedMfa: boolean }
 
 export interface AuthPort {
-  signInWithPassword(email: string, password: string): Promise<SignInResult>
-  verifyMfa(tokens: AuthTokens, code: string): Promise<boolean>
-  startEnroll(tokens: AuthTokens): Promise<{ factorId: string; qr: string; secret: string } | null>
-  confirmEnroll(tokens: AuthTokens, factorId: string, code: string): Promise<boolean>
+  /** Valida o JWT no Supabase Auth (getUser) e devolve o usuário, o nível da sessão e se ele tem MFA ativo. */
+  verifyUserJwt(jwt: string): Promise<SiteUser | null>
   getUser(userId: string): Promise<{ email: string; hasVerifiedMfa: boolean } | null>
-  signOut(tokens: AuthTokens): Promise<void>
 }
 
 export type SessionRecord = {
@@ -34,14 +27,24 @@ export type NewSession = Omit<SessionRecord, 'id' | 'devicePublicKey' | 'deviceR
   refreshHash: string
 }
 
-export type PendingRecord = {
+export type ConnectStatus = 'pending' | 'approved' | 'denied' | 'consumed'
+
+export type ConnectRecord = {
   id: string
-  kind: 'login_mfa' | 'mfa_enroll'
-  userId: string
+  userCode: string
   devicePublicKey: string
-  payloadEnc: string
-  attempts: number
+  deviceName: string
+  tpm: boolean
+  requesterIp: string | null
+  status: ConnectStatus
+  userId: string | null
+  approvedAal: 'aal1' | 'aal2' | null
+  createdAt: number
   expiresAt: number
+}
+
+export type NewConnect = Pick<ConnectRecord, 'userCode' | 'devicePublicKey' | 'deviceName' | 'tpm' | 'requesterIp' | 'expiresAt'> & {
+  deviceCodeHash: string
 }
 
 export type DeviceRecord = {
@@ -64,17 +67,20 @@ export interface StorePort {
     id: string,
     next: { accessHash: string; refreshHash: string; sessionPublicKey: string; accessExpiresAt: number; refreshExpiresAt: number },
   ): Promise<void>
-  setSessionAal(id: string, aal: 'aal2'): Promise<void>
   revokeSession(id: string): Promise<void>
-  revokeOtherSessions(userId: string, exceptSessionId: string): Promise<void>
+  /** Uma sessão ativa por dispositivo: derruba as anteriores antes de abrir a nova. */
+  revokeSessionsOfDevice(deviceId: string): Promise<void>
   /** false se o nonce já foi usado nesse escopo. */
   useNonce(scope: string, nonce: string, expiresAt: Date): Promise<boolean>
-  createPending(p: Omit<PendingRecord, 'id' | 'attempts'>): Promise<string>
-  getPending(id: string): Promise<PendingRecord | null>
-  bumpPendingAttempts(id: string): Promise<number>
-  deletePending(id: string): Promise<void>
-  recordLoginAttempt(emailHash: string, ip: string, success: boolean): Promise<void>
-  countLoginFailures(emailHash: string, ip: string, since: Date): Promise<{ byEmail: number; byIp: number }>
+  /** false se o código curto colidiu com outro (o chamador sorteia outro). */
+  createConnect(c: NewConnect): Promise<boolean>
+  countConnectsFromIp(ip: string, since: Date): Promise<number>
+  findConnectByDeviceCodeHash(hash: string): Promise<ConnectRecord | null>
+  findConnectByUserCode(userCode: string): Promise<ConnectRecord | null>
+  /** Só decide pedido ainda pendente; false se outro já decidiu (corrida). */
+  decideConnect(id: string, d: { userId: string; approve: boolean; aal: 'aal1' | 'aal2' }): Promise<boolean>
+  /** approved → consumed, uma vez só; false se já foi consumido. */
+  consumeConnect(id: string): Promise<boolean>
   listEntitlements(userId: string): Promise<EntitlementRow[]>
   listDevices(userId: string): Promise<DeviceRecord[]>
   renameDevice(userId: string, deviceId: string, name: string): Promise<boolean>

@@ -1,55 +1,43 @@
 import type { EntitlementRow } from '@vellum/contracts'
-import type { AuthPort, AuthTokens, DeviceRecord, NewSession, PendingRecord, SessionRecord, StorePort } from '../src/ports.ts'
+import type { AuthPort, ConnectRecord, DeviceRecord, NewConnect, NewSession, SessionRecord, SiteUser, StorePort } from '../src/ports.ts'
 
-type FakeUser = { id: string; email: string; password: string; mfa: boolean }
+type FakeUser = { id: string; email: string; mfa: boolean }
+
+/** JWT falso do site: `jwt.<userId>.<aal>`. */
+export function fakeJwt(userId: string, aal: 'aal1' | 'aal2' = 'aal1'): string {
+  return `jwt.${userId}.${aal}`
+}
 
 export class FakeAuth implements AuthPort {
   users = new Map<string, FakeUser>()
-  signedOut: AuthTokens[] = []
-  add(email: string, password: string, mfa = false): FakeUser {
-    const u = { id: crypto.randomUUID(), email, password, mfa }
-    this.users.set(email, u)
+  add(email: string, mfa = false): FakeUser {
+    const u = { id: crypto.randomUUID(), email, mfa }
+    this.users.set(u.id, u)
     return u
   }
-  private byToken(t: AuthTokens) {
-    return [...this.users.values()].find((u) => t.accessToken === `sa-${u.id}`)
-  }
-  async signInWithPassword(email: string, password: string) {
-    const u = this.users.get(email)
-    if (!u || u.password !== password) return { ok: false as const }
-    return { ok: true as const, userId: u.id, email: u.email, hasVerifiedMfa: u.mfa, tokens: { accessToken: `sa-${u.id}`, refreshToken: `sr-${u.id}` } }
-  }
-  async verifyMfa(t: AuthTokens, code: string) {
-    return Boolean(this.byToken(t)?.mfa) && code === '123456'
-  }
-  async startEnroll(t: AuthTokens) {
-    return this.byToken(t) ? { factorId: crypto.randomUUID(), qr: 'data:image/svg+xml;base64,AAA', secret: 'SEGREDO' } : null
-  }
-  async confirmEnroll(t: AuthTokens, _factorId: string, code: string) {
-    const u = this.byToken(t)
-    if (!u || code !== '654321') return false
-    u.mfa = true
-    return true
+  async verifyUserJwt(jwt: string): Promise<SiteUser | null> {
+    const [tag, id, aal] = jwt.split('.')
+    const u = id ? this.users.get(id) : undefined
+    if (tag !== 'jwt' || !u || (aal !== 'aal1' && aal !== 'aal2')) return null
+    return { userId: u.id, email: u.email, aal, hasVerifiedMfa: u.mfa }
   }
   async getUser(userId: string) {
-    const u = [...this.users.values()].find((x) => x.id === userId)
+    const u = this.users.get(userId)
     return u ? { email: u.email, hasVerifiedMfa: u.mfa } : null
-  }
-  async signOut(t: AuthTokens) {
-    this.signedOut.push(t)
   }
 }
 
 type Dev = DeviceRecord & { userId: string; publicKey: string }
 type Sess = NewSession & { id: string; revoked: boolean }
+type Conn = ConnectRecord & { deviceCodeHash: string }
 
 export class FakeStore implements StorePort {
   devices: Dev[] = []
   sessions: Sess[] = []
-  pending: PendingRecord[] = []
+  connects: Conn[] = []
   nonces = new Set<string>()
-  attempts: Array<{ emailHash: string; ip: string; success: boolean; at: number }> = []
   entitlements = new Map<string, EntitlementRow[]>()
+  now = () => Date.now()
 
   async upsertDevice(userId: string, publicKey: string, name: string, tpm: boolean) {
     let d = this.devices.find((x) => x.userId === userId && x.publicKey === publicKey)
@@ -86,14 +74,11 @@ export class FakeStore implements StorePort {
   async rotateSession(id: string, next: Parameters<StorePort['rotateSession']>[1]) {
     Object.assign(this.sessions.find((s) => s.id === id)!, next)
   }
-  async setSessionAal(id: string, aal: 'aal2') {
-    this.sessions.find((s) => s.id === id)!.aal = aal
-  }
   async revokeSession(id: string) {
     this.sessions.find((s) => s.id === id)!.revoked = true
   }
-  async revokeOtherSessions(userId: string, except: string) {
-    for (const s of this.sessions) if (s.userId === userId && s.id !== except) s.revoked = true
+  async revokeSessionsOfDevice(deviceId: string) {
+    for (const s of this.sessions) if (s.deviceId === deviceId) s.revoked = true
   }
   async useNonce(scope: string, nonce: string) {
     const k = `${scope}|${nonce}`
@@ -101,28 +86,33 @@ export class FakeStore implements StorePort {
     this.nonces.add(k)
     return true
   }
-  async createPending(p: Omit<PendingRecord, 'id' | 'attempts'>) {
-    const id = crypto.randomUUID()
-    this.pending.push({ ...p, id, attempts: 0 })
-    return id
+  async createConnect(c: NewConnect) {
+    if (this.connects.some((x) => x.userCode === c.userCode)) return false
+    this.connects.push({ ...c, id: crypto.randomUUID(), status: 'pending', userId: null, approvedAal: null, createdAt: this.now() })
+    return true
   }
-  async getPending(id: string) {
-    return this.pending.find((p) => p.id === id) ?? null
+  async countConnectsFromIp(ip: string, since: Date) {
+    return this.connects.filter((c) => c.requesterIp === ip && c.createdAt >= since.getTime()).length
   }
-  async bumpPendingAttempts(id: string) {
-    const p = this.pending.find((x) => x.id === id)!
-    p.attempts += 1
-    return p.attempts
+  async findConnectByDeviceCodeHash(h: string) {
+    return this.connects.find((c) => c.deviceCodeHash === h) ?? null
   }
-  async deletePending(id: string) {
-    this.pending = this.pending.filter((p) => p.id !== id)
+  async findConnectByUserCode(code: string) {
+    return this.connects.find((c) => c.userCode === code) ?? null
   }
-  async recordLoginAttempt(emailHash: string, ip: string, success: boolean) {
-    this.attempts.push({ emailHash, ip, success, at: Date.now() })
+  async decideConnect(id: string, d: { userId: string; approve: boolean; aal: 'aal1' | 'aal2' }) {
+    const c = this.connects.find((x) => x.id === id && x.status === 'pending')
+    if (!c) return false
+    c.status = d.approve ? 'approved' : 'denied'
+    c.userId = d.userId
+    c.approvedAal = d.aal
+    return true
   }
-  async countLoginFailures(emailHash: string, ip: string, since: Date) {
-    const f = this.attempts.filter((a) => !a.success && a.at >= since.getTime())
-    return { byEmail: f.filter((a) => a.emailHash === emailHash).length, byIp: f.filter((a) => a.ip === ip).length }
+  async consumeConnect(id: string) {
+    const c = this.connects.find((x) => x.id === id && x.status === 'approved')
+    if (!c) return false
+    c.status = 'consumed'
+    return true
   }
   async listEntitlements(userId: string) {
     return this.entitlements.get(userId) ?? []

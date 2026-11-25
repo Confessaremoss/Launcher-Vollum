@@ -24,16 +24,30 @@ test('fluxo completo contra a Edge Function', { skip: !enabled && 'sem LAUNCHER_
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
   assert.ifError(error)
   try {
+    // JWT do site: a pessoa "logada no navegador".
+    const { createClient } = await import('@supabase/supabase-js')
+    const browser = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } })
+    const signed = await browser.auth.signInWithPassword({ email, password })
+    assert.ifError(signed.error)
+    const jwt = signed.data.session!.access_token
+    const site = async (path: string, body: unknown) => {
+      const res = await fetch(`${base}${path}`, { method: 'POST', headers: { authorization: `Bearer ${jwt}`, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      return { status: res.status, json: (await res.json()) as Record<string, any> }
+    }
+
     const device = await newKey()
     const sk = await newKey()
-    const loginBody = { email, password, deviceName: 'PC de teste', tpm: false, devicePublicKey: device.pub, sessionPublicKey: sk.pub }
+    const start = await call('/v1/connect/start', { device, body: { deviceName: 'PC de teste', tpm: false, devicePublicKey: device.pub } })
+    assert.equal(start.status, 200, JSON.stringify(start.json))
+    const pollBody = { deviceCode: start.json.deviceCode, devicePublicKey: device.pub, sessionPublicKey: sk.pub }
+    assert.deepEqual((await call('/v1/connect/poll', { device, body: pollBody })).json, { status: 'pending' })
 
-    const wrong = await call('/v1/auth/login', { device, body: { ...loginBody, password: 'errada' } })
-    assert.deepEqual([wrong.status, wrong.json], [401, { error: 'credenciais_invalidas' }])
-
-    const login = await call('/v1/auth/login', { device, body: loginBody })
-    assert.equal(login.status, 200, JSON.stringify(login.json))
-    const session = { access: login.json.accessToken as string, key: sk }
+    const look = await site('/v1/connect/lookup', { userCode: start.json.userCode })
+    assert.equal(look.json.deviceName, 'PC de teste')
+    assert.equal((await site('/v1/connect/approve', { userCode: start.json.userCode, approve: true })).status, 200)
+    const got = await call('/v1/connect/poll', { device, body: pollBody })
+    assert.equal(got.json.status, 'ok', JSON.stringify(got.json))
+    const session = { access: got.json.accessToken as string, key: sk }
 
     const me = await call('/v1/me', { session })
     assert.equal(me.status, 200)
@@ -49,7 +63,7 @@ test('fluxo completo contra a Edge Function', { skip: !enabled && 'sem LAUNCHER_
     const sk2 = await newKey()
     const refreshed = await call('/v1/session/refresh', {
       device,
-      body: { refreshToken: login.json.refreshToken, devicePublicKey: device.pub, sessionPublicKey: sk2.pub },
+      body: { refreshToken: got.json.refreshToken, devicePublicKey: device.pub, sessionPublicKey: sk2.pub },
     })
     assert.equal(refreshed.status, 200)
     assert.equal((await call('/v1/me', { session })).status, 401, 'token antigo caiu')

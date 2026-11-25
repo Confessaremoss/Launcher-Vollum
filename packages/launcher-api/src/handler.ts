@@ -10,40 +10,38 @@ import {
   verifyP256,
 } from '@vellum/contracts'
 import { z } from 'zod/v4'
-import { hashToken, importPendingKey, openJson, randomToken, sealJson } from './crypto.ts'
-import type { AuthPort, AuthTokens, Clock, SessionRecord, StorePort } from './ports.ts'
+import { newUserCode, normalizeUserCode } from './codes.ts'
+import { hashToken, randomToken } from './crypto.ts'
+import type { AuthPort, Clock, ConnectRecord, SessionRecord, SiteUser, StorePort } from './ports.ts'
 
 export type LauncherApiConfig = {
   accessTtlSec: number
   refreshTtlSec: number
-  pendingTtlSec: number
+  connectTtlSec: number
+  pollIntervalSec: number
   nonceTtlSec: number
-  maxEmailFailures: number
-  maxIpFailures: number
-  failureWindowSec: number
+  maxConnectsPerIp: number
+  connectWindowSec: number
   maxBodyBytes: number
-  maxCodeAttempts: number
 }
 
 export const DEFAULT_CONFIG: LauncherApiConfig = {
   accessTtlSec: 15 * 60,
   refreshTtlSec: 30 * 24 * 3600,
-  pendingTtlSec: 5 * 60,
+  connectTtlSec: 10 * 60,
+  pollIntervalSec: 3,
   nonceTtlSec: 5 * 60,
-  maxEmailFailures: 5,
-  maxIpFailures: 30,
-  failureWindowSec: 15 * 60,
+  maxConnectsPerIp: 10,
+  connectWindowSec: 15 * 60,
   maxBodyBytes: 16 * 1024,
-  maxCodeAttempts: 5,
 }
 
 export type LauncherApiDeps = {
   auth: AuthPort
   store: StorePort
-  pendingKeyBase64: string
+  /** URL pública do site, para montar o link de aprovação (ex.: https://vellum.app). */
+  siteUrl: string
   clock?: Clock
-  /** Segredo misturado ao hash do e-mail nas tentativas de login. */
-  emailPepper?: string
   config?: Partial<LauncherApiConfig>
 }
 
@@ -75,24 +73,11 @@ const publicKey = z.string().refine((k) => {
   const raw = fromBase64Url(k)
   return raw !== null && raw.length === 65 && raw[0] === 4
 }, 'chave inválida')
-const email = z.string().trim().toLowerCase().pipe(z.email().max(254))
-const code = z.string().regex(/^\d{6}$/)
-
-const LoginBody = z.object({
-  email,
-  password: z.string().min(1).max(128),
-  deviceName: z.string().trim().min(1).max(40),
-  tpm: z.boolean(),
-  devicePublicKey: publicKey,
-  sessionPublicKey: publicKey,
-})
-const MfaBody = z.object({ pendingId: z.uuid(), code, devicePublicKey: publicKey, sessionPublicKey: publicKey })
+const StartBody = z.object({ deviceName: z.string().trim().min(1).max(40), tpm: z.boolean(), devicePublicKey: publicKey })
+const PollBody = z.object({ deviceCode: z.string().min(20).max(100), devicePublicKey: publicKey, sessionPublicKey: publicKey })
 const RefreshBody = z.object({ refreshToken: z.string().min(10).max(200), devicePublicKey: publicKey, sessionPublicKey: publicKey })
-const EnrollStartBody = z.object({ password: z.string().min(1).max(128) })
-const EnrollConfirmBody = z.object({ pendingId: z.uuid(), code })
-
-type LoginPayload = { tokens: AuthTokens; deviceName: string; tpm: boolean }
-type EnrollPayload = { tokens: AuthTokens; factorId: string }
+const LookupBody = z.object({ userCode: z.string().max(20) })
+const ApproveBody = z.object({ userCode: z.string().max(20), approve: z.boolean() })
 
 type Signed = { message: string; nonce: string; body: unknown }
 
@@ -100,8 +85,7 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
   const cfg = { ...DEFAULT_CONFIG, ...deps.config }
   const clock = deps.clock ?? (() => new Date())
   const { auth, store } = deps
-  const pendingKey = await importPendingKey(deps.pendingKeyBase64)
-  const pepper = deps.emailPepper ?? ''
+  const siteUrl = new URL(deps.siteUrl)
 
   const nowMs = () => clock().getTime()
 
@@ -182,75 +166,111 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
     return json(200, { status: 'ok', accessToken, refreshToken, accessExpiresIn: cfg.accessTtlSec, refreshExpiresIn: cfg.refreshTtlSec })
   }
 
-  async function checkRateLimit(emailHash: string, ip: string) {
-    const since = new Date(nowMs() - cfg.failureWindowSec * 1000)
-    const f = await store.countLoginFailures(emailHash, ip, since)
-    if (f.byEmail >= cfg.maxEmailFailures || f.byIp >= cfg.maxIpFailures) fail(429, 'muitas_tentativas')
+  /** Rotas chamadas pelo SITE (servidor Next) em nome da pessoa logada: Bearer = JWT do Supabase. */
+  async function siteUser(req: Request): Promise<SiteUser> {
+    const authz = req.headers.get('authorization') ?? ''
+    const jwt = authz.startsWith('Bearer ') ? authz.slice(7) : ''
+    const user = jwt ? await auth.verifyUserJwt(jwt) : null
+    if (!user) fail(401, 'sessao_invalida')
+    if (user!.hasVerifiedMfa && user!.aal !== 'aal2') fail(403, 'mfa_obrigatorio')
+    return user!
   }
 
-  async function passwordCheck(emailAddr: string, password: string, ip: string) {
-    const emailHash = await sha256Hex(`${pepper}:${emailAddr}`)
-    await checkRateLimit(emailHash, ip)
-    const r = await auth.signInWithPassword(emailAddr, password)
-    await store.recordLoginAttempt(emailHash, ip, r.ok)
-    if (!r.ok) fail(401, 'credenciais_invalidas')
-    return r as Extract<typeof r, { ok: true }>
-  }
-
-  async function takePending<T>(id: string, kind: 'login_mfa' | 'mfa_enroll', devicePublicKey: string, userId?: string) {
-    const p = await store.getPending(id)
-    if (!p || p.kind !== kind || p.devicePublicKey !== devicePublicKey || (userId && p.userId !== userId)) fail(401, 'codigo_invalido')
-    const pending = p!
-    if (pending.expiresAt <= nowMs() || pending.attempts >= cfg.maxCodeAttempts) {
-      await store.deletePending(pending.id)
-      fail(401, 'codigo_invalido')
+  async function readJson(req: Request): Promise<unknown> {
+    const declared = Number(req.headers.get('content-length') ?? '0')
+    if (declared > cfg.maxBodyBytes) fail(413, 'requisicao_grande')
+    const bytes = new Uint8Array(await req.arrayBuffer())
+    if (bytes.length > cfg.maxBodyBytes) fail(413, 'requisicao_grande')
+    try {
+      return JSON.parse(new TextDecoder().decode(bytes))
+    } catch {
+      return fail(400, 'requisicao_invalida')
     }
-    const payload = await openJson<T>(pendingKey, pending.payloadEnc)
-    if (!payload) fail(401, 'codigo_invalido')
-    return { pending, payload: payload as T }
   }
 
-  async function wrongCode(pendingId: string): Promise<never> {
-    const attempts = await store.bumpPendingAttempts(pendingId)
-    if (attempts >= cfg.maxCodeAttempts) await store.deletePending(pendingId)
-    return fail(401, 'codigo_invalido')
+  /** Pedido pendente e dentro do prazo pelo código curto; qualquer outra coisa é o mesmo 404. */
+  async function openConnectByCode(raw: string): Promise<ConnectRecord> {
+    const code = normalizeUserCode(raw)
+    const c = code ? await store.findConnectByUserCode(code) : null
+    if (!c || c.status !== 'pending' || c.expiresAt <= nowMs()) fail(404, 'codigo_invalido')
+    return c!
+  }
+
+  type SiteHandler = (req: Request) => Promise<Response>
+
+  const siteRoutes: Record<string, SiteHandler> = {
+    'POST /v1/connect/lookup': async (req) => {
+      await siteUser(req)
+      const b = bodyOf({ message: '', nonce: '', body: await readJson(req) }, LookupBody)
+      const c = await openConnectByCode(b.userCode)
+      return json(200, {
+        deviceName: c.deviceName,
+        tpm: c.tpm,
+        requesterIp: c.requesterIp,
+        createdAt: new Date(c.createdAt).toISOString(),
+      })
+    },
+
+    'POST /v1/connect/approve': async (req) => {
+      const user = await siteUser(req)
+      const b = bodyOf({ message: '', nonce: '', body: await readJson(req) }, ApproveBody)
+      const c = await openConnectByCode(b.userCode)
+      if (!(await store.decideConnect(c.id, { userId: user.userId, approve: b.approve, aal: user.aal }))) fail(404, 'codigo_invalido')
+      return json(200, { ok: true, approved: b.approve })
+    },
   }
 
   type Handler = (req: Request, signed: Signed, ctx: RequestContext) => Promise<Response>
 
   const routes: Record<string, Handler> = {
-    'POST /v1/auth/login': async (req, signed, ctx) => {
-      const b = await deviceSigned(req, signed, LoginBody)
-      const r = await passwordCheck(b.email, b.password, ctx.ip)
-      const device = await store.upsertDevice(r.userId, b.devicePublicKey, b.deviceName, b.tpm)
-      if (device.revoked) {
-        await auth.signOut(r.tokens)
-        fail(403, 'dispositivo_revogado')
-      }
-      if (r.hasVerifiedMfa) {
-        const payload: LoginPayload = { tokens: r.tokens, deviceName: b.deviceName, tpm: b.tpm }
-        const pendingId = await store.createPending({
-          kind: 'login_mfa',
-          userId: r.userId,
+    'POST /v1/connect/start': async (req, signed, ctx) => {
+      const b = await deviceSigned(req, signed, StartBody)
+      const since = new Date(nowMs() - cfg.connectWindowSec * 1000)
+      if ((await store.countConnectsFromIp(ctx.ip, since)) >= cfg.maxConnectsPerIp) fail(429, 'muitas_tentativas')
+      const deviceCode = randomToken('vld_')
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const userCode = newUserCode()
+        const created = await store.createConnect({
+          userCode,
+          deviceCodeHash: await hashToken(deviceCode),
           devicePublicKey: b.devicePublicKey,
-          payloadEnc: await sealJson(pendingKey, payload),
-          expiresAt: nowMs() + cfg.pendingTtlSec * 1000,
+          deviceName: b.deviceName,
+          tpm: b.tpm,
+          requesterIp: ctx.ip || null,
+          expiresAt: nowMs() + cfg.connectTtlSec * 1000,
         })
-        return json(200, { status: 'mfa_required', pendingId })
+        if (created) {
+          const verificationUri = new URL('/connect', siteUrl)
+          verificationUri.searchParams.set('code', userCode)
+          return json(200, {
+            deviceCode,
+            userCode,
+            verificationUri: verificationUri.toString(),
+            expiresIn: cfg.connectTtlSec,
+            interval: cfg.pollIntervalSec,
+          })
+        }
       }
-      await auth.signOut(r.tokens)
-      return issueSession(r.userId, device.id, b.sessionPublicKey, 'aal1')
+      return fail(503, 'tente_de_novo')
     },
 
-    'POST /v1/auth/mfa': async (req, signed) => {
-      const b = await deviceSigned(req, signed, MfaBody)
-      const { pending, payload } = await takePending<LoginPayload>(b.pendingId, 'login_mfa', b.devicePublicKey)
-      if (!(await auth.verifyMfa(payload.tokens, b.code))) return wrongCode(pending.id)
-      await store.deletePending(pending.id)
-      await auth.signOut(payload.tokens)
-      const device = await store.upsertDevice(pending.userId, b.devicePublicKey, payload.deviceName, payload.tpm)
+    'POST /v1/connect/poll': async (req, signed) => {
+      const b = await deviceSigned(req, signed, PollBody)
+      const c = await store.findConnectByDeviceCodeHash(await hashToken(b.deviceCode))
+      // O código do dispositivo só vale para a chave que o pediu.
+      if (!c || c.devicePublicKey !== b.devicePublicKey || c.status === 'consumed') fail(401, 'codigo_invalido')
+      const req0 = c!
+      if (req0.status === 'denied') return json(200, { status: 'denied' })
+      if (req0.status === 'pending') {
+        return json(200, { status: req0.expiresAt <= nowMs() ? 'expired' : 'pending' })
+      }
+      if (req0.expiresAt <= nowMs()) return json(200, { status: 'expired' })
+      // approved: consome uma vez só e abre a sessão.
+      if (!(await store.consumeConnect(req0.id))) fail(401, 'codigo_invalido')
+      const device = await store.upsertDevice(req0.userId!, req0.devicePublicKey, req0.deviceName, req0.tpm)
       if (device.revoked) fail(403, 'dispositivo_revogado')
-      return issueSession(pending.userId, device.id, b.sessionPublicKey, 'aal2')
+      await store.revokeSessionsOfDevice(device.id)
+      return issueSession(req0.userId!, device.id, b.sessionPublicKey, req0.approvedAal ?? 'aal1')
     },
 
     'POST /v1/session/refresh': async (req, signed) => {
@@ -316,45 +336,13 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
       return json(200, { ok: true })
     },
 
-    'POST /v1/mfa/enroll/start': async (req, signed, ctx) => {
-      const s = await sessionSigned(req, signed)
-      const b = bodyOf(signed, EnrollStartBody)
-      const user = await auth.getUser(s.userId)
-      if (!user) fail(401, 'sessao_invalida')
-      if (user!.hasVerifiedMfa) fail(409, 'mfa_ja_ativo')
-      const r = await passwordCheck(user!.email, b.password, ctx.ip)
-      const enroll = await auth.startEnroll(r.tokens)
-      if (!enroll) {
-        await auth.signOut(r.tokens)
-        fail(502, 'falha_mfa')
-      }
-      const payload: EnrollPayload = { tokens: r.tokens, factorId: enroll!.factorId }
-      const pendingId = await store.createPending({
-        kind: 'mfa_enroll',
-        userId: s.userId,
-        devicePublicKey: s.devicePublicKey,
-        payloadEnc: await sealJson(pendingKey, payload),
-        expiresAt: nowMs() + cfg.pendingTtlSec * 1000,
-      })
-      return json(200, { pendingId, qr: enroll!.qr, secret: enroll!.secret })
-    },
-
-    'POST /v1/mfa/enroll/confirm': async (req, signed) => {
-      const s = await sessionSigned(req, signed)
-      const b = bodyOf(signed, EnrollConfirmBody)
-      const { pending, payload } = await takePending<EnrollPayload>(b.pendingId, 'mfa_enroll', s.devicePublicKey, s.userId)
-      if (!(await auth.confirmEnroll(payload.tokens, payload.factorId, b.code))) return wrongCode(pending.id)
-      await store.deletePending(pending.id)
-      await auth.signOut(payload.tokens)
-      await store.setSessionAal(s.id, 'aal2')
-      await store.revokeOtherSessions(s.userId, s.id)
-      return json(200, { ok: true })
-    },
   }
 
   return async (req, ctx) => {
     try {
       const url = new URL(req.url)
+      const site = siteRoutes[`${req.method} ${url.pathname}`]
+      if (site) return await site(req)
       const handler = routes[`${req.method} ${url.pathname}`]
       if (!handler) return json(404, { error: 'nao_encontrado' })
       const signed = await readSigned(req, url.pathname + url.search)

@@ -2,136 +2,175 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createLauncherApi } from '../src/handler.ts'
 import { buildRequest, newKey, type CallOpts, type Key } from './client.ts'
-import { FakeAuth, FakeStore } from './fakes.ts'
-
-const PENDING_KEY = Buffer.alloc(32, 7).toString('base64')
+import { FakeAuth, FakeStore, fakeJwt } from './fakes.ts'
 
 async function setup(now = () => new Date()) {
   const auth = new FakeAuth()
   const store = new FakeStore()
-  const api = await createLauncherApi({ auth, store, clock: now, pendingKeyBase64: PENDING_KEY })
+  store.now = () => now().getTime()
+  const api = await createLauncherApi({ auth, store, clock: now, siteUrl: 'https://vellum.test' })
   const call = async (path: string, o: CallOpts = {}) => {
     const res = await api(await buildRequest(path, o), { ip: o.ip ?? '10.0.0.1' })
     return { status: res.status, json: (await res.json()) as Record<string, any>, headers: res.headers }
   }
-  return { auth, store, call }
+  /** Chamada do SITE: Bearer = JWT do Supabase da pessoa logada, sem assinatura de dispositivo. */
+  const site = async (path: string, jwt: string | null, body: unknown, method = 'POST') => {
+    const headers: Record<string, string> = { 'content-type': 'application/json' }
+    if (jwt) headers.authorization = `Bearer ${jwt}`
+    const res = await api(new Request(`https://api.vellum.test${path}`, { method, headers, body: typeof body === 'string' ? body : JSON.stringify(body) }), { ip: '10.0.0.50' })
+    return { status: res.status, json: (await res.json()) as Record<string, any> }
+  }
+  return { auth, store, call, site, now }
 }
 
 type Ctx = Awaited<ReturnType<typeof setup>>
 
-async function login(ctx: Ctx, email: string, password: string, device: Key, session: Key, extra: Partial<CallOpts> = {}) {
-  return ctx.call('/v1/auth/login', {
-    device,
-    body: { email, password, deviceName: 'PC do Gabriel', tpm: true, devicePublicKey: device.pub, sessionPublicKey: session.pub },
-    ...extra,
-  })
+async function start(ctx: Ctx, device: Key, extra: Partial<CallOpts> = {}) {
+  return ctx.call('/v1/connect/start', { device, body: { deviceName: 'PC do Gabriel', tpm: true, devicePublicKey: device.pub }, ...extra })
 }
 
-async function loggedIn(ctx: Ctx, email = 'a@test.dev') {
-  ctx.auth.add(email, 'Senha-12345')
+async function poll(ctx: Ctx, device: Key, deviceCode: string, session: Key, extra: Partial<CallOpts> = {}) {
+  return ctx.call('/v1/connect/poll', { device, body: { deviceCode, devicePublicKey: device.pub, sessionPublicKey: session.pub }, ...extra })
+}
+
+/** Fluxo completo: Launcher pede, pessoa aprova no site, Launcher recebe a sessão. */
+async function connected(ctx: Ctx, email = 'a@test.dev', mfa = false) {
+  const user = ctx.auth.add(email, mfa)
   const device = await newKey()
   const sk = await newKey()
-  const r = await login(ctx, email, 'Senha-12345', device, sk)
+  const s = await start(ctx, device)
+  assert.equal(s.status, 200, JSON.stringify(s.json))
+  const ok = await ctx.site('/v1/connect/approve', fakeJwt(user.id, mfa ? 'aal2' : 'aal1'), { userCode: s.json.userCode, approve: true })
+  assert.equal(ok.status, 200, JSON.stringify(ok.json))
+  const r = await poll(ctx, device, s.json.deviceCode, sk)
   assert.equal(r.status, 200, JSON.stringify(r.json))
-  return { device, sk, access: r.json.accessToken as string, refresh: r.json.refreshToken as string }
+  assert.equal(r.json.status, 'ok')
+  return { user, device, sk, access: r.json.accessToken as string, refresh: r.json.refreshToken as string }
 }
 
-test('login sem MFA abre sessão e /v1/me responde', async () => {
+test('conexão pelo navegador: pedir, conferir, aprovar e receber a sessão', async () => {
   const ctx = await setup()
-  const s = await loggedIn(ctx)
-  assert.match(s.access, /^vla_/)
-  assert.match(s.refresh, /^vlr_/)
-  const me = await ctx.call('/v1/me', { session: { access: s.access, key: s.sk } })
+  const user = ctx.auth.add('a@test.dev')
+  const device = await newKey(); const sk = await newKey()
+  const s = await start(ctx, device)
+  assert.equal(s.status, 200)
+  assert.match(s.json.userCode, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/)
+  assert.match(s.json.deviceCode, /^vld_/)
+  assert.equal(s.json.verificationUri, `https://vellum.test/connect?code=${s.json.userCode}`)
+  assert.deepEqual([s.json.expiresIn, s.json.interval], [600, 3])
+  assert.ok(!ctx.store.connects[0]!.deviceCodeHash.includes('vld_'), 'banco guarda só o hash do código do dispositivo')
+
+  assert.deepEqual((await poll(ctx, device, s.json.deviceCode, sk)).json, { status: 'pending' })
+
+  const jwt = fakeJwt(user.id)
+  const look = await ctx.site('/v1/connect/lookup', jwt, { userCode: s.json.userCode.toLowerCase().replace('-', '') })
+  assert.equal(look.status, 200)
+  assert.equal(look.json.deviceName, 'PC do Gabriel')
+  assert.equal(look.json.requesterIp, '10.0.0.1')
+
+  assert.equal((await ctx.site('/v1/connect/approve', jwt, { userCode: s.json.userCode, approve: true })).status, 200)
+  const r = await poll(ctx, device, s.json.deviceCode, sk)
+  assert.equal(r.json.status, 'ok')
+  assert.match(r.json.accessToken, /^vla_/)
+  assert.match(r.json.refreshToken, /^vlr_/)
+  assert.equal(ctx.store.sessions[0]!.aal, 'aal1')
+
+  const me = await ctx.call('/v1/me', { session: { access: r.json.accessToken, key: sk } })
   assert.equal(me.status, 200)
   assert.deepEqual(me.json, { email: 'a@test.dev', plan: 'free', addons: [], mfaEnabled: false, device: { id: ctx.store.devices[0]!.id, name: 'PC do Gabriel' } })
   assert.equal(me.headers.get('cache-control'), 'no-store')
-  assert.equal(ctx.store.sessions[0]!.accessHash.includes('vla_'), false, 'banco guarda só o hash')
-  assert.equal(ctx.auth.signedOut.length, 1, 'a sessão do Supabase usada no login é encerrada')
+
+  // O mesmo pedido não abre uma segunda sessão.
+  assert.equal((await poll(ctx, device, s.json.deviceCode, sk)).status, 401)
 })
 
-test('senha errada e e-mail inexistente dão a mesma resposta', async () => {
+test('pedido recusado, vencido e código do dispositivo usado por outra chave', async () => {
+  let now = new Date('2026-12-01T12:00:00Z')
+  const ctx = await setup(() => now)
+  const user = ctx.auth.add('a@test.dev')
+  const ts = () => Math.floor(now.getTime() / 1000)
+  const d = await newKey(); const sk = await newKey(); const intruso = await newKey()
+
+  const s1 = await start(ctx, d, { timestamp: ts() })
+  assert.equal((await poll(ctx, intruso, s1.json.deviceCode, sk, { timestamp: ts() })).status, 401, 'código do dispositivo é preso à chave que pediu')
+  assert.equal((await ctx.site('/v1/connect/approve', fakeJwt(user.id), { userCode: s1.json.userCode, approve: false })).status, 200)
+  assert.deepEqual((await poll(ctx, d, s1.json.deviceCode, sk, { timestamp: ts() })).json, { status: 'denied' })
+  assert.equal((await ctx.site('/v1/connect/approve', fakeJwt(user.id), { userCode: s1.json.userCode, approve: true })).status, 404, 'recusado não vira aprovado')
+
+  const s2 = await start(ctx, d, { timestamp: ts() })
+  now = new Date(now.getTime() + 11 * 60_000)
+  assert.deepEqual((await poll(ctx, d, s2.json.deviceCode, sk, { timestamp: ts() })).json, { status: 'expired' })
+  assert.equal((await ctx.site('/v1/connect/approve', fakeJwt(user.id), { userCode: s2.json.userCode, approve: true })).status, 404)
+  assert.equal((await poll(ctx, d, 'vld_inexistente_inexistente', sk, { timestamp: ts() })).status, 401)
+})
+
+test('aprovar exige login no site, e aal2 para quem tem MFA', async () => {
   const ctx = await setup()
-  ctx.auth.add('a@test.dev', 'Senha-12345')
-  const d = await newKey(); const k = await newKey()
-  const wrong = await login(ctx, 'a@test.dev', 'errada', d, k)
-  const unknown = await login(ctx, 'ninguem@test.dev', 'Senha-12345', d, k)
-  assert.equal(wrong.status, 401)
-  assert.deepEqual(wrong, { ...unknown, headers: wrong.headers })
-  assert.deepEqual(wrong.json, { error: 'credenciais_invalidas' })
+  const m = ctx.auth.add('m@test.dev', true)
+  const d = await newKey(); const sk = await newKey()
+  const s = await start(ctx, d)
+  const code = s.json.userCode
+  assert.deepEqual(await ctx.site('/v1/connect/approve', null, { userCode: code, approve: true }), { status: 401, json: { error: 'sessao_invalida' } })
+  assert.equal((await ctx.site('/v1/connect/approve', 'jwt.falso.aal2', { userCode: code, approve: true })).status, 401)
+  assert.deepEqual(await ctx.site('/v1/connect/approve', fakeJwt(m.id, 'aal1'), { userCode: code, approve: true }), { status: 403, json: { error: 'mfa_obrigatorio' } })
+  assert.equal((await ctx.site('/v1/connect/lookup', fakeJwt(m.id, 'aal1'), { userCode: code })).status, 403)
+  assert.equal((await ctx.site('/v1/connect/approve', fakeJwt(m.id, 'aal2'), { userCode: code, approve: true })).status, 200)
+  const r = await poll(ctx, d, s.json.deviceCode, sk)
+  assert.equal(r.json.status, 'ok')
+  assert.equal(ctx.store.sessions[0]!.aal, 'aal2')
+})
+
+test('código curto errado ou malformado dá o mesmo 404', async () => {
+  const ctx = await setup()
+  const u = ctx.auth.add('a@test.dev')
+  for (const userCode of ['BCDF-GHJK', 'xxxx', '', 'BCDF-GHJ0']) {
+    assert.deepEqual(await ctx.site('/v1/connect/approve', fakeJwt(u.id), { userCode, approve: true }), { status: 404, json: { error: 'codigo_invalido' } })
+  }
+  assert.equal((await ctx.site('/v1/connect/approve', fakeJwt(u.id), 'nao-e-json')).status, 400)
+})
+
+test('limite de pedidos de conexão por IP', async () => {
+  const ctx = await setup()
+  const d = await newKey()
+  for (let i = 0; i < 10; i++) assert.equal((await start(ctx, d, { ip: '10.9.9.9' })).status, 200)
+  assert.deepEqual([(await start(ctx, d, { ip: '10.9.9.9' })).status], [429])
+  assert.equal((await start(ctx, d, { ip: '10.0.0.2' })).status, 200)
 })
 
 test('assinatura do dispositivo: chave errada, corpo adulterado, horário fora da janela e nonce repetido', async () => {
   const ctx = await setup()
-  ctx.auth.add('a@test.dev', 'Senha-12345')
-  const d = await newKey(); const other = await newKey(); const k = await newKey()
-  const body = { email: 'a@test.dev', password: 'Senha-12345', deviceName: 'PC', tpm: true, devicePublicKey: d.pub, sessionPublicKey: k.pub }
-  assert.equal((await ctx.call('/v1/auth/login', { device: other, body })).status, 401)
-  assert.equal((await ctx.call('/v1/auth/login', { device: d, body, tamperBody: true })).status, 401)
-  assert.equal((await ctx.call('/v1/auth/login', { device: d, body, timestamp: Math.floor(Date.now() / 1000) - 120 })).status, 401)
-  assert.equal((await ctx.call('/v1/auth/login', { device: d, body, nonce: 'nonce-fixo-0001' })).status, 200)
-  assert.equal((await ctx.call('/v1/auth/login', { device: d, body, nonce: 'nonce-fixo-0001' })).status, 401)
+  const d = await newKey(); const other = await newKey()
+  const body = { deviceName: 'PC', tpm: true, devicePublicKey: d.pub }
+  assert.equal((await ctx.call('/v1/connect/start', { device: other, body })).status, 401)
+  assert.equal((await ctx.call('/v1/connect/start', { device: d, body, tamperBody: true })).status, 401)
+  assert.equal((await ctx.call('/v1/connect/start', { device: d, body, timestamp: Math.floor(Date.now() / 1000) - 120 })).status, 401)
+  assert.equal((await ctx.call('/v1/connect/start', { device: d, body, nonce: 'nonce-fixo-0001' })).status, 200)
+  assert.equal((await ctx.call('/v1/connect/start', { device: d, body, nonce: 'nonce-fixo-0001' })).status, 401)
 })
 
-test('limite de tentativas por e-mail e por IP', async () => {
+test('reconectar o mesmo PC derruba a sessão anterior dele', async () => {
   const ctx = await setup()
-  ctx.auth.add('a@test.dev', 'Senha-12345')
-  const d = await newKey(); const k = await newKey()
-  for (let i = 0; i < 5; i++) assert.equal((await login(ctx, 'a@test.dev', 'errada', d, k)).status, 401)
-  const blocked = await login(ctx, 'a@test.dev', 'Senha-12345', d, k)
-  assert.equal(blocked.status, 429)
-  assert.deepEqual(blocked.json, { error: 'muitas_tentativas' })
-  for (let i = 0; i < 30; i++) await login(ctx, `x${i}@test.dev`, 'x', d, k, { ip: '10.9.9.9' })
-  ctx.auth.add('b@test.dev', 'Senha-12345')
-  assert.equal((await login(ctx, 'b@test.dev', 'Senha-12345', d, k, { ip: '10.9.9.9' })).status, 429)
-  assert.equal((await login(ctx, 'b@test.dev', 'Senha-12345', d, k, { ip: '10.0.0.2' })).status, 200)
-})
-
-test('login com MFA: código errado conta tentativas, outro dispositivo não usa o pendente, código certo abre sessão aal2', async () => {
-  const ctx = await setup()
-  ctx.auth.add('m@test.dev', 'Senha-12345', true)
-  const d = await newKey(); const k = await newKey(); const intruso = await newKey()
-  const r = await login(ctx, 'm@test.dev', 'Senha-12345', d, k)
-  assert.equal(r.status, 200)
-  assert.equal(r.json.status, 'mfa_required')
-  assert.equal(r.json.accessToken, undefined)
-  const pendingId = r.json.pendingId as string
-
-  const roubo = await ctx.call('/v1/auth/mfa', { device: intruso, body: { pendingId, code: '123456', devicePublicKey: intruso.pub, sessionPublicKey: k.pub } })
-  assert.equal(roubo.status, 401)
-  const errado = await ctx.call('/v1/auth/mfa', { device: d, body: { pendingId, code: '000000', devicePublicKey: d.pub, sessionPublicKey: k.pub } })
-  assert.deepEqual([errado.status, errado.json], [401, { error: 'codigo_invalido' }])
-  const ok = await ctx.call('/v1/auth/mfa', { device: d, body: { pendingId, code: '123456', devicePublicKey: d.pub, sessionPublicKey: k.pub } })
-  assert.equal(ok.status, 200)
-  assert.equal(ctx.store.sessions[0]!.aal, 'aal2')
-  assert.equal(ctx.store.pending.length, 0, 'pendente é apagado depois do uso')
-  const reuse = await ctx.call('/v1/auth/mfa', { device: d, body: { pendingId, code: '123456', devicePublicKey: d.pub, sessionPublicKey: k.pub } })
-  assert.equal(reuse.status, 401)
-})
-
-test('MFA: 5 códigos errados queimam o pendente; pendente vencido não vale', async () => {
-  let now = new Date('2026-12-01T12:00:00Z')
-  const ctx = await setup(() => now)
-  ctx.auth.add('m@test.dev', 'Senha-12345', true)
-  const d = await newKey(); const k = await newKey()
-  const ts = () => Math.floor(now.getTime() / 1000)
-  const p1 = (await login(ctx, 'm@test.dev', 'Senha-12345', d, k, { timestamp: ts() })).json.pendingId
-  for (let i = 0; i < 5; i++) {
-    await ctx.call('/v1/auth/mfa', { device: d, timestamp: ts(), body: { pendingId: p1, code: '000000', devicePublicKey: d.pub, sessionPublicKey: k.pub } })
-  }
-  assert.equal((await ctx.call('/v1/auth/mfa', { device: d, timestamp: ts(), body: { pendingId: p1, code: '123456', devicePublicKey: d.pub, sessionPublicKey: k.pub } })).status, 401)
-  const p2 = (await login(ctx, 'm@test.dev', 'Senha-12345', d, k, { timestamp: ts() })).json.pendingId
-  now = new Date(now.getTime() + 6 * 60_000)
-  assert.equal((await ctx.call('/v1/auth/mfa', { device: d, timestamp: ts(), body: { pendingId: p2, code: '123456', devicePublicKey: d.pub, sessionPublicKey: k.pub } })).status, 401)
+  const a = await connected(ctx)
+  const s = await start(ctx, a.device)
+  await ctx.site('/v1/connect/approve', fakeJwt(a.user.id), { userCode: s.json.userCode, approve: true })
+  const k2 = await newKey()
+  const r = await poll(ctx, a.device, s.json.deviceCode, k2)
+  assert.equal(r.json.status, 'ok')
+  assert.equal(ctx.store.devices.length, 1, 'mesma chave = mesmo dispositivo')
+  assert.equal((await ctx.call('/v1/me', { session: { access: a.access, key: a.sk } })).status, 401)
+  assert.equal((await ctx.call('/v1/me', { session: { access: r.json.accessToken, key: k2 } })).status, 200)
 })
 
 test('sessão: sem assinatura, chave de sessão errada, token expirado', async () => {
   let now = new Date('2026-12-01T12:00:00Z')
   const ctx = await setup(() => now)
-  ctx.auth.add('a@test.dev', 'Senha-12345')
-  const d = await newKey(); const k = await newKey(); const outra = await newKey()
   const ts = () => Math.floor(now.getTime() / 1000)
-  const r = await login(ctx, 'a@test.dev', 'Senha-12345', d, k, { timestamp: ts() })
-  const access = r.json.accessToken
+  const outra = await newKey()
+  const user = ctx.auth.add('a@test.dev')
+  const d = await newKey(); const k = await newKey()
+  const s = await start(ctx, d, { timestamp: ts() })
+  await ctx.site('/v1/connect/approve', fakeJwt(user.id), { userCode: s.json.userCode, approve: true })
+  const access = (await poll(ctx, d, s.json.deviceCode, k, { timestamp: ts() })).json.accessToken
   assert.equal((await ctx.call('/v1/me', { session: { access, key: outra }, timestamp: ts() })).status, 401)
   assert.equal((await ctx.call('/v1/me', { session: { access: 'vla_falso', key: k }, timestamp: ts() })).status, 401)
   assert.equal((await ctx.call('/v1/me', { timestamp: ts() })).status, 401)
@@ -143,7 +182,7 @@ test('sessão: sem assinatura, chave de sessão errada, token expirado', async (
 
 test('refresh gira os tokens e a chave de sessão; token antigo e refresh reusado não valem', async () => {
   const ctx = await setup()
-  const s = await loggedIn(ctx)
+  const s = await connected(ctx)
   const k2 = await newKey()
   const r = await ctx.call('/v1/session/refresh', { device: s.device, body: { refreshToken: s.refresh, devicePublicKey: s.device.pub, sessionPublicKey: k2.pub } })
   assert.equal(r.status, 200)
@@ -157,7 +196,7 @@ test('refresh gira os tokens e a chave de sessão; token antigo e refresh reusad
 
 test('refresh exige a chave do mesmo dispositivo', async () => {
   const ctx = await setup()
-  const s = await loggedIn(ctx)
+  const s = await connected(ctx)
   const outro = await newKey(); const k2 = await newKey()
   const r = await ctx.call('/v1/session/refresh', { device: outro, body: { refreshToken: s.refresh, devicePublicKey: outro.pub, sessionPublicKey: k2.pub } })
   assert.equal(r.status, 401)
@@ -165,7 +204,7 @@ test('refresh exige a chave do mesmo dispositivo', async () => {
 
 test('plano vem dos direitos de acesso', async () => {
   const ctx = await setup()
-  const s = await loggedIn(ctx)
+  const s = await connected(ctx)
   const userId = ctx.store.sessions[0]!.userId
   ctx.store.entitlements.set(userId, [
     { product_id: 'pro', product_kind: 'plan', starts_at: '2026-01-01T00:00:00Z', expires_at: null, revoked_at: null },
@@ -178,8 +217,8 @@ test('plano vem dos direitos de acesso', async () => {
 
 test('dispositivos: lista marca o atual; renomear/revogar só os próprios; revogar o atual derruba a sessão', async () => {
   const ctx = await setup()
-  const a = await loggedIn(ctx, 'a@test.dev')
-  const b = await loggedIn(ctx, 'b@test.dev')
+  const a = await connected(ctx, 'a@test.dev')
+  const b = await connected(ctx, 'b@test.dev')
   const sa = { access: a.access, key: a.sk }
   const list = await ctx.call('/v1/devices', { session: sa })
   assert.equal(list.status, 200)
@@ -197,38 +236,16 @@ test('dispositivos: lista marca o atual; renomear/revogar só os próprios; revo
 
   assert.equal((await ctx.call('/v1/devices/revoke', { session: sa, body: { deviceId: myId } })).status, 200)
   assert.equal((await ctx.call('/v1/me', { session: sa })).status, 401)
-  // A mesma chave de dispositivo revogada não volta a logar: o Launcher precisa gerar outra.
-  const again = await login(ctx, 'a@test.dev', 'Senha-12345', a.device, await newKey())
-  assert.deepEqual([again.status, again.json], [403, { error: 'dispositivo_revogado' }])
-})
-
-test('ativar MFA pede a senha, confirma com código e derruba as outras sessões', async () => {
-  const ctx = await setup()
-  const s1 = await loggedIn(ctx)
-  const d2 = await newKey(); const k2 = await newKey()
-  const s2 = await login(ctx, 'a@test.dev', 'Senha-12345', d2, k2)
-  const sess1 = { access: s1.access, key: s1.sk }
-
-  assert.equal((await ctx.call('/v1/mfa/enroll/start', { session: sess1, body: { password: 'errada' } })).status, 401)
-  const start = await ctx.call('/v1/mfa/enroll/start', { session: sess1, body: { password: 'Senha-12345' } })
-  assert.equal(start.status, 200)
-  assert.equal(start.json.secret, 'SEGREDO')
-  assert.ok(start.json.qr.startsWith('data:image/'))
-  const bad = await ctx.call('/v1/mfa/enroll/confirm', { session: sess1, body: { pendingId: start.json.pendingId, code: '000000' } })
-  assert.equal(bad.status, 401)
-  const ok = await ctx.call('/v1/mfa/enroll/confirm', { session: sess1, body: { pendingId: start.json.pendingId, code: '654321' } })
-  assert.equal(ok.status, 200)
-
-  const me = await ctx.call('/v1/me', { session: sess1 })
-  assert.equal(me.json.mfaEnabled, true)
-  assert.equal(ctx.store.sessions.find((x) => x.accessHash && !x.revoked)?.aal, 'aal2')
-  assert.equal((await ctx.call('/v1/me', { session: { access: s2.json.accessToken, key: k2 } })).status, 401, 'outras sessões caem')
-  assert.equal((await ctx.call('/v1/mfa/enroll/start', { session: sess1, body: { password: 'Senha-12345' } })).status, 409)
+  // A mesma chave de dispositivo revogada não volta a entrar: o Launcher precisa gerar outra.
+  const again = await start(ctx, a.device)
+  await ctx.site('/v1/connect/approve', fakeJwt(a.user.id), { userCode: again.json.userCode, approve: true })
+  const denied = await poll(ctx, a.device, again.json.deviceCode, await newKey())
+  assert.deepEqual([denied.status, denied.json], [403, { error: 'dispositivo_revogado' }])
 })
 
 test('logout revoga a sessão', async () => {
   const ctx = await setup()
-  const s = await loggedIn(ctx)
+  const s = await connected(ctx)
   const sess = { access: s.access, key: s.sk }
   assert.equal((await ctx.call('/v1/session/logout', { session: sess, body: {} })).status, 200)
   assert.equal((await ctx.call('/v1/me', { session: sess })).status, 401)
@@ -236,7 +253,7 @@ test('logout revoga a sessão', async () => {
 
 test('rotas desconhecidas, método errado, JSON inválido e corpo grande', async () => {
   const ctx = await setup()
-  const s = await loggedIn(ctx)
+  const s = await connected(ctx)
   const sess = { access: s.access, key: s.sk }
   const nf = await ctx.call('/v1/admin', { session: sess })
   assert.deepEqual([nf.status, nf.json], [404, { error: 'nao_encontrado' }])
