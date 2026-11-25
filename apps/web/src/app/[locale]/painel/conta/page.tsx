@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server'
+import { ChangePassword } from '@/components/ChangePassword'
 import { Card, Title } from '@/components/ui'
 import { Link } from '@/i18n/navigation'
 import { requireViewer } from '@/lib/auth/dal'
@@ -16,6 +17,7 @@ export default async function Conta() {
         <p className="text-silver" data-testid="mfa-status">{viewer.mfaEnrolled ? t('mfaOn') : t('mfaOff')}</p>
         {!viewer.mfaEnrolled && <Link href="/painel/seguranca" className="text-sm text-champagne hover:underline">{t('enableMfa')}</Link>}
       </Card>
+      <ChangePassword />
     </main>
   )
 }

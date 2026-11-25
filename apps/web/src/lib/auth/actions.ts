@@ -1,6 +1,6 @@
 'use server'
 
-import { MfaCodeInput, MfaEnrollConfirmInput, safeRedirect, SignInInput, SignUpInput } from '@vellum/contracts'
+import { ChangePasswordInput, MfaCodeInput, MfaEnrollConfirmInput, safeRedirect, SignInInput, SignUpInput } from '@vellum/contracts'
 import { revalidatePath } from 'next/cache'
 import { getLocale } from 'next-intl/server'
 import { redirect } from '@/i18n/navigation'
@@ -93,4 +93,18 @@ export async function confirmMfaEnroll(_: FormState, form: FormData): Promise<Fo
   if (error) return { error: 'codigo_invalido' }
   revalidatePath('/', 'layout')
   return { info: 'mfa_ativado' }
+}
+
+/** Troca a senha da conta logada (com MFA ativo, exige a sessão aal2 que requireViewer já garante). */
+export async function changePassword(_: FormState, form: FormData): Promise<FormState> {
+  await requireViewer('/painel/conta')
+  if (field(form, 'password') !== field(form, 'confirm')) return { error: 'senhas_diferentes' }
+  const parsed = ChangePasswordInput.safeParse({ password: field(form, 'password') })
+  if (!parsed.success) return { error: 'senha_fraca' }
+  const supabase = await createServerSupabase()
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password })
+  if (error?.code === 'weak_password') return { error: 'senha_fraca' }
+  if (error?.code === 'same_password') return { error: 'mesma_senha' }
+  if (error) return { error: 'falha' }
+  return { info: 'senha_trocada' }
 }

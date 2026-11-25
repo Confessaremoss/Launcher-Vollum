@@ -169,7 +169,19 @@
     "launcherHint": "Tudo do VELLUM acontece no Launcher. Aqui você cuida da conta, do plano e da segurança.",
     "launcherDownload": "Baixar o Launcher",
     "licenses": "Licenças",
-    "admin": "Painel administrativo"
+    "admin": "Painel administrativo",
+    "changePassword": "Trocar senha",
+    "newPassword": "Nova senha",
+    "confirmPassword": "Repita a nova senha",
+    "save": "Salvar",
+    "passwordRule": "Mínimo de 10 caracteres, com letra minúscula, maiúscula e número.",
+    "passwordChanged": "Senha trocada.",
+    "pwErrors": {
+      "senhas_diferentes": "As senhas não são iguais.",
+      "senha_fraca": "Senha fraca. Use pelo menos 10 caracteres com minúscula, maiúscula e número.",
+      "mesma_senha": "A nova senha precisa ser diferente da atual.",
+      "falha": "Não foi possível trocar a senha. Entre de novo e tente outra vez."
+    }
   },
   "download": {
     "title": "VELLUM Launcher",

@@ -169,7 +169,19 @@
     "launcherHint": "Everything in VELLUM happens in the Launcher. Here you manage your account, plan and security.",
     "launcherDownload": "Download the Launcher",
     "licenses": "Licenses",
-    "admin": "Admin panel"
+    "admin": "Admin panel",
+    "changePassword": "Change password",
+    "newPassword": "New password",
+    "confirmPassword": "Repeat new password",
+    "save": "Save",
+    "passwordRule": "At least 10 characters, with lowercase, uppercase and a number.",
+    "passwordChanged": "Password changed.",
+    "pwErrors": {
+      "senhas_diferentes": "Passwords don't match.",
+      "senha_fraca": "Weak password. Use at least 10 characters with lowercase, uppercase and a number.",
+      "mesma_senha": "The new password must differ from the current one.",
+      "falha": "Could not change the password. Sign in again and retry."
+    }
   },
   "download": {
     "title": "VELLUM Launcher",
