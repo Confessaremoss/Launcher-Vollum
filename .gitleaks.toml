@@ -1,7 +1,11 @@
-# gitleaks: regras padrão + exceção só para os segredos FALSOS usados nos testes do scan-build.
+# gitleaks: regras padrão + exceções só para dados FALSOS de teste e arquivos de exemplo.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "fixtures falsos do scan-build"
-paths = ['''^tools/test/fixtures/sujo/''']
+description = "segredos falsos de teste e .env.example sem valores reais"
+paths = [
+  '''^tools/test/fixtures/sujo/''',
+  '''(^|/)test/''',
+  '''\.env\.example$''',
+]

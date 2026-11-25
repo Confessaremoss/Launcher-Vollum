@@ -5,3 +5,9 @@ packages:
 
 # Proteção contra pacotes recém-publicados (ataques de supply chain): 1 dia.
 minimumReleaseAge: 1440
+
+# pnpm 11: dependências que podem rodar script de build na instalação (binários nativos).
+allowBuilds:
+  esbuild: true
+  "@swc/core": true
+  "@parcel/watcher": true
