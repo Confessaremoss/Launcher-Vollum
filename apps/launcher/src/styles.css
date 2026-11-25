@@ -13,3 +13,25 @@
   }
   input, code { user-select: text; }
 }
+
+/* ---- identidade visual (mesma do site) ---- */
+@theme {
+  --color-sand: #ECD3B5;
+  --color-ink: #E9E9E9;
+  --font-sans: 'Segoe UI Variable Display', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+@layer base {
+  body { font-family: var(--font-sans); }
+  ::selection { background: var(--color-wine); color: var(--color-sand); }
+  :focus-visible { outline: 2px solid var(--color-sand); outline-offset: 2px; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: rgb(236 211 181 / 0.15); border-radius: 8px; }
+}
+@utility grain {
+  background-image: radial-gradient(rgb(236 211 181 / 0.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+@keyframes vl-glow { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.8; } }
+.vl-glow { animation: vl-glow 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .vl-glow { animation: none; } }

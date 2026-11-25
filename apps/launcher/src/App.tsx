@@ -5,6 +5,7 @@ import { Devices } from './screens/Devices'
 import { Licenses } from './screens/Licenses'
 import { Login } from './screens/Login'
 import { Overview } from './screens/Overview'
+import { GunAnimator } from './animator/GunAnimator'
 import { Studio, type StudioTab } from './screens/Studio'
 
 type Stage = 'loading' | 'login' | 'app'
@@ -42,7 +43,7 @@ export function App() {
   const onLoggedIn = useCallback(() => setStage('app'), [])
 
   const banner = build?.testMode ? (
-    <div className="bg-wine px-4 py-1 text-center text-xs font-medium tracking-widest text-champagne">
+    <div className="bg-wine px-4 py-1 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-sand">
       MODO DE TESTE · servidores locais ({build.siteUrl})
     </div>
   ) : null
@@ -65,8 +66,10 @@ export function App() {
     <button
       key={id}
       onClick={() => setTab(id)}
-      className={`rounded-lg px-3 py-2 text-left text-sm transition ${tab === id ? 'bg-wine/30 text-champagne shadow-[inset_2px_0_0] shadow-wine' : 'text-silver/70 hover:bg-wine/10 hover:text-champagne'}`}
+      aria-current={tab === id ? 'page' : undefined}
+      className={`relative flex items-center rounded-md px-3 py-2 text-left text-sm transition-colors ${tab === id ? 'bg-wine/20 text-sand' : 'text-ink/60 hover:bg-sand/5 hover:text-sand'}`}
     >
+      {tab === id ? <span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded bg-sand" /> : null}
       {label}
     </button>
   )
@@ -75,31 +78,42 @@ export function App() {
     <div className="flex h-full flex-col">
       {banner}
       <div className="flex min-h-0 flex-1">
-      <aside className="flex w-60 flex-col gap-1 border-r border-champagne/10 bg-[linear-gradient(180deg,rgb(128_0_32/0.12),transparent_40%)] p-6">
-        <p className="mb-8 flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-lg border border-wine/70 bg-wine/25 text-sm font-bold text-champagne">V</span>
-          <span className="text-sm font-semibold tracking-[0.45em] text-champagne">VELLUM</span>
-        </p>
-        {MAIN.map(item)}
-        <p className="mt-6 mb-1 px-3 text-xs tracking-[0.3em] text-silver/40">CONTA</p>
-        {ACCOUNT.map(item)}
-        <button
-          onClick={async () => {
-            await api.logout()
-            setStage('login')
-          }}
-          className="mt-auto rounded-lg px-3 py-2 text-left text-sm text-silver/50 hover:text-champagne"
-        >
-          Sair
-        </button>
-      </aside>
-      <main className="flex-1 overflow-y-auto p-10">
-        {tab === 'overview' && <Overview key={refresh} onSessionLost={onSessionLost} onLicenses={() => setTab('licenses')} />}
-        {(tab === 'animator' || tab === 'texture' || tab === 'meta' || tab === 'vault') && <Studio tab={tab} />}
-        {tab === 'account' && <Account onSessionLost={onSessionLost} />}
-        {tab === 'licenses' && <Licenses onSessionLost={onSessionLost} onChanged={() => setRefresh((n) => n + 1)} />}
-        {tab === 'devices' && <Devices onSessionLost={onSessionLost} />}
-      </main>
+        <aside className="flex w-56 shrink-0 flex-col gap-1 border-r border-sand/10 bg-[linear-gradient(180deg,rgb(128_0_32/0.16),rgb(0_0_0/0.9)_40%)] p-5">
+          <div className="mb-8 flex items-center gap-2.5">
+            <img src="/brand/vellum-logo.png" alt="" aria-hidden="true" className="h-6 w-auto drop-shadow-[0_0_10px_rgb(128_0_32/0.55)]" />
+            <span className="text-[15px] font-black tracking-[0.28em] text-sand">VELLUM</span>
+          </div>
+          {MAIN.map(item)}
+          <p className="mb-1 mt-6 px-3 font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/40">Conta</p>
+          {ACCOUNT.map(item)}
+          <button
+            onClick={async () => {
+              await api.logout()
+              setStage('login')
+            }}
+            className="mt-auto rounded-md px-3 py-2 text-left text-sm text-ink/50 hover:bg-sand/5 hover:text-sand"
+          >
+            Sair
+          </button>
+        </aside>
+        <div className="relative min-w-0 flex-1">
+          {/* O Gun Animator fica montado para não perder o projeto aberto ao trocar de aba. */}
+          <div className={tab === 'animator' ? 'absolute inset-0' : 'hidden'}>
+            <GunAnimator />
+          </div>
+          {tab !== 'animator' ? (
+            <main className="relative h-full overflow-y-auto p-10">
+              <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 h-72 w-[520px] rounded-full bg-wine/15 blur-[120px]" />
+              <div className="relative">
+                {tab === 'overview' && <Overview key={refresh} onSessionLost={onSessionLost} onLicenses={() => setTab('licenses')} />}
+                {(tab === 'texture' || tab === 'meta' || tab === 'vault') && <Studio tab={tab} />}
+                {tab === 'account' && <Account onSessionLost={onSessionLost} />}
+                {tab === 'licenses' && <Licenses onSessionLost={onSessionLost} onChanged={() => setRefresh((n) => n + 1)} />}
+                {tab === 'devices' && <Devices onSessionLost={onSessionLost} />}
+              </div>
+            </main>
+          ) : null}
+        </div>
       </div>
     </div>
   )

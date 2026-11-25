@@ -1,20 +1,20 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-champagne/10 bg-wine/[0.07] p-6 ${className}`}>{children}</section>
+  return <section className={`relative rounded-xl border border-sand/10 bg-[linear-gradient(180deg,rgb(236_211_181/0.035),rgb(0_0_0/0))] p-6 ${className}`}>{children}</section>
 }
 
 export function Title({ children }: { children: ReactNode }) {
-  return <h1 className="text-2xl font-semibold tracking-tight text-champagne">{children}</h1>
+  return <h1 className="text-3xl font-bold tracking-tight text-sand">{children}</h1>
 }
 
 export function Field({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <label className="flex flex-col gap-2 text-sm text-silver/70">
+    <label className="flex flex-col gap-2 text-xs font-medium uppercase tracking-[0.14em] text-sand/70">
       {label}
       <input
         {...props}
-        className="rounded-lg border border-champagne/15 bg-black px-3 py-2 text-silver outline-none focus:border-wine focus:ring-2 focus:ring-wine/40"
+        className="rounded-lg h-11 border border-sand/15 bg-black px-3.5 text-sm normal-case tracking-normal text-ink placeholder:text-ink/30 outline-none focus:border-wine focus:ring-2 focus:ring-wine/40"
       />
     </label>
   )
@@ -23,9 +23,9 @@ export function Field({ label, ...props }: { label: string } & InputHTMLAttribut
 export function Button({ variant = 'primary', className = '', ...props }: { variant?: 'primary' | 'ghost' } & ButtonHTMLAttributes<HTMLButtonElement>) {
   const look =
     variant === 'primary'
-      ? 'bg-wine text-champagne shadow-[0_0_24px_-6px] shadow-wine hover:brightness-125'
-      : 'border border-champagne/20 text-silver/80 hover:border-wine hover:text-champagne'
-  return <button {...props} className={`rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-40 ${look} ${className}`} />
+      ? 'bg-wine text-sand hover:bg-[#99002a] shadow-[0_0_0_1px_rgb(236_211_181/0.12)_inset,0_8px_30px_-10px_rgb(128_0_32/0.9)]'
+      : 'border border-sand/20 text-sand hover:border-sand/50 hover:bg-sand/5'
+  return <button {...props} className={`inline-flex h-10 items-center justify-center rounded-md px-4 text-sm font-medium transition-all disabled:opacity-40 ${look} ${className}`} />
 }
 
 export function ErrorText({ children }: { children?: ReactNode }) {
@@ -34,6 +34,6 @@ export function ErrorText({ children }: { children?: ReactNode }) {
 }
 
 export function Badge({ children, tone = 'wine' }: { children: ReactNode; tone?: 'wine' | 'muted' | 'beige' }) {
-  const look = tone === 'wine' ? 'border-wine/60 bg-wine/20 text-champagne' : tone === 'beige' ? 'border-champagne/40 text-champagne' : 'border-silver/15 text-silver/60'
-  return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.15em] uppercase ${look}`}>{children}</span>
+  const look = tone === 'wine' ? 'border-wine bg-wine text-sand' : tone === 'beige' ? 'border-sand/30 bg-sand/15 text-sand' : 'border-ink/15 text-ink/50'
+  return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.14em] ${look}`}>{children}</span>
 }

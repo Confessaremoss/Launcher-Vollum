@@ -2,12 +2,7 @@ import { Card, Title } from '../ui'
 
 export type StudioTab = 'animator' | 'texture' | 'meta' | 'vault'
 
-const INFO: Record<StudioTab, { title: string; body: string; phase: string }> = {
-  animator: {
-    title: 'Gun Animator & Effects',
-    body: 'Importar .ydr/.ytd, alinhar o carregador, animar peças e empilhar efeitos (glow, sprites, trail, tracers) com preview em tempo real.',
-    phase: 'Fases 3 a 6',
-  },
+const INFO: Record<Exclude<StudioTab, 'animator'>, { title: string; body: string; phase: string }> = {
   texture: {
     title: 'Texture & Shader Lab',
     body: 'Trocar texturas do .ytd, ver mapas Normal/Specular e aplicar acabamentos prontos.',
@@ -26,14 +21,14 @@ const INFO: Record<StudioTab, { title: string; body: string; phase: string }> = 
 }
 
 /** Abas do estúdio: ficam visíveis desde já, bloqueadas até cada fase entregar a ferramenta. */
-export function Studio({ tab }: { tab: StudioTab }) {
+export function Studio({ tab }: { tab: Exclude<StudioTab, 'animator'> }) {
   const i = INFO[tab]
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <Title>{i.title}</Title>
       <Card className="flex flex-col gap-3">
-        <p className="text-xs tracking-[0.3em] text-champagne/70">EM CONSTRUÇÃO · {i.phase.toUpperCase()}</p>
-        <p className="text-silver/80">{i.body}</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-sand/60">EM CONSTRUÇÃO · {i.phase.toUpperCase()}</p>
+        <p className="text-ink/75">{i.body}</p>
       </Card>
     </div>
   )

@@ -3,6 +3,7 @@ import { Button, Card, ErrorText, Title } from '../ui'
 import { useLoad } from '../useLoad'
 
 const CHANGELOG = [
+  { version: '0.3.0', notes: ['Gun Animator: abrir arma .glb em 3D, animar peças (10 movimentos), brilho por peça', 'Efeitos com prévia: imagens flutuantes, rastro de luz e traçantes', 'Aba Arma com os dados do weapons.meta; visual novo igual ao site'] },
   { version: '0.2.0', notes: ['Licenças por PC (HWID): resgatar key e ativar neste computador', 'Nova identidade visual (preto, bordô e bege)'] },
   { version: '0.1.0', notes: ['Login pelo navegador com aprovação do computador', 'Plano, add-ons e dispositivos', 'Abas do estúdio reservadas'] },
 ]
@@ -38,7 +39,7 @@ export function Overview({ onSessionLost, onLicenses }: { onSessionLost: () => v
       )}
       <Card>
         <p className="text-sm text-silver/60">Projetos recentes</p>
-        <p className="mt-2 text-silver/50">Nenhum projeto ainda. Eles aparecem aqui quando o Gun Animator chegar.</p>
+        <p className="mt-2 text-silver/50">Abra o Gun Animator para começar um projeto.</p>
       </Card>
       <Card>
         <p className="text-sm text-silver/60">Novidades</p>
