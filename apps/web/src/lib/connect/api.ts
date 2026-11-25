@@ -20,4 +20,5 @@ async function call<T>(route: 'lookup' | 'approve', body: unknown): Promise<Resu
 }
 
 export const lookupConnect = (userCode: string) => call<ConnectLookup>('lookup', { userCode })
-export const decideConnect = (userCode: string, approve: boolean) => call<{ ok: true; approved: boolean }>('approve', { userCode, approve })
+export const decideConnect = (userCode: string, approve: boolean) =>
+  call<{ ok: true; approved: boolean; redirect?: string }>('approve', { userCode, approve })
