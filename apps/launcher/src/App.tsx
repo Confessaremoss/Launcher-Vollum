@@ -6,6 +6,7 @@ import { Licenses } from './screens/Licenses'
 import { Login } from './screens/Login'
 import { Overview } from './screens/Overview'
 import { GunAnimator } from './animator/GunAnimator'
+import { Splash } from './Splash'
 import { Studio, type StudioTab } from './screens/Studio'
 
 type Stage = 'loading' | 'login' | 'app'
@@ -29,6 +30,8 @@ export function App() {
   const [tab, setTab] = useState<Tab>('overview')
   const [build, setBuild] = useState<BuildInfo | null>(null)
   const [refresh, setRefresh] = useState(0)
+  const [splash, setSplash] = useState(true)
+  const endSplash = useCallback(() => setSplash(false), [])
 
   useEffect(() => {
     api.buildInfo().then(setBuild, () => undefined)
@@ -48,12 +51,12 @@ export function App() {
     </div>
   ) : null
 
-  if (stage === 'loading') {
-    return <div className="grid h-full place-items-center text-xs tracking-[0.6em] text-champagne/60">VELLUM</div>
-  }
+  const overlay = splash ? <Splash onDone={endSplash} /> : null
+  if (stage === 'loading') return <div className="h-full bg-black">{overlay}</div>
   if (stage === 'login') {
     return (
       <div className="flex h-full flex-col">
+        {overlay}
         {banner}
         <div className="flex-1">
           <Login onDone={onLoggedIn} />
@@ -76,6 +79,7 @@ export function App() {
 
   return (
     <div className="flex h-full flex-col">
+      {overlay}
       {banner}
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-56 shrink-0 flex-col gap-1 border-r border-sand/10 bg-[linear-gradient(180deg,rgb(128_0_32/0.16),rgb(0_0_0/0.9)_40%)] p-5">
@@ -105,7 +109,7 @@ export function App() {
             <main className="relative h-full overflow-y-auto p-10">
               <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 h-72 w-[520px] rounded-full bg-wine/15 blur-[120px]" />
               <div className="relative">
-                {tab === 'overview' && <Overview key={refresh} onSessionLost={onSessionLost} onLicenses={() => setTab('licenses')} />}
+                {tab === 'overview' && <Overview key={refresh} onSessionLost={onSessionLost} onLicenses={() => setTab('licenses')} onAnimator={() => setTab('animator')} />}
                 {(tab === 'texture' || tab === 'meta' || tab === 'vault') && <Studio tab={tab} />}
                 {tab === 'account' && <Account onSessionLost={onSessionLost} />}
                 {tab === 'licenses' && <Licenses onSessionLost={onSessionLost} onChanged={() => setRefresh((n) => n + 1)} />}
