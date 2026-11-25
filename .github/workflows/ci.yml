@@ -3,6 +3,7 @@ name: ci
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,8 +27,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      # TODO: commitar o pnpm-lock.yaml gerado no 1º build e voltar para --frozen-lockfile.
+      - run: pnpm install --no-frozen-lockfile
 
       - name: Tipos e testes unitários
         run: pnpm verify
@@ -71,12 +72,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/launcher/src-tauri
-      - run: pnpm install --frozen-lockfile
+      # TODO: commitar o pnpm-lock.yaml gerado no 1º build e voltar para --frozen-lockfile.
+      - run: pnpm install --no-frozen-lockfile
       - name: Testes do núcleo Rust (formato de assinatura igual ao da API)
         working-directory: apps/launcher/src-tauri
         run: cargo test
@@ -89,6 +90,12 @@ jobs:
       - name: Nada sensível no app publicado
         shell: bash
         run: node tools/scan-build.mjs apps/launcher/dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pnpm-lock
+          path: pnpm-lock.yaml
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: vellum-launcher-windows
