@@ -32,21 +32,25 @@ pub enum Signer<'a> {
     Session { access: &'a str, key: &'a SessionKey },
 }
 
+/// Endereço da API (compilado no binário). Sem VELLUM_API_URL, o Supabase local (modo de teste).
+pub fn base_url() -> &'static str {
+    option_env!("VELLUM_API_URL")
+        .filter(|s| !s.is_empty())
+        .unwrap_or("http://127.0.0.1:54321/functions/v1/launcher-api")
+        .trim_end_matches('/')
+}
+
 fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 impl Api {
     pub fn new() -> Result<Self, ApiError> {
-        let base = option_env!("VELLUM_API_URL")
-            .filter(|s| !s.is_empty())
-            .unwrap_or("http://127.0.0.1:54321/functions/v1/launcher-api")
-            .trim_end_matches('/')
-            .to_string();
-        let local = base.starts_with("http://127.0.0.1") || base.starts_with("http://localhost");
-        if !base.starts_with("https://") && !local {
+        let base = base_url().to_string();
+        if !crate::guards::is_allowed_base(&base) {
             return Err(ApiError::local("api_insegura"));
         }
+        let local = crate::guards::is_local_test(&base);
         let http = reqwest::Client::builder()
             .https_only(!local)
             .timeout(std::time::Duration::from_secs(20))

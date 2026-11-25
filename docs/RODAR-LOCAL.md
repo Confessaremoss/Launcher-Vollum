@@ -59,4 +59,16 @@ Se algum passo falhar, mande a saída completa para o Claude.
 pnpm --filter launcher tauri build   # src-tauri/target/release/bundle/msi/*.msi e nsis/*.exe
 ```
 
+Para produção, defina `VELLUM_API_URL` e `VELLUM_SITE_URL` (https) no build; sem eles o Launcher mostra a faixa **MODO DE TESTE** e aponta para os servidores locais.
+
 Sem certificado de assinatura de código, o Windows mostra o aviso do SmartScreen ao instalar ("Mais informações" → "Executar assim mesmo"). Para vender, o instalador precisa ser assinado (Fase 8).
+
+## 7. Antes de abrir ao público: calibrar o IP do cliente
+
+O limite de pedidos de conexão usa o IP do `x-forwarded-for`, lido de trás para frente. No staging, faça um pedido com um IP falso:
+
+```powershell
+curl -X POST https://<projeto>.supabase.co/functions/v1/launcher-api/v1/connect/start -H "x-forwarded-for: 1.2.3.4"
+```
+
+e veja no banco (`launcher_connect_requests.requester_ip`) o que foi gravado. Se aparecer `1.2.3.4`, o cliente controla esse valor: suba `LAUNCHER_TRUSTED_PROXY_HOPS` até gravar o seu IP real.

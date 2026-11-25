@@ -16,6 +16,7 @@ export const MESSAGES: Record<string, string> = {
   erro_interno: 'Erro no servidor do VELLUM. Tente de novo em instantes.',
   rede: 'Sem conexão com o servidor do VELLUM.',
   navegador: 'Não foi possível abrir o navegador. Abra o endereço manualmente.',
+  loopback: 'Não foi possível preparar a conexão neste PC. Verifique se o antivírus/firewall não está bloqueando o VELLUM.',
   url_nao_permitida: 'Endereço não permitido.',
   api_insegura: 'Configuração inválida do Launcher (servidor sem HTTPS).',
   chave_dispositivo: 'Não foi possível acessar a chave de segurança deste PC.',

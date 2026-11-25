@@ -26,3 +26,12 @@ export function formatCountdown(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
+
+/** Erro ao consultar: passageiro (rede, servidor, limite) continua tentando; o resto encerra o pedido. */
+export function afterPollError(e: unknown): 'retry' | 'stop' {
+  if (typeof e !== 'object' || e === null) return 'stop'
+  const { status, code } = e as { status?: number; code?: string }
+  if (code === 'rede' || code === 'muitas_tentativas') return 'retry'
+  if (typeof status === 'number' && status >= 500) return 'retry'
+  return 'stop'
+}

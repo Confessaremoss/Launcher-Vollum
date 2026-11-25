@@ -3,12 +3,14 @@ import { invoke } from '@tauri-apps/api/core'
 export type Plan = 'free' | 'pro' | 'studio' | 'enterprise'
 export type Me = { email: string; plan: Plan; addons: string[]; mfaEnabled: boolean; device: { id: string; name: string } }
 export type Device = { id: string; name: string; tpm: boolean; createdAt: string; lastSeenAt: string | null; revoked: boolean; current: boolean }
-export type ConnectStart = { userCode: string; expiresIn: number; interval: number }
+export type ConnectStart = { userCode: string; expiresIn: number; interval: number; opened: boolean; verificationUri: string }
+export type BuildInfo = { siteUrl: string; testMode: boolean }
 export type SitePage = '/painel' | '/painel/seguranca' | '/painel/dispositivos' | '/precos' | '/cadastro' | '/download'
 
 /** Única ponte com o núcleo Rust. A interface nunca vê token, chave nem senha (a senha nem passa pelo Launcher). */
 export const api = {
   sessionRestore: () => invoke<boolean>('session_restore'),
+  buildInfo: () => invoke<BuildInfo>('build_info'),
   connectStart: () => invoke<ConnectStart>('connect_start'),
   connectPoll: () => invoke<string>('connect_poll'),
   connectReopen: () => invoke<void>('connect_reopen'),

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api } from './api'
+import { api, type BuildInfo } from './api'
 import { Account } from './screens/Account'
 import { Devices } from './screens/Devices'
 import { Login } from './screens/Login'
@@ -24,6 +24,11 @@ const ACCOUNT: Array<[Tab, string]> = [
 export function App() {
   const [stage, setStage] = useState<Stage>('loading')
   const [tab, setTab] = useState<Tab>('overview')
+  const [build, setBuild] = useState<BuildInfo | null>(null)
+
+  useEffect(() => {
+    api.buildInfo().then(setBuild, () => undefined)
+  }, [])
 
   useEffect(() => {
     api.sessionRestore().then((ok) => setStage(ok ? 'app' : 'login'), () => setStage('login'))
@@ -33,10 +38,25 @@ export function App() {
   const onSessionLost = useCallback(() => setStage('login'), [])
   const onLoggedIn = useCallback(() => setStage('app'), [])
 
+  const banner = build?.testMode ? (
+    <div className="bg-champagne px-4 py-1 text-center text-xs font-medium tracking-widest text-black">
+      MODO DE TESTE · servidores locais ({build.siteUrl})
+    </div>
+  ) : null
+
   if (stage === 'loading') {
     return <div className="grid h-full place-items-center text-xs tracking-[0.6em] text-champagne/60">VELLUM</div>
   }
-  if (stage === 'login') return <Login onDone={onLoggedIn} />
+  if (stage === 'login') {
+    return (
+      <div className="flex h-full flex-col">
+        {banner}
+        <div className="flex-1">
+          <Login onDone={onLoggedIn} />
+        </div>
+      </div>
+    )
+  }
 
   const item = ([id, label]: [Tab, string]) => (
     <button
@@ -49,7 +69,9 @@ export function App() {
   )
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full flex-col">
+      {banner}
+      <div className="flex min-h-0 flex-1">
       <aside className="flex w-60 flex-col gap-1 border-r border-champagne/10 p-6">
         <p className="mb-8 text-sm tracking-[0.5em] text-champagne">VELLUM</p>
         {MAIN.map(item)}
@@ -71,6 +93,7 @@ export function App() {
         {tab === 'account' && <Account onSessionLost={onSessionLost} />}
         {tab === 'devices' && <Devices onSessionLost={onSessionLost} />}
       </main>
+      </div>
     </div>
   )
 }

@@ -2,8 +2,13 @@
 
 mod api;
 mod device_key;
+mod guards;
+mod loopback;
 mod session_key;
 mod signing;
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use api::{Api, ApiError, Signer};
 use serde_json::{json, Value};
@@ -18,6 +23,18 @@ struct PendingConnect {
     device_code: String,
     session_key: SessionKey,
     verification_uri: String,
+    /// Confirmação que chega pelo loopback depois da aprovação (sem ela a API não entrega a sessão).
+    approval: loopback::Slot,
+    _server: ServerGuard,
+}
+
+/// Derruba o servidorzinho local quando o pedido some (aprovado, cancelado ou trocado por outro).
+struct ServerGuard(tauri::async_runtime::JoinHandle<()>);
+
+impl Drop for ServerGuard {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
 }
 
 #[derive(Default)]
@@ -28,16 +45,15 @@ struct State {
 }
 
 /// Endereço do site (compilado no binário). Só páginas desta lista podem ser abertas pelo Launcher.
+/// Sem VELLUM_SITE_URL no build, aponta para o site local e a interface mostra "MODO DE TESTE".
 fn site_url() -> &'static str {
     option_env!("VELLUM_SITE_URL").filter(|s| !s.is_empty()).unwrap_or("http://localhost:3000").trim_end_matches('/')
 }
 const SITE_PAGES: &[&str] = &["/painel", "/painel/seguranca", "/painel/dispositivos", "/precos", "/cadastro", "/download"];
 
-/// Abre no navegador padrão só endereços do próprio site (nunca uma URL qualquer vinda de fora).
+/// Abre no navegador padrão só endereços do próprio site (mesmo esquema, host e porta), nunca uma URL qualquer.
 fn open_on_site(url: &str) -> Result<(), ApiError> {
-    let site = site_url();
-    let ok = url == site || url.starts_with(&format!("{site}/"));
-    if !ok {
+    if !guards::same_site(site_url(), url) {
         return Err(ApiError::local("url_nao_permitida"));
     }
     open::that_detached(url).map_err(|_| ApiError::local("navegador"))
@@ -46,6 +62,9 @@ fn open_on_site(url: &str) -> Result<(), ApiError> {
 struct App {
     api: Api,
     state: Mutex<State>,
+    /// Uma renovação por vez; `generation` muda a cada sessão nova (evita mandar o mesmo refresh duas vezes).
+    refresh_lock: Mutex<()>,
+    generation: AtomicU64,
 }
 
 type CmdResult<T> = Result<T, ApiError>;
@@ -81,6 +100,7 @@ impl App {
         let mut st = self.state.lock().await;
         st.access = Some(access.to_string());
         st.session_key = Some(key);
+        self.generation.fetch_add(1, Ordering::SeqCst);
         Ok(())
     }
 
@@ -89,7 +109,14 @@ impl App {
         *self.state.lock().await = State::default();
     }
 
-    async fn refresh(&self) -> CmdResult<()> {
+    /// Renova a sessão. Se outra renovação terminou enquanto esperávamos (`seen` ficou para trás), não repete.
+    async fn refresh(&self, seen: Option<u64>) -> CmdResult<()> {
+        let _guard = self.refresh_lock.lock().await;
+        if let Some(g) = seen {
+            if self.generation.load(Ordering::SeqCst) != g && self.state.lock().await.access.is_some() {
+                return Ok(());
+            }
+        }
         let refresh = refresh_entry()?.get_password().map_err(|_| ApiError::local("sem_sessao"))?;
         let dev = device()?;
         let key = SessionKey::generate();
@@ -112,6 +139,7 @@ impl App {
     /// Chamada autenticada; renova a sessão uma vez se o token de acesso venceu.
     async fn session_call(&self, method: &str, path: &str, body: Option<Value>) -> CmdResult<Value> {
         for attempt in 0..2 {
+            let seen = self.generation.load(Ordering::SeqCst);
             let result = {
                 let st = self.state.lock().await;
                 match (&st.access, &st.session_key) {
@@ -120,7 +148,7 @@ impl App {
                 }
             };
             match result {
-                Err(e) if attempt == 0 && e.status == 401 && e.code == "sessao_expirada" => self.refresh().await?,
+                Err(e) if attempt == 0 && e.status == 401 && e.code == "sessao_expirada" => self.refresh(Some(seen)).await?,
                 Err(e) if e.status == 401 && e.code == "sessao_invalida" => {
                     self.clear().await;
                     return Err(e);
@@ -131,34 +159,58 @@ impl App {
         Err(ApiError::local("sessao_invalida"))
     }
 
-    /// Pede a conexão à API (assinado pela chave do dispositivo) e abre o navegador na página de aprovação.
+    /// Pede a conexão à API (assinado pela chave do dispositivo), abre o servidorzinho local que vai receber
+    /// a confirmação e abre o navegador na página de aprovação.
     async fn connect_start_once(&self) -> CmdResult<Value> {
         let dev = device()?;
+        let (listener, port) = loopback::bind().await.map_err(|_| ApiError::local("loopback"))?;
         let body = json!({
             "deviceName": device_name(),
             "tpm": dev.tpm_backed(),
             "devicePublicKey": dev.public_b64u().map_err(|_| ApiError::local("chave_dispositivo"))?,
+            "loopbackPort": port,
         });
         let res = self.api.call("POST", "/v1/connect/start", Some(&body), Signer::Device(dev.as_ref())).await?;
         let field = |k: &str| res.get(k).and_then(Value::as_str).map(str::to_string).ok_or_else(|| ApiError::local("resposta_invalida"));
         let device_code = field("deviceCode")?;
         let user_code = field("userCode")?;
         let verification_uri = field("verificationUri")?;
-        self.state.lock().await.pending_connect =
-            Some(PendingConnect { device_code, session_key: SessionKey::generate(), verification_uri: verification_uri.clone() });
-        // Se o navegador não abrir, a interface mostra o código e o botão "Abrir de novo".
-        let _ = open_on_site(&verification_uri);
+        let expires_in = res.get("expiresIn").and_then(Value::as_u64).unwrap_or(600);
+
+        let approval: loopback::Slot = Default::default();
+        let server = tauri::async_runtime::spawn(loopback::serve(listener, approval.clone(), Duration::from_secs(expires_in + 180)));
+        // Trocar o pendente derruba o servidor do pedido anterior (Drop).
+        self.state.lock().await.pending_connect = Some(PendingConnect {
+            device_code,
+            session_key: SessionKey::generate(),
+            verification_uri: verification_uri.clone(),
+            approval,
+            _server: ServerGuard(server),
+        });
+        let opened = open_on_site(&verification_uri).is_ok();
         Ok(json!({
             "userCode": user_code,
-            "expiresIn": res.get("expiresIn"),
+            "expiresIn": expires_in,
             "interval": res.get("interval"),
+            "opened": opened,
+            "verificationUri": verification_uri,
         }))
     }
 }
 
 #[tauri::command]
 async fn session_restore(app: tauri::State<'_, App>) -> CmdResult<bool> {
-    Ok(app.refresh().await.is_ok())
+    if app.state.lock().await.access.is_some() {
+        return Ok(true);
+    }
+    let seen = app.generation.load(Ordering::SeqCst);
+    Ok(app.refresh(Some(seen)).await.is_ok() || app.state.lock().await.access.is_some())
+}
+
+/// Para a interface mostrar "MODO DE TESTE" quando o build aponta para servidores locais.
+#[tauri::command]
+fn build_info() -> Value {
+    json!({ "siteUrl": site_url(), "testMode": guards::is_local_test(site_url()) || guards::is_local_test(api::base_url()) })
 }
 
 #[tauri::command]
@@ -174,11 +226,15 @@ async fn connect_poll(app: tauri::State<'_, App>) -> CmdResult<String> {
     let body = {
         let st = app.state.lock().await;
         let p = st.pending_connect.as_ref().ok_or_else(|| ApiError::local("sem_conexao_pendente"))?;
-        json!({
+        let mut body = json!({
             "deviceCode": p.device_code,
             "devicePublicKey": dev.public_b64u().map_err(|_| ApiError::local("chave_dispositivo"))?,
             "sessionPublicKey": p.session_key.public_b64u(),
-        })
+        });
+        if let Some(token) = p.approval.lock().ok().and_then(|t| t.clone()) {
+            body["approvalToken"] = Value::String(token);
+        }
+        body
     };
     match app.api.call("POST", "/v1/connect/poll", Some(&body), Signer::Device(dev.as_ref())).await {
         Ok(res) => {
@@ -252,14 +308,18 @@ async fn logout(app: tauri::State<'_, App>) -> CmdResult<()> {
 }
 
 pub fn run() {
+    if !guards::is_allowed_base(site_url()) {
+        panic!("VELLUM_SITE_URL precisa ser https (ou http em 127.0.0.1/localhost para teste)");
+    }
     let api = match Api::new() {
         Ok(a) => a,
         Err(e) => panic!("configuração da API inválida: {}", e.code),
     };
     tauri::Builder::default()
-        .manage(App { api, state: Mutex::new(State::default()) })
+        .manage(App { api, state: Mutex::new(State::default()), refresh_lock: Mutex::new(()), generation: AtomicU64::new(0) })
         .invoke_handler(tauri::generate_handler![
             session_restore,
+            build_info,
             connect_start,
             connect_poll,
             connect_reopen,

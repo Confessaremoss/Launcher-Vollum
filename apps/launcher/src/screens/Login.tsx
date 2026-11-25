@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type ConnectStart } from '../api'
-import { afterPoll, formatCountdown } from '../connect'
+import { afterPoll, afterPollError, formatCountdown } from '../connect'
 import { errorMessage } from '../messages'
 import { Button, Card, ErrorText } from '../ui'
 
@@ -58,10 +58,17 @@ export function Login({ onDone }: { onDone: () => void }) {
         }
       } catch (e) {
         if (stopped) return
-        setPending(null)
-        setMessage(errorMessage(e))
+        if (afterPollError(e) === 'stop') {
+          setPending(null)
+          setMessage(errorMessage(e))
+          return
+        }
+        // Rede ou servidor instável: mantém o código e tenta de novo com mais calma.
+        setMessage('Conexão instável… tentando de novo.')
+        timer = setTimeout(tick, 10_000)
         return
       }
+      setMessage(null)
       timer = setTimeout(tick, Math.max(2, pending.interval) * 1000)
     }
     let timer = setTimeout(tick, Math.max(2, pending.interval) * 1000)
@@ -93,9 +100,13 @@ export function Login({ onDone }: { onDone: () => void }) {
             </>
           ) : (
             <>
-              <p className="text-sm text-silver/70">Abrimos o site do VELLUM no seu navegador. Confira se o código lá é este:</p>
+              <p className="text-sm text-silver/70">
+                {pending.opened ? 'Abrimos o site do VELLUM no seu navegador.' : 'Não conseguimos abrir o navegador. Abra este endereço:'} Confira se o código lá é este:
+              </p>
+              {!pending.opened && <p className="break-all text-xs text-champagne/80 select-all">{pending.verificationUri}</p>}
               <p className="text-center text-4xl tracking-[0.35em] text-champagne" data-testid="user-code">{pending.userCode}</p>
               <p className="text-center text-xs text-silver/50">Vence em {formatCountdown(left)} · aguardando aprovação…</p>
+              <p className="text-xs text-silver/50">Depois de aprovar, o navegador volta para este Launcher e ele entra sozinho.</p>
               {message && <p className="text-sm text-silver/70">{message}</p>}
               <div className="flex gap-3">
                 <Button variant="ghost" onClick={() => void api.connectReopen().catch((e) => setMessage(errorMessage(e)))}>Abrir o navegador de novo</Button>

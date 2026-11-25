@@ -521,3 +521,13 @@ O Gabriel escolheu **login pelo navegador** e **site para conta e compras**. Sub
 - **Site voltou** a ter login, MFA, painel (plano, segurança, revogar dispositivo perdido) e ganhou `/connect`. Mantém download.
 - **Launcher:** Dashboard (plano, add-ons, este PC, projetos recentes, novidades), abas do estúdio visíveis e bloqueadas (Gun Animator, Texture & Shader Lab, Meta & Inventory, Cloud Vault), Conta (status e "gerenciar no site") e Dispositivos. O núcleo Rust só abre páginas do próprio site (`VELLUM_SITE_URL`).
 - Reconectar o mesmo PC derruba a sessão anterior dele (uma sessão por dispositivo).
+
+### Correções da revisão de segurança do login pelo navegador (2026-11-25)
+
+- **Phishing de device code (importante):** um link `/connect?code=…` mandado por golpista era aprovado com um clique. Agora o Launcher abre um servidorzinho em `127.0.0.1:<porta aleatória>`; depois de aprovar, o site manda o navegador para `http://127.0.0.1:<porta>/callback?token=…` (token de uso único, só o hash no banco). Sem esse token a API não entrega a sessão. Num link de golpe, o token cai no PC da vítima e o golpista nunca o recebe. Tela de aprovação: nome e TPM aparecem como "informados pelo computador", IP mascarado, aviso explícito.
+- **Limites atômicos:** criar pedido (10 por IP e 5 por chave a cada 15 min) e consumir pedido (dispositivo + sessão numa transação) viram RPCs (`launcher_create_connect`, `launcher_consume_connect`, migration `…009…`, teste `11`).
+- **IP do cliente:** lido do fim do `x-forwarded-for`, com `LAUNCHER_TRUSTED_PROXY_HOPS` (padrão 0). **Calibrar em staging** antes de abrir ao público.
+- **Site:** 10 códigos errados em 10 min bloqueiam a pessoa por um tempo; aprovação vale 2 min a partir da decisão.
+- **Sessões:** quem ativa MFA depois de conectar sem MFA precisa conectar de novo; renovação serializada no Launcher (não desloga por duas renovações simultâneas).
+- **Launcher:** só abre páginas do mesmo site (comparação de origem, não de texto); mostra o endereço se o navegador não abrir; continua tentando se a rede oscilar; faixa "MODO DE TESTE" quando o build aponta para servidores locais.
+- **Ainda em aberto:** e-mail de "novo dispositivo conectado" (precisa de provedor de e-mail, Fase 7/8). Migrations 007/008 foram reescritas antes de qualquer ambiente remoto existir; a partir do primeiro `db push`, só migrations novas.
