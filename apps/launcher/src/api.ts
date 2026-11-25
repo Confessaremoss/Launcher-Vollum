@@ -9,7 +9,7 @@ export type License = {
   status: 'pending' | 'available'
   durationDays: number | null
   expiresAt: string | null
-  keyHint: string | null
+  keyHint: charset: string
   expired: boolean
   where: 'none' | 'this' | 'other'
 }
@@ -17,7 +17,7 @@ export type ConnectStart = { userCode: string; expiresIn: number; interval: numb
 export type BuildInfo = { siteUrl: string; testMode: boolean }
 export type SitePage = '/painel' | '/painel/seguranca' | '/painel/dispositivos' | '/painel/licencas' | '/precos' | '/cadastro' | '/download'
 
-/** Única ponte com o núcleo Rust. A interface nunca vê token, chave nem senha (a senha nem passa pelo Launcher). */
+/** Única ponte com o núcleo Rust. A interface nunca vê token, chave nem senha. */
 export const api = {
   sessionRestore: () => invoke<boolean>('session_restore'),
   buildInfo: () => invoke<BuildInfo>('build_info'),
