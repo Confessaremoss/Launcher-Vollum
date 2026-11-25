@@ -3,7 +3,9 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { pictureCanvas } from './pictures'
 import type { Anchor, Axis, Effect, Motion, PartConfig, PicturesEffect, Project, TracersEffect, TrailEffect, Vec3 } from './types'
 
@@ -108,9 +110,12 @@ export class Stage {
 
   // ------------------------------------------------------------------ modelo
   async load(buffer: ArrayBuffer, name: string): Promise<ModelInfo> {
-    const gltf = await new GLTFLoader().parseAsync(buffer, '')
+    const ext = name.toLowerCase().split('.').pop() ?? ''
+    let model: THREE.Object3D
+    if (ext === 'fbx') model = new FBXLoader().parse(buffer, '')
+    else if (ext === 'obj') model = new OBJLoader().parse(new TextDecoder().decode(buffer))
+    else model = (await new GLTFLoader().parseAsync(buffer, '')).scene
     this.clearModel()
-    const model = gltf.scene
     const seen = new Set<string>()
     let triangles = 0
     const materials = new Set<string>()

@@ -3,6 +3,7 @@ import { Badge, Button, Card, ErrorText } from '../ui'
 import { useLoad } from '../useLoad'
 
 const CHANGELOG = [
+  { version: '0.4.0', notes: ['Exportar arma: resource addon pronto (.zip) com metas, efeitos e inventário', 'Abrir .fbx e .obj além de .glb', 'Aba Meta & Inventory com os arquivos gerados'] },
   { version: '0.3.1', notes: ['Abertura animada do VELLUM', 'Dashboard e instalador com o visual novo'] },
   { version: '0.3.0', notes: ['Gun Animator: abrir arma .glb em 3D, animar peças (10 movimentos), brilho por peça', 'Efeitos com prévia: imagens flutuantes, rastro de luz e traçantes', 'Aba Arma com os dados do weapons.meta; visual novo igual ao site'] },
   { version: '0.2.0', notes: ['Licenças por PC (HWID): resgatar key e ativar neste computador', 'Nova identidade visual (preto, bordô e bege)'] },
@@ -60,7 +61,7 @@ export function Overview({ onSessionLost, onLicenses, onAnimator }: { onSessionL
           {[
             ['01', 'Gun Animator', 'Disponível', true],
             ['02', 'Texture & Shader Lab', 'Em desenvolvimento', false],
-            ['03', 'Meta & Inventory', 'Próximo lançamento', false],
+            ['03', 'Meta & Inventory', 'Disponível', true],
             ['04', 'Cloud Vault', 'Em breve', false],
           ].map(([n, name, st, ok]) => (
             <div key={String(n)} className="flex items-center justify-between border-b border-sand/10 pb-3 last:border-0 last:pb-0">

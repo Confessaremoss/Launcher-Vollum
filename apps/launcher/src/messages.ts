@@ -26,6 +26,8 @@ export const MESSAGES: Record<string, string> = {
   licenca_vencida: 'Esta licença venceu.',
   key_invalida: 'Key inválida ou já usada.',
   conta_banida: 'Sua conta está suspensa. Fale com o suporte.',
+  export_invalido: 'Não foi possível montar o arquivo exportado.',
+  export_pasta: 'Não foi possível salvar em Downloads\\VELLUM. Confira as permissões da pasta.',
   erro_desconhecido: 'Algo deu errado. Tente de novo.',
 }
 

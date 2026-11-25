@@ -33,5 +33,7 @@ export const api = {
   licenses: async () => (await invoke<{ licenses: License[] }>('licenses')).licenses,
   activateLicense: (licenseId: string) => invoke<void>('activate_license', { licenseId }),
   redeemKey: (key: string) => invoke<void>('redeem_key', { key }),
+  /** Salva o ZIP exportado em Downloads\\VELLUM e devolve o caminho. */
+  saveExport: (fileName: string, bytes: Uint8Array) => invoke<string>('save_export', bytes, { headers: { 'x-file-name': fileName } }),
   logout: () => invoke<void>('logout'),
 }

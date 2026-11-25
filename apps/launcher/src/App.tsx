@@ -7,6 +7,7 @@ import { Login } from './screens/Login'
 import { Overview } from './screens/Overview'
 import { GunAnimator } from './animator/GunAnimator'
 import { Splash } from './Splash'
+import { MetaInventory } from './screens/MetaInventory'
 import { Studio, type StudioTab } from './screens/Studio'
 
 type Stage = 'loading' | 'login' | 'app'
@@ -110,7 +111,8 @@ export function App() {
               <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 h-72 w-[520px] rounded-full bg-wine/15 blur-[120px]" />
               <div className="relative">
                 {tab === 'overview' && <Overview key={refresh} onSessionLost={onSessionLost} onLicenses={() => setTab('licenses')} onAnimator={() => setTab('animator')} />}
-                {(tab === 'texture' || tab === 'meta' || tab === 'vault') && <Studio tab={tab} />}
+                {tab === 'meta' && <MetaInventory onAnimator={() => setTab('animator')} />}
+                {(tab === 'texture' || tab === 'vault') && <Studio tab={tab} />}
                 {tab === 'account' && <Account onSessionLost={onSessionLost} />}
                 {tab === 'licenses' && <Licenses onSessionLost={onSessionLost} onChanged={() => setRefresh((n) => n + 1)} />}
                 {tab === 'devices' && <Devices onSessionLost={onSessionLost} />}

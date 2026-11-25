@@ -1,0 +1,472 @@
+// Monta o resource FiveM (addon) a partir do projeto do Gun Animator.
+// Saída: fxmanifest.lua, meta/*.meta, client/vellum_fx.lua, fx/*.png, stream/*.ydr|ytd, LEIA-ME.txt.
+import type { Anchor, Effect, Project, Vec3 } from '../types'
+
+export type StreamFile = { name: string; data: Uint8Array }
+export type ResourceFile = { path: string; data: Uint8Array | string }
+
+type Base = { hash: string; group: string; ammo: string; wheel: string; audio: string; kind: 'pistol' | 'smg' | 'rifle' | 'shotgun' | 'sniper' }
+
+export const BASES: Record<string, Base> = {
+  Pistol: { hash: 'WEAPON_PISTOL', group: 'GROUP_PISTOL', ammo: 'AMMO_PISTOL', wheel: 'WHEEL_PISTOL', audio: 'AUDIO_ITEM_PISTOL', kind: 'pistol' },
+  'Combat Pistol': { hash: 'WEAPON_COMBATPISTOL', group: 'GROUP_PISTOL', ammo: 'AMMO_PISTOL', wheel: 'WHEEL_PISTOL', audio: 'AUDIO_ITEM_COMBATPISTOL', kind: 'pistol' },
+  'Pistol .50': { hash: 'WEAPON_PISTOL50', group: 'GROUP_PISTOL', ammo: 'AMMO_PISTOL', wheel: 'WHEEL_PISTOL', audio: 'AUDIO_ITEM_PISTOL50', kind: 'pistol' },
+  SMG: { hash: 'WEAPON_SMG', group: 'GROUP_SMG', ammo: 'AMMO_SMG', wheel: 'WHEEL_SMG', audio: 'AUDIO_ITEM_SMG', kind: 'smg' },
+  'Micro SMG': { hash: 'WEAPON_MICROSMG', group: 'GROUP_SMG', ammo: 'AMMO_SMG', wheel: 'WHEEL_SMG', audio: 'AUDIO_ITEM_MICROSMG', kind: 'smg' },
+  'Assault Rifle': { hash: 'WEAPON_ASSAULTRIFLE', group: 'GROUP_RIFLE', ammo: 'AMMO_RIFLE', wheel: 'WHEEL_RIFLE', audio: 'AUDIO_ITEM_ASSAULTRIFLE', kind: 'rifle' },
+  'Carbine Rifle': { hash: 'WEAPON_CARBINERIFLE', group: 'GROUP_RIFLE', ammo: 'AMMO_RIFLE', wheel: 'WHEEL_RIFLE', audio: 'AUDIO_ITEM_CARBINERIFLE', kind: 'rifle' },
+  'Special Carbine': { hash: 'WEAPON_SPECIALCARBINE', group: 'GROUP_RIFLE', ammo: 'AMMO_RIFLE', wheel: 'WHEEL_RIFLE', audio: 'AUDIO_ITEM_SPECIALCARBINE', kind: 'rifle' },
+  'Pump Shotgun': { hash: 'WEAPON_PUMPSHOTGUN', group: 'GROUP_SHOTGUN', ammo: 'AMMO_SHOTGUN', wheel: 'WHEEL_SHOTGUN', audio: 'AUDIO_ITEM_PUMPSHOTGUN', kind: 'shotgun' },
+  'Sniper Rifle': { hash: 'WEAPON_SNIPERRIFLE', group: 'GROUP_SNIPER', ammo: 'AMMO_SNIPER', wheel: 'WHEEL_SNIPER', audio: 'AUDIO_ITEM_SNIPERRIFLE', kind: 'sniper' },
+}
+
+const AMMO_BY_CHOICE: Record<string, string> = { Pistol: 'AMMO_PISTOL', SMG: 'AMMO_SMG', Rifle: 'AMMO_RIFLE', Shotgun: 'AMMO_SHOTGUN', Sniper: 'AMMO_SNIPER' }
+
+/** Código da arma sempre no formato WEAPON_XXX (A-Z, 0-9, _). */
+export function weaponCode(raw: string): string {
+  const c = raw.toUpperCase().replace(/[^A-Z0-9_]/g, '')
+  return c.startsWith('WEAPON_') && c.length > 7 ? c : `WEAPON_${c.replace(/^WEAPON_?/, '') || 'VELLUM'}`
+}
+
+/** Nome do modelo/stream: w_vl_<nome> em minúsculas (no máx. 40 caracteres). */
+export function modelName(code: string): string {
+  return `w_vl_${weaponCode(code).slice(7).toLowerCase()}`.slice(0, 40)
+}
+
+export function resourceName(code: string): string {
+  return `vellum_${weaponCode(code).slice(7).toLowerCase()}`
+}
+
+const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const num = (n: number, d = 3) => (Number.isFinite(n) ? Number(n.toFixed(d)) : 0)
+const lua = (s: string) => JSON.stringify(s)
+
+/** glTF (Y para cima) → GTA (Z para cima). */
+export function toGta([x, y, z]: Vec3): Vec3 {
+  return [num(x, 4), num(-z, 4), num(y, 4)]
+}
+
+function flags(kind: Base['kind'], fullAuto: boolean): string {
+  const common = ['CarriedInHand', 'Gun', 'CanLockonOnFoot', 'CanLockonInVehicle', 'CanFreeAim', 'AnimReload', 'AnimCrouchFire', 'UsableOnFoot', 'UsableInCover', 'AllowEarlyExitFromFireAnimAfterBulletFired', 'UseFPSAimIK', 'UseFPSSecondaryMotion']
+  const twoHanded = ['TwoHanded', 'NoLeftHandIKWhenBlocked', 'HasLowCoverReloads', 'HasLowCoverSwaps', 'LongWeapon']
+  const list = [...common, ...(kind === 'pistol' ? ['UsableInVehicle', 'DriveByMPOnly'] : twoHanded)]
+  if (fullAuto) list.push('Automatic')
+  return list.join(' ')
+}
+
+export function weaponsMeta(p: Project): string {
+  const w = p.weapon
+  const code = weaponCode(w.code)
+  const base = BASES[w.basedOn] ?? BASES['Carbine Rifle']!
+  const audio = (BASES[w.sound] ?? base).audio
+  const ammo = AMMO_BY_CHOICE[w.ammo] ?? base.ammo
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!-- Gerado pelo VELLUM Launcher. Arma: ${xml(w.displayName)} (baseada em ${xml(w.basedOn)}) -->
+<CWeaponInfoBlob>
+  <SlotNavigateOrder>
+    <Item>
+      <WeaponSlots>
+        <Item>
+          <OrderNumber value="${base.kind === 'pistol' ? 190 : 400}" />
+          <Entry>SLOT_${code}</Entry>
+        </Item>
+      </WeaponSlots>
+    </Item>
+    <Item>
+      <WeaponSlots>
+        <Item>
+          <OrderNumber value="${base.kind === 'pistol' ? 190 : 400}" />
+          <Entry>SLOT_${code}</Entry>
+        </Item>
+      </WeaponSlots>
+    </Item>
+  </SlotNavigateOrder>
+  <SlotBestOrder>
+    <WeaponSlots>
+      <Item>
+        <OrderNumber value="${base.kind === 'pistol' ? 60 : 85}" />
+        <Entry>SLOT_${code}</Entry>
+      </Item>
+    </WeaponSlots>
+  </SlotBestOrder>
+  <TintSpecValues />
+  <FiringPatternAliases />
+  <UpperBodyFixupExpressionData />
+  <AimingInfos />
+  <Infos>
+    <Item>
+      <Infos>
+        <Item type="CWeaponInfo">
+          <Name>${code}</Name>
+          <Model>${modelName(code)}</Model>
+          <Audio>${audio}</Audio>
+          <Slot>SLOT_${code}</Slot>
+          <DamageType>BULLET</DamageType>
+          <Explosion>
+            <Default>DONTCARE</Default>
+            <HitCar>DONTCARE</HitCar>
+            <HitTruck>DONTCARE</HitTruck>
+            <HitBike>DONTCARE</HitBike>
+            <HitBoat>DONTCARE</HitBoat>
+            <HitPlane>DONTCARE</HitPlane>
+          </Explosion>
+          <FireType>INSTANT_HIT</FireType>
+          <WheelSlot>${base.wheel}</WheelSlot>
+          <Group>${base.group}</Group>
+          <AmmoInfo ref="${ammo}" />
+          <AimingInfo ref="${base.kind === 'pistol' ? 'PISTOL_2H_BASE_STRAFE' : 'RIFLE_LO_BASE_STRAFE'}" />
+          <ClipSize value="${Math.max(1, Math.round(w.magazine))}" />
+          <AccuracySpread value="${num(w.spread)}" />
+          <AccurateModeAccuracyModifier value="0.5" />
+          <RunAndGunAccuracyModifier value="2.0" />
+          <RecoilShakeAmplitude value="${num(w.recoil)}" />
+          <Damage value="${num(w.damage)}" />
+          <HitLimbsDamageModifier value="0.5" />
+          <NetworkHitLimbsDamageModifier value="0.8" />
+          <LightlyArmouredDamageModifier value="0.75" />
+          <Force value="${num(w.impactForce)}" />
+          <ForceHitPed value="${num(w.impactForce * 1.6)}" />
+          <Penetration value="${num(w.penetration)}" />
+          <WeaponRange value="${num(w.maxRange)}" />
+          <DamageFallOffRangeMin value="${num(w.falloffStart)}" />
+          <DamageFallOffRangeMax value="${num(w.falloffEnd)}" />
+          <DamageFallOffModifier value="${num(w.falloffLeft)}" />
+          <TimeBetweenShots value="${num(1 / Math.max(0.5, w.fireRate), 4)}" />
+          <BulletsInBatch value="${base.kind === 'shotgun' ? 8 : 1}" />
+          <BatchSpread value="${base.kind === 'shotgun' ? 0.1 : 0}" />
+          <ReloadTimeMP value="-1.0" />
+          <ReloadTimeSP value="-1.0" />
+          <AnimReloadRate value="${num(Math.max(0.1, w.reloadSpeed))}" />
+          <HeadShotDamageModifierAI value="${num(w.headshot)}" />
+          <HeadShotDamageModifierPlayer value="${num(w.headshot)}" />
+          <HumanNameHash>${code}</HumanNameHash>
+          <MovementModeConditionalIdle>MMI_2Handed</MovementModeConditionalIdle>
+          <StatName>${code.slice(7)}</StatName>
+          <WeaponFlags>${flags(base.kind, w.fullAuto)}</WeaponFlags>
+        </Item>
+      </Infos>
+    </Item>
+  </Infos>
+  <Name>VELLUM_${code}</Name>
+</CWeaponInfoBlob>
+`
+}
+
+export function archetypesMeta(p: Project): string {
+  const m = modelName(p.weapon.code)
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<CWeaponModelInfo__InitDataList>
+  <InitDatas>
+    <Item>
+      <modelName>${m}</modelName>
+      <txdName>${m}</txdName>
+      <ptfxAssetName>NULL</ptfxAssetName>
+      <lodDist value="500" />
+    </Item>
+  </InitDatas>
+</CWeaponModelInfo__InitDataList>
+`
+}
+
+// Conjuntos de animação do jogo por tipo de arma (o que define a pose de segurar e a recarga).
+const ANIMS: Record<Base['kind'], { weapon: string; motion: string; cover: string }> = {
+  pistol: { weapon: 'weapons@pistol@pistol', motion: 'weapons@pistol@', cover: 'Cover_Wpn_Pistol' },
+  smg: { weapon: 'weapons@submg@', motion: 'weapons@rifle@', cover: 'Cover_Wpn_Rifle' },
+  rifle: { weapon: 'weapons@rifle@hi', motion: 'weapons@rifle@', cover: 'Cover_Wpn_Rifle' },
+  shotgun: { weapon: 'weapons@rifle@lo@pump', motion: 'weapons@rifle@', cover: 'Cover_Wpn_Rifle' },
+  sniper: { weapon: 'weapons@rifle@lo@sniper_heavy', motion: 'weapons@rifle@', cover: 'Cover_Wpn_Rifle' },
+}
+
+export function animationsMeta(p: Project): string {
+  const code = weaponCode(p.weapon.code)
+  const base = BASES[p.weapon.basedOn] ?? BASES['Carbine Rifle']!
+  const a = ANIMS[base.kind]
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<CWeaponAnimationsSets>
+  <WeaponAnimationsSets>
+    <Item key="Default">
+      <Fallback />
+      <WeaponAnimations>
+        <Item key="${code}">
+          <CoverWeaponClipSetHash>${a.cover}</CoverWeaponClipSetHash>
+          <MotionClipSetHash>${a.motion}</MotionClipSetHash>
+          <MotionFilterHash>${base.kind === 'pistol' ? 'BothArms_filter' : 'BothArms_filter'}</MotionFilterHash>
+          <WeaponClipSetHash>${a.weapon}</WeaponClipSetHash>
+          <WeaponClipSetStreamedHash />
+          <WeaponClipSetHashInjured />
+          <WeaponClipSetHashForClone />
+          <AlternativeClipSetWhenBlocked />
+          <ScopeWeaponClipSet />
+          <AlternateAimingStandingClipSetHash />
+          <AlternateAimingCrouchingClipSetHash />
+          <FiringVariationsStandingClipSetHash />
+          <FiringVariationsCrouchingClipSetHash />
+          <AimTurnStandingClipSetHash />
+          <AimTurnCrouchingClipSetHash />
+          <MeleeClipSetHash>melee@${base.kind === 'pistol' ? 'pistol' : 'rifle'}@streamed_core</MeleeClipSetHash>
+          <MeleeVariationClipSetHash />
+          <MeleeTauntClipSetHash />
+          <MeleeSupportTauntClipSetHash />
+          <MeleeStealthClipSetHash />
+          <ShellShockedClipSetHash />
+          <JumpUpperbodyClipSetHash />
+          <FallUpperbodyClipSetHash />
+          <FromStrafeTransitionUpperBodyClipSetHash />
+          <SwapWeaponClipSetHash>weapons@${base.kind === 'pistol' ? 'pistol' : 'rifle'}@</SwapWeaponClipSetHash>
+          <SwapWeaponInLowCoverClipSetHash />
+          <AnimFireRateModifier value="1.000000" />
+          <AnimBlindFireRateModifier value="1.000000" />
+          <AnimWantingToShootFireRateModifier value="-1.000000" />
+          <UseFromStrafeUpperBodyAimNetwork value="true" />
+          <AimingDownTheBarrelAnimInfo />
+        </Item>
+      </WeaponAnimations>
+    </Item>
+  </WeaponAnimationsSets>
+</CWeaponAnimationsSets>
+`
+}
+
+export function fxmanifest(p: Project, hasPictures: boolean): string {
+  return `-- Gerado pelo VELLUM Launcher · ${p.weapon.displayName}
+fx_version 'cerulean'
+game 'gta5'
+lua54 'yes'
+
+author 'VELLUM'
+description ${lua(`${p.weapon.displayName} (${weaponCode(p.weapon.code)})`)}
+version '1.0.0'
+
+files {
+  'meta/weaponarchetypes.meta',
+  'meta/weaponanimations.meta',
+  'meta/weapons.meta',${hasPictures ? "\n  'fx/*.png'," : ''}
+}
+
+data_file 'WEAPON_METADATA_FILE' 'meta/weaponarchetypes.meta'
+data_file 'WEAPON_ANIMATIONS_FILE' 'meta/weaponanimations.meta'
+data_file 'WEAPONINFO_FILE' 'meta/weapons.meta'
+
+client_script 'client/vellum_fx.lua'
+`
+}
+
+function anchorLua(a: Anchor, project: Project): string {
+  if (a.kind === 'point') return `{ kind = 'offset', at = vec3(${toGta(a.at).join(', ')}) }`
+  if (a.kind === 'part') return `{ kind = 'bone', bone = 'gun_root' }`
+  void project
+  return `{ kind = 'offset', at = vec3(0.0, 0.0, 0.0) }`
+}
+
+function rgb(hex: string): string {
+  const h = /^#?([0-9a-f]{6})$/i.exec(hex)?.[1] ?? 'ffffff'
+  return `{ ${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)} }`
+}
+
+export function pictureFile(e: Extract<Effect, { kind: 'pictures' }>): string {
+  return `fx_${e.id.replace(/[^a-z0-9]/gi, '')}`
+}
+
+/** Script client: desenha os efeitos em toda arma deste tipo perto do jogador (de todos os jogadores). */
+export function clientLua(p: Project): string {
+  const code = weaponCode(p.weapon.code)
+  const fx = p.effects.map((e) => {
+    const base = `id = ${lua(e.id)}, kind = ${lua(e.kind)}, anchor = ${anchorLua(e.anchor, p)}`
+    if (e.kind === 'pictures')
+      return `  { ${base}, texture = ${lua(pictureFile(e))}, color = ${rgb(e.color)}, movement = ${lua(e.movement)}, count = ${Math.round(e.count)}, size = ${num(e.size)}, distance = ${num(e.distance)}, circleSpeed = ${num(e.circleSpeed)}, spin = ${num(e.spin)}, wobble = ${num(e.wobble)}, flicker = ${num(e.flicker)}, opacity = ${num(e.opacity)}, spread = ${num(e.spread)}, lifetime = ${num(e.lifetime)}, gravity = ${num(e.gravity)} },`
+    if (e.kind === 'trail') return `  { ${base}, colors = { ${e.colors.map(rgb).join(', ')} }, length = ${num(e.length)} },`
+    return `  { ${base}, colors = { ${e.colors.map(rgb).join(', ')} }, range = ${num(e.range)}, speed = ${num(e.bulletSpeed)}, tail = ${num(e.tail)} },`
+  })
+  return `-- Gerado pelo VELLUM Launcher. Não precisa editar.
+local WEAPON = \`${code}\`
+local LABEL = ${lua(p.weapon.displayName)}
+local EFFECTS = {
+${fx.join('\n')}
+}
+
+CreateThread(function()
+  AddTextEntry('${code}', LABEL)
+end)
+
+-- Texturas das imagens flutuantes (fx/*.png).
+local TXD = 'vellum_${code.slice(7).toLowerCase()}'
+CreateThread(function()
+  local txd = CreateRuntimeTxd(TXD)
+  for _, e in ipairs(EFFECTS) do
+    if e.kind == 'pictures' then CreateRuntimeTextureFromImage(txd, e.texture, 'fx/' .. e.texture .. '.png') end
+  end
+end)
+
+local function anchorPos(weapon, a)
+  if a.kind == 'bone' then
+    local b = GetEntityBoneIndexByName(weapon, a.bone)
+    if b ~= -1 then return GetWorldPositionOfEntityBone(weapon, b) end
+  end
+  local o = a.at or vec3(0.0, 0.0, 0.0)
+  return GetOffsetFromEntityInWorldCoords(weapon, o.x, o.y, o.z)
+end
+
+local function muzzle(weapon)
+  local b = GetEntityBoneIndexByName(weapon, 'gun_muzzle')
+  if b ~= -1 then return GetWorldPositionOfEntityBone(weapon, b) end
+  return GetOffsetFromEntityInWorldCoords(weapon, 0.5, 0.0, 0.0)
+end
+
+local function sprite(e, pos, size, alpha, rot)
+  local c = e.color
+  DrawMarker(9, pos.x, pos.y, pos.z, 0.0, 0.0, 0.0, 90.0, rot, 0.0, size, size, size, c[1], c[2], c[3], math.floor(255 * alpha), false, true, 2, false, TXD, e.texture, false)
+end
+
+local state = {} -- por ped: partículas, traçantes e rastro
+
+local function tick(ped, weapon, dt, t)
+  local s = state[ped] or { particles = {}, tracers = {}, trail = {} }
+  state[ped] = s
+  local shooting = IsPedShooting(ped)
+  local fwd = GetEntityForwardVector(weapon)
+  local right = GetOffsetFromEntityInWorldCoords(weapon, 1.0, 0.0, 0.0) - GetEntityCoords(weapon)
+  for _, e in ipairs(EFFECTS) do
+    local origin = anchorPos(weapon, e.anchor)
+    if e.kind == 'pictures' and e.movement == 'circle' then
+      for i = 0, e.count - 1 do
+        local ang = math.rad(e.circleSpeed * t) + i / e.count * math.pi * 2
+        local r = e.distance + math.sin(t * 2.3 + i) * e.wobble * e.distance * 0.3
+        local pos = origin + vec3(0.0, 0.0, math.cos(ang) * r) + fwd * (math.sin(ang) * r)
+        local a = e.opacity * (1.0 - e.flicker * math.random())
+        sprite(e, pos, e.size, a, e.spin * t + i * 40)
+      end
+    elseif e.kind == 'pictures' and shooting then
+      for _ = 1, e.count do
+        local v = right * (e.spread * 2) + vec3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * e.spread
+        s.particles[#s.particles + 1] = { e = e, pos = origin, vel = v, age = 0.0 }
+      end
+    elseif e.kind == 'tracers' and shooting then
+      local c = e.colors[math.random(1, #e.colors)]
+      s.tracers[#s.tracers + 1] = { e = e, from = muzzle(weapon), dir = right, dist = 0.0, color = c }
+    elseif e.kind == 'trail' then
+      local list = s.trail[e.id] or {}
+      list[#list + 1] = { p = origin, t = t }
+      while #list > 0 and t - list[1].t > e.length do table.remove(list, 1) end
+      for i = 2, #list do
+        local c = e.colors[1]
+        DrawLine(list[i - 1].p.x, list[i - 1].p.y, list[i - 1].p.z, list[i].p.x, list[i].p.y, list[i].p.z, c[1], c[2], c[3], math.floor(255 * i / #list))
+      end
+      s.trail[e.id] = list
+    end
+  end
+  for i = #s.particles, 1, -1 do
+    local p = s.particles[i]
+    p.age = p.age + dt
+    if p.age >= p.e.lifetime then
+      table.remove(s.particles, i)
+    else
+      p.vel = p.vel - vec3(0.0, 0.0, p.e.gravity * dt)
+      p.pos = p.pos + p.vel * dt
+      local fade = p.age > p.e.lifetime * 0.7 and 1.0 - (p.age - p.e.lifetime * 0.7) / (p.e.lifetime * 0.3) or 1.0
+      sprite(p.e, p.pos, p.e.size, p.e.opacity * fade, p.e.spin * p.age)
+    end
+  end
+  for i = #s.tracers, 1, -1 do
+    local tr = s.tracers[i]
+    tr.dist = tr.dist + tr.e.speed * dt
+    if tr.dist >= tr.e.range then
+      table.remove(s.tracers, i)
+    else
+      local head = tr.from + tr.dir * tr.dist
+      local tail = tr.from + tr.dir * math.max(0.0, tr.dist - tr.e.tail)
+      DrawLine(tail.x, tail.y, tail.z, head.x, head.y, head.z, tr.color[1], tr.color[2], tr.color[3], 230)
+    end
+  end
+end
+
+CreateThread(function()
+  if #EFFECTS == 0 then return end
+  local last = GetGameTimer()
+  while true do
+    local now = GetGameTimer()
+    local dt = (now - last) / 1000.0
+    last = now
+    local t = now / 1000.0
+    local me = PlayerPedId()
+    local myPos = GetEntityCoords(me)
+    local any = false
+    for _, player in ipairs(GetActivePlayers()) do
+      local ped = GetPlayerPed(player)
+      if GetSelectedPedWeapon(ped) == WEAPON and #(GetEntityCoords(ped) - myPos) < 60.0 then
+        local weapon = GetCurrentPedWeaponEntityIndex(ped)
+        if weapon ~= 0 then
+          any = true
+          tick(ped, weapon, dt, t)
+        end
+      else
+        state[ped] = nil
+      end
+    end
+    Wait(any and 0 or 500)
+  end
+end)
+`
+}
+
+export function readme(p: Project, streams: StreamFile[]): string {
+  const code = weaponCode(p.weapon.code)
+  const res = resourceName(p.weapon.code)
+  const m = modelName(p.weapon.code)
+  const missing = !streams.some((s) => s.name.endsWith('.ydr')) || !streams.some((s) => s.name.endsWith('.ytd'))
+  return `VELLUM · ${p.weapon.displayName} (${code})
+=====================================================
+
+INSTALAR
+1. Coloque a pasta "${res}" em resources/ do servidor.
+2. No server.cfg: ensure ${res}
+3. Entregue a arma pelo inventário (abaixo) ou por script: GiveWeaponToPed(PlayerPedId(), \`${code}\`, 250, false, true)
+
+ARQUIVOS DO MODELO (stream/)
+- ${m}.ydr  (modelo)      ${streams.some((s) => s.name === `${m}.ydr`) ? 'OK' : 'FALTANDO'}
+- ${m}.ytd  (texturas)    ${streams.some((s) => s.name === `${m}.ytd`) ? 'OK' : 'FALTANDO'}
+- ${m}_hi.ydr (opcional)  ${streams.some((s) => s.name === `${m}_hi.ydr`) ? 'OK' : '-'}
+${missing ? '\nATENÇÃO: sem o .ydr e o .ytd a arma funciona, mas fica invisível. Exporte do Blender com o Sollumz e exporte de novo pelo VELLUM.\n' : ''}
+OX_INVENTORY (ox_inventory/data/weapons.lua, dentro de Weapons = { ... })
+['${code}'] = {
+    label = '${p.weapon.displayName.replace(/'/g, "\\'")}',
+    weight = 3000,
+    durability = 0.05,
+    ammoname = '${p.weapon.ammo === 'Pistol' ? 'ammo-9' : p.weapon.ammo === 'Shotgun' ? 'ammo-shotgun' : p.weapon.ammo === 'Sniper' ? 'ammo-sniper' : 'ammo-rifle'}',
+},
+
+QB-CORE (qb-core/shared/weapons.lua)
+[\`${code.toLowerCase()}\`] = { name = '${code.toLowerCase()}', label = '${p.weapon.displayName.replace(/'/g, "\\'")}', weapontype = '${p.weapon.basedOn}', ammotype = '${AMMO_BY_CHOICE[p.weapon.ammo] ?? 'AMMO_RIFLE'}', damagereason = 'Shot' },
+(e em qb-core/shared/items.lua adicione o item '${code.toLowerCase()}' como type = 'weapon')
+
+EFEITOS
+O script client/vellum_fx.lua desenha os efeitos (imagens, rastro, traçantes) para todos os jogadores perto.
+Animação de peças e brilho vêm do próprio modelo (.ydr) nesta versão.
+`
+}
+
+/** Todos os arquivos do resource. pictures = PNGs já gerados (nome sem extensão → bytes). */
+export function buildResource(p: Project, streams: StreamFile[], pictures: Map<string, Uint8Array>): ResourceFile[] {
+  const root = resourceName(p.weapon.code)
+  const files: ResourceFile[] = [
+    { path: `${root}/fxmanifest.lua`, data: fxmanifest(p, pictures.size > 0) },
+    { path: `${root}/meta/weapons.meta`, data: weaponsMeta(p) },
+    { path: `${root}/meta/weaponarchetypes.meta`, data: archetypesMeta(p) },
+    { path: `${root}/meta/weaponanimations.meta`, data: animationsMeta(p) },
+    { path: `${root}/client/vellum_fx.lua`, data: clientLua(p) },
+    { path: `${root}/LEIA-ME.txt`, data: readme(p, streams) },
+    { path: `${root}/projeto.vellum`, data: JSON.stringify(p, null, 2) },
+  ]
+  for (const [name, data] of pictures) files.push({ path: `${root}/fx/${name}.png`, data })
+  for (const s of streams) files.push({ path: `${root}/stream/${s.name}`, data: s.data })
+  return files
+}
+
+/** Renomeia os arquivos do Sollumz para o nome do modelo da arma. */
+export function streamName(fileName: string, code: string): string | null {
+  const m = modelName(code)
+  const lower = fileName.toLowerCase()
+  if (lower.endsWith('_hi.ydr')) return `${m}_hi.ydr`
+  if (lower.endsWith('.ydr')) return `${m}.ydr`
+  if (lower.endsWith('.ytd')) return `${m}.ytd`
+  return null
+}

@@ -316,6 +316,33 @@ async fn redeem_key(app: tauri::State<'_, App>, key: String) -> CmdResult<()> {
     app.session_call("POST", "/v1/licenses/redeem", Some(json!({ "key": key }))).await.map(|_| ())
 }
 
+/// Salva o resource exportado (ZIP) em Downloads\VELLUM e abre a pasta. O corpo vem cru (bytes), sem JSON.
+#[tauri::command]
+fn save_export(request: tauri::ipc::Request<'_>) -> CmdResult<String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("export_invalido"));
+    };
+    if bytes.is_empty() || bytes.len() > 500 * 1024 * 1024 {
+        return Err(ApiError::local("export_invalido"));
+    }
+    let raw = request.headers().get("x-file-name").and_then(|v| v.to_str().ok()).unwrap_or("vellum_export.zip");
+    let mut name: String = raw.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')).take(80).collect();
+    name = name.trim_start_matches('.').to_string();
+    if !name.ends_with(".zip") || name.len() < 5 {
+        name = "vellum_export.zip".into();
+    }
+    let home = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(std::path::PathBuf::from)
+        .ok_or_else(|| ApiError::local("export_pasta"))?;
+    let dir = home.join("Downloads").join("VELLUM");
+    std::fs::create_dir_all(&dir).map_err(|_| ApiError::local("export_pasta"))?;
+    let path = dir.join(&name);
+    std::fs::write(&path, bytes).map_err(|_| ApiError::local("export_pasta"))?;
+    let _ = open::that(&dir);
+    Ok(path.display().to_string())
+}
+
 #[tauri::command]
 async fn logout(app: tauri::State<'_, App>) -> CmdResult<()> {
     let _ = app.session_call("POST", "/v1/session/logout", Some(json!({}))).await;
@@ -348,6 +375,7 @@ pub fn run() {
             licenses,
             activate_license,
             redeem_key,
+            save_export,
             logout
         ])
         .run(tauri::generate_context!())

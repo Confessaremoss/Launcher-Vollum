@@ -1,0 +1,114 @@
+// Janela de exportação: junta os arquivos do modelo (Sollumz) e gera o resource addon pronto para o servidor.
+import { useState } from 'react'
+import { api } from '../../api'
+import { errorMessage } from '../../messages'
+import { SmallButton } from '../controls'
+import { pictureCanvas } from '../pictures'
+import type { Project } from '../types'
+import { buildResource, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
+import { zip } from './zip'
+
+async function imageFromUrl(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = reject
+    img.src = url
+  })
+}
+
+async function picturesOf(p: Project): Promise<Map<string, Uint8Array>> {
+  const out = new Map<string, Uint8Array>()
+  for (const e of p.effects) {
+    if (e.kind !== 'pictures') continue
+    const custom = e.customImage ? await imageFromUrl(e.customImage) : null
+    const canvas = pictureCanvas(e.picture, custom)
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'))
+    if (blob) out.set(pictureFile(e), new Uint8Array(await blob.arrayBuffer()))
+  }
+  return out
+}
+
+export function ExportDialog({ project, onClose }: { project: Project; onClose: () => void }) {
+  const [streams, setStreams] = useState<StreamFile[]>([])
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const code = weaponCode(project.weapon.code)
+  const m = modelName(code)
+  const has = (n: string) => streams.some((s) => s.name === n)
+
+  const addFiles = async (files: FileList | null) => {
+    if (!files) return
+    const next = [...streams]
+    for (const f of Array.from(files)) {
+      const name = streamName(f.name, code)
+      if (!name) continue
+      const data = new Uint8Array(await f.arrayBuffer())
+      const i = next.findIndex((s) => s.name === name)
+      if (i >= 0) next[i] = { name, data }
+      else next.push({ name, data })
+    }
+    setStreams(next)
+  }
+
+  const run = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const files = buildResource(project, streams, await picturesOf(project))
+      const bytes = zip(files)
+      setDone(await api.saveExport(`${resourceName(code)}.zip`, bytes))
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Exportar arma">
+      <div className="relative w-[34rem] overflow-hidden rounded-2xl border border-wine/60 bg-black p-7 shadow-[0_40px_120px_-40px_rgb(128_0_32/0.9)]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(128_0_32/0.35),transparent_60%)]" />
+        <div className="relative flex flex-col gap-5">
+          <div>
+            <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.24em] text-sand/60"><span aria-hidden="true" className="h-px w-6 bg-wine" />Exportar arma</p>
+            <h2 className="mt-2 text-2xl font-bold text-sand">{project.weapon.displayName}</h2>
+            <p className="font-mono text-xs text-ink/50">{code} · resource {resourceName(code)} · modelo {m}</p>
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-lg border border-sand/10 p-4">
+            <p className="text-sm text-ink/75">Arquivos do modelo exportados pelo <span className="text-sand">Sollumz</span> (Blender → .ydr e .ytd). O VELLUM renomeia para o nome da arma.</p>
+            {[[`${m}.ydr`, 'Modelo (.ydr)'], [`${m}.ytd`, 'Texturas (.ytd)'], [`${m}_hi.ydr`, 'Modelo alta definição (opcional)']].map(([n, l]) => (
+              <div key={n} className="flex items-center justify-between text-sm">
+                <span className="text-ink/70">{l}</span>
+                <span className={`font-mono text-xs ${has(n!) ? 'text-sand' : 'text-ink/35'}`}>{has(n!) ? '✓ ' + n : 'faltando'}</span>
+              </div>
+            ))}
+            <label className="mt-1 inline-flex h-8 w-fit cursor-pointer items-center rounded-md border border-sand/20 px-3 font-mono text-[11px] uppercase tracking-[0.12em] text-sand hover:border-sand/50">
+              Escolher .ydr / .ytd
+              <input type="file" multiple accept=".ydr,.ytd" className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = '' }} />
+            </label>
+            {!has(`${m}.ydr`) || !has(`${m}.ytd`) ? <p className="text-xs text-sand/80">Sem o .ydr e o .ytd a arma é criada no servidor, mas fica invisível na mão.</p> : null}
+          </div>
+
+          <ul className="flex flex-col gap-1 text-xs text-ink/55">
+            <li>◆ fxmanifest.lua, weapons.meta, weaponarchetypes.meta, weaponanimations.meta</li>
+            <li>◆ Script dos efeitos ({project.effects.length} efeito{project.effects.length === 1 ? '' : 's'}) visível para quem estiver perto</li>
+            <li>◆ LEIA-ME com instalação e os trechos do ox_inventory e do qb-core</li>
+          </ul>
+
+          {done ? (
+            <p className="rounded-md border border-wine bg-wine/15 px-3 py-2 text-sm text-sand">Pronto! Salvo em <span className="break-all font-mono text-xs">{done}</span>. Extraia e coloque a pasta em resources/.</p>
+          ) : null}
+          {error ? <p role="alert" className="text-sm text-sand">{error}</p> : null}
+
+          <div className="flex justify-end gap-2">
+            <SmallButton onClick={onClose}>Fechar</SmallButton>
+            <SmallButton tone="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Gerando…' : 'Exportar addon (.zip)'}</SmallButton>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

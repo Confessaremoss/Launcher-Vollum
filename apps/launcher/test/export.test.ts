@@ -1,0 +1,58 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { crc32, zip } from '../src/animator/export/zip.ts'
+import { buildResource, modelName, streamName, toGta, weaponCode, weaponsMeta } from '../src/animator/export/resource.ts'
+import { newEffect, newProject } from '../src/animator/types.ts'
+
+test('crc32 bate com o valor conhecido', () => {
+  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926)
+})
+
+test('zip tem assinaturas e a quantidade certa de arquivos', () => {
+  const z = zip([{ path: 'a/b.txt', data: 'oi' }, { path: 'c.bin', data: new Uint8Array([1, 2, 3]) }])
+  const v = new DataView(z.buffer)
+  assert.equal(v.getUint32(0, true), 0x04034b50)
+  const end = z.length - 22
+  assert.equal(v.getUint32(end, true), 0x06054b50)
+  assert.equal(v.getUint16(end + 10, true), 2)
+})
+
+test('código e nomes da arma são sempre válidos', () => {
+  assert.equal(weaponCode('minha arma!'), 'WEAPON_MINHAARMA')
+  assert.equal(weaponCode('WEAPON_G36'), 'WEAPON_G36')
+  assert.equal(modelName('WEAPON_G36'), 'w_vl_g36')
+  assert.equal(streamName('w_ar_g36_hi.YDR', 'WEAPON_G36'), 'w_vl_g36_hi.ydr')
+  assert.equal(streamName('qualquer.ytd', 'WEAPON_G36'), 'w_vl_g36.ytd')
+  assert.equal(streamName('foto.png', 'WEAPON_G36'), null)
+})
+
+test('glTF Y-up vira GTA Z-up', () => {
+  assert.deepEqual(toGta([1, 2, 3]), [1, -3, 2])
+})
+
+test('weapons.meta usa os valores da aba Arma', () => {
+  const p = newProject()
+  p.weapon.code = 'WEAPON_G36'
+  p.weapon.damage = 40
+  p.weapon.fireRate = 10
+  const m = weaponsMeta(p)
+  assert.match(m, /<Name>WEAPON_G36<\/Name>/)
+  assert.match(m, /<Model>w_vl_g36<\/Model>/)
+  assert.match(m, /<Damage value="40" \/>/)
+  assert.match(m, /<TimeBetweenShots value="0.1" \/>/)
+  assert.match(m, /Automatic/)
+})
+
+test('resource tem manifest, metas, script, imagens e stream', () => {
+  const p = newProject()
+  p.weapon.code = 'WEAPON_G36'
+  p.effects.push(newEffect('pictures'), newEffect('tracers'))
+  const files = buildResource(p, [{ name: 'w_vl_g36.ydr', data: new Uint8Array([1]) }], new Map([['fx_x', new Uint8Array([2])]]))
+  const paths = files.map((f) => f.path)
+  for (const f of ['fxmanifest.lua', 'meta/weapons.meta', 'meta/weaponarchetypes.meta', 'meta/weaponanimations.meta', 'client/vellum_fx.lua', 'fx/fx_x.png', 'stream/w_vl_g36.ydr'])
+    assert.ok(paths.includes(`vellum_g36/${f}`), f)
+  const manifest = String(files.find((f) => f.path.endsWith('fxmanifest.lua'))!.data)
+  assert.match(manifest, /data_file 'WEAPONINFO_FILE' 'meta\/weapons.meta'/)
+  const luaFile = String(files.find((f) => f.path.endsWith('vellum_fx.lua'))!.data)
+  assert.match(luaFile, /kind = "tracers"/)
+})

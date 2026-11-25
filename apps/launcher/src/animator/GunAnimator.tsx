@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Colors, Label, Num, Pick, Section, Segmented, Slider, SmallButton, Text, Toggle } from './controls'
 import { Stage, type ModelInfo, type PreviewState, type ViewOptions } from './engine'
 import { PICTURES, glyphOf } from './pictures'
+import { ExportDialog } from './export/ExportDialog'
+import { projectStore } from './store'
 import {
   BASE_WEAPONS, LOOP_MOTIONS, MOTION_LABEL, newEffect, newMotion, newProject,
   type Anchor, type Effect, type EffectKind, type Motion, type PartConfig, type PivotPreset, type Project,
@@ -35,6 +37,7 @@ export function GunAnimator() {
   const [placing, setPlacing] = useState<Placing>(null)
   const [error, setError] = useState<string | null>(null)
   const [openEffect, setOpenEffect] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
   const placingRef = useRef<Placing>(null)
   placingRef.current = placing
 
@@ -47,7 +50,10 @@ export function GunAnimator() {
     return () => s.dispose()
   }, [])
 
-  useEffect(() => stage.current?.applyProject(project), [project])
+  useEffect(() => {
+    stage.current?.applyProject(project)
+    projectStore.set(project)
+  }, [project])
   useEffect(() => stage.current?.setView(view), [view])
   useEffect(() => stage.current?.setPreview(mode === 'preview' ? state : 'idle'), [mode, state])
   useEffect(() => stage.current?.setSelected(selected), [selected])
@@ -84,8 +90,12 @@ export function GunAnimator() {
 
   const openGun = async (file: File) => {
     setError(null)
-    if (!/\.(glb|gltf)$/i.test(file.name)) {
-      setError('Por enquanto o Gun Animator abre .glb (exportado do Blender). Leitura direta de .ydr/.ytd vem numa próxima etapa.')
+    if (/\.(ydr|ytd)$/i.test(file.name)) {
+      setError('A visualização 3D de .ydr/.ytd ainda não existe. Abra o .glb/.fbx/.obj para editar e use o .ydr/.ytd na hora de Exportar arma.')
+      return
+    }
+    if (!/\.(glb|gltf|fbx|obj)$/i.test(file.name)) {
+      setError('Formato não suportado. Use .glb, .gltf, .fbx ou .obj (exportados do Blender).')
       return
     }
     try {
@@ -94,7 +104,7 @@ export function GunAnimator() {
       setSelected(null)
       update((p) => ({ ...p, model: file.name }))
     } catch {
-      setError('Não foi possível abrir esse arquivo. Exporte do Blender como glTF Binary (.glb) e tente de novo.')
+      setError('Não foi possível abrir esse arquivo. No Blender, exporte como glTF Binary (.glb), FBX ou OBJ e tente de novo.')
     }
   }
 
@@ -129,13 +139,14 @@ export function GunAnimator() {
           ) : null}
         </div>
         <div className="flex items-center gap-2">
-          <FileButton label="Abrir arma" accept=".glb,.gltf" onFile={openGun} />
+          <FileButton label="Abrir arma" accept=".glb,.gltf,.fbx,.obj,.ydr,.ytd" onFile={openGun} />
           <FileButton label="Abrir projeto" accept=".vellum,.json" onFile={openProject} />
           <SmallButton onClick={() => download(`${project.weapon.code.toLowerCase() || 'arma'}.vellum`, JSON.stringify(project, null, 2))}>Salvar · Ctrl+S</SmallButton>
-          <SmallButton tone="primary" disabled title="Gera o resource do FiveM: chega na próxima etapa">Exportar arma</SmallButton>
+          <SmallButton tone="primary" onClick={() => setExporting(true)}>Exportar arma</SmallButton>
         </div>
       </header>
 
+      {exporting ? <ExportDialog project={project} onClose={() => setExporting(false)} /> : null}
       <div className="flex min-h-0 flex-1">
         {/* Peças */}
         <aside className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-sand/10">
@@ -168,7 +179,7 @@ export function GunAnimator() {
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
               <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-sand/20 bg-black/60 px-10 py-8 text-center backdrop-blur">
                 <p className="text-2xl font-black uppercase tracking-[0.12em] text-sand">Abra uma arma</p>
-                <p className="max-w-xs text-sm text-ink/55">Exporte do Blender como glTF Binary (.glb) e clique em <span className="text-sand">Abrir arma</span>.</p>
+                <p className="max-w-xs text-sm text-ink/55">Exporte do Blender como .glb, .fbx ou .obj e clique em <span className="text-sand">Abrir arma</span>.</p>
               </div>
             </div>
           ) : null}
@@ -384,7 +395,7 @@ function WeaponPanel({ project, update }: { project: Project; update: (fn: (p: P
           <Toggle label="Inverter" value={w.barrelFlip} onChange={(v) => set('barrelFlip', v)} />
         </div>
       </Section>
-      <Section title="Exportar"><p className="text-xs text-ink/45">Esses valores viram o weapons.meta quando a exportação chegar (próxima etapa).</p></Section>
+      <Section title="Exportar"><p className="text-xs text-ink/45">Esses valores viram o weapons.meta ao clicar em Exportar arma.</p></Section>
     </>
   )
 }
