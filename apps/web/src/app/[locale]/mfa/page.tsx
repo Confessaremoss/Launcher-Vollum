@@ -1,7 +1,8 @@
 import { safeRedirect } from '@vellum/contracts'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { MfaForm } from '@/components/AuthForms'
-import { Card, Title } from '@/components/ui'
+import { AuthShell } from '@/components/site/auth-shell'
+import { PublicFrame } from '@/components/site/PublicFrame'
 import { redirect } from '@/i18n/navigation'
 import { getAccess } from '@/lib/auth/dal'
 
@@ -13,11 +14,10 @@ export default async function Mfa({ searchParams }: { searchParams: Promise<{ ne
   if (access.kind === 'anon') return redirect({ href: '/login', locale })
   if (access.kind === 'ok') return redirect({ href: next, locale })
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-6">
-      <Title>{t('mfaTitle')}</Title>
-      <Card>
+    <PublicFrame>
+      <AuthShell eyebrow="2FA" title={t('mfaTitle')} description={t('mfaCode')}>
         <MfaForm next={next} />
-      </Card>
-    </main>
+      </AuthShell>
+    </PublicFrame>
   )
 }

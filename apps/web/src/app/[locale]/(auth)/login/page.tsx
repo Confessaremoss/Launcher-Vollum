@@ -1,8 +1,9 @@
 import { safeRedirect } from '@vellum/contracts'
 import { headers } from 'next/headers'
+import { AuthShell } from '@/components/site/auth-shell'
+import { PublicFrame } from '@/components/site/PublicFrame'
 import { getTranslations } from 'next-intl/server'
 import { LoginForm } from '@/components/AuthForms'
-import { Card, Title } from '@/components/ui'
 import { Link } from '@/i18n/navigation'
 import { env } from '@/lib/security/server-env'
 
@@ -11,12 +12,15 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const { next } = await searchParams
   const nonce = (await headers()).get('x-nonce') ?? undefined
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-6">
-      <Title>{t('login')}</Title>
-      <Card>
+    <PublicFrame>
+      <AuthShell
+        eyebrow={t('login')}
+        title="Bem-vindo de volta."
+        description="Use o e-mail da sua conta VELLUM."
+        footer={<Link href="/cadastro" className="text-sand underline decoration-wine underline-offset-4 hover:decoration-sand">{t('noAccount')}</Link>}
+      >
         <LoginForm next={safeRedirect(next)} captcha={{ siteKey: env.NEXT_PUBLIC_TURNSTILE_SITE_KEY, nonce }} />
-      </Card>
-      <Link href="/cadastro" className="text-sm text-silver/60 hover:text-champagne">{t('noAccount')}</Link>
-    </main>
+      </AuthShell>
+    </PublicFrame>
   )
 }
