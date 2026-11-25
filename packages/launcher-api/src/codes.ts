@@ -20,3 +20,9 @@ export function normalizeUserCode(input: string): string | null {
   for (const ch of raw) if (!USER_CODE_ALPHABET.includes(ch)) return null
   return `${raw.slice(0, 4)}-${raw.slice(4)}`
 }
+
+/** Key de licença (VLM-XXXX-XXXX-XXXX-XXXX) normalizada como o banco faz: maiúsculas, só letras e números. */
+export function normalizeLicenseKey(raw: string): string | null {
+  const k = raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return /^VLM[A-HJ-NP-Z2-9]{16}$/.test(k) ? k : null
+}

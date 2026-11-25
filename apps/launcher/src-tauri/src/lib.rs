@@ -49,7 +49,7 @@ struct State {
 fn site_url() -> &'static str {
     option_env!("VELLUM_SITE_URL").filter(|s| !s.is_empty()).unwrap_or("http://localhost:3000").trim_end_matches('/')
 }
-const SITE_PAGES: &[&str] = &["/painel", "/painel/seguranca", "/painel/dispositivos", "/precos", "/cadastro", "/download"];
+const SITE_PAGES: &[&str] = &["/painel", "/painel/seguranca", "/painel/dispositivos", "/painel/licencas", "/precos", "/cadastro", "/download"];
 
 /// Abre no navegador padrão só endereços do próprio site (mesmo esquema, host e porta), nunca uma URL qualquer.
 fn open_on_site(url: &str) -> Result<(), ApiError> {
@@ -301,6 +301,22 @@ async fn revoke_device(app: tauri::State<'_, App>, device_id: String) -> CmdResu
 }
 
 #[tauri::command]
+async fn licenses(app: tauri::State<'_, App>) -> CmdResult<Value> {
+    app.session_call("GET", "/v1/licenses", None).await
+}
+
+#[tauri::command]
+async fn activate_license(app: tauri::State<'_, App>, license_id: String) -> CmdResult<()> {
+    app.session_call("POST", "/v1/licenses/activate", Some(json!({ "licenseId": license_id }))).await.map(|_| ())
+}
+
+#[tauri::command]
+async fn redeem_key(app: tauri::State<'_, App>, key: String) -> CmdResult<()> {
+    let key: String = key.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(40).collect();
+    app.session_call("POST", "/v1/licenses/redeem", Some(json!({ "key": key }))).await.map(|_| ())
+}
+
+#[tauri::command]
 async fn logout(app: tauri::State<'_, App>) -> CmdResult<()> {
     let _ = app.session_call("POST", "/v1/session/logout", Some(json!({}))).await;
     app.clear().await;
@@ -329,6 +345,9 @@ pub fn run() {
             devices,
             rename_device,
             revoke_device,
+            licenses,
+            activate_license,
+            redeem_key,
             logout
         ])
         .run(tauri::generate_context!())

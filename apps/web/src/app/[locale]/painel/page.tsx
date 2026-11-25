@@ -1,6 +1,6 @@
 import { activeAddons, resolvePlan, type EntitlementRow } from '@vellum/contracts'
 import { getTranslations } from 'next-intl/server'
-import { Card, Title } from '@/components/ui'
+import { Card, linkButton, Title } from '@/components/ui'
 import { Link } from '@/i18n/navigation'
 import { requireViewer } from '@/lib/auth/dal'
 import { createServerSupabase } from '@/lib/supabase/server'
@@ -27,7 +27,7 @@ export default async function Painel() {
       </Card>
       <Card className="flex items-center justify-between">
         <p className="text-silver/80">{t('launcherHint')}</p>
-        <Link href="/download" className="rounded-lg bg-champagne px-4 py-2 text-sm font-medium text-black hover:bg-champagne/90">{t('launcherDownload')}</Link>
+        <Link href="/download" className={linkButton("primary")}>{t('launcherDownload')}</Link>
       </Card>
     </main>
   )

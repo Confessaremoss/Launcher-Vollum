@@ -10,7 +10,7 @@ export function useLoad<T>(load: () => Promise<T>, onSessionLost: () => void) {
       setData(await load())
       setError(null)
     } catch (e) {
-      if (isLauncherError(e) && (e.code === 'sessao_invalida' || e.code === 'sem_sessao')) return onSessionLost()
+      if (isLauncherError(e) && (e.code === 'sessao_invalida' || e.code === 'sem_sessao' || e.code === 'conta_banida')) return onSessionLost()
       setError(errorMessage(e))
     }
   }, [load, onSessionLost])

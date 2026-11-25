@@ -22,6 +22,10 @@ export const MESSAGES: Record<string, string> = {
   chave_dispositivo: 'Não foi possível acessar a chave de segurança deste PC.',
   cofre: 'Não foi possível acessar o cofre de credenciais do Windows.',
   resposta_invalida: 'Resposta inesperada do servidor.',
+  licenca_em_outro_pc: 'Esta licença já está presa a outro PC. Peça o reset de HWID ao suporte.',
+  licenca_vencida: 'Esta licença venceu.',
+  key_invalida: 'Key inválida ou já usada.',
+  conta_banida: 'Sua conta está suspensa. Fale com o suporte.',
   erro_desconhecido: 'Algo deu errado. Tente de novo.',
 }
 

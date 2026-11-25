@@ -1,22 +1,22 @@
 import { getTranslations } from 'next-intl/server'
-import { Card, Title } from '@/components/ui'
-import { createServerSupabase } from '@/lib/supabase/server'
+import { SiteFooter, SiteHeader } from '@/components/SiteChrome'
+import { Eyebrow } from '@/components/ui'
+import { PlanCards } from './PlanCards'
 
 export default async function Precos() {
   const t = await getTranslations('pricing')
-  const supabase = await createServerSupabase()
-  const { data: plans } = await supabase.from('products').select('id, name, rank').eq('kind', 'plan').order('rank')
   return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-8 px-6 py-16">
-      <Title>{t('title')}</Title>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {(plans ?? []).map((p) => (
-          <Card key={p.id}>
-            <p className="text-lg tracking-widest text-champagne" data-testid={`plan-${p.id}`}>{p.name}</p>
-          </Card>
-        ))}
-      </div>
-      <p className="text-sm text-silver/50">{t('soon')}</p>
-    </main>
+    <>
+      <SiteHeader />
+      <main className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-20">
+        <div className="flex flex-col gap-3">
+          <Eyebrow>{t('eyebrow')}</Eyebrow>
+          <h1 className="text-4xl font-bold tracking-tight text-champagne">{t('title')}</h1>
+          <p className="max-w-2xl text-silver/60">{t('howItWorks')}</p>
+        </div>
+        <PlanCards />
+      </main>
+      <SiteFooter />
+    </>
   )
 }

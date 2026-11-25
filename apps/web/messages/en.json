@@ -1,15 +1,118 @@
 {
   "home": {
-    "headline": "The weapon studio for FiveM.",
-    "sub": "Animate, add effects and export server-ready.",
-    "pricing": "Plans",
-    "login": "Sign in",
+    "eyebrow": "Weapon studio for FiveM",
+    "headline": "Your weapon, from Blender to the server.",
+    "sub": "Animate, apply textures and effects and export a server-ready package — all in one launcher, with a license locked to your PC.",
     "download": "Download the Launcher",
-    "signup": "Create account"
+    "explore": "See the tools",
+    "signup": "Create free account",
+    "chips": {
+      "ydr": "YDR",
+      "ytd": "YTD",
+      "meta": "WEAPONS.META",
+      "fx": "PTFX"
+    },
+    "toolsEyebrow": "Tools",
+    "toolsTitle": "Four studios inside the Launcher",
+    "tools": {
+      "animator": {
+        "status": "In development",
+        "title": "Gun Animator & Effects",
+        "body": "Animate fire, reload and inspect and attach particle effects to the muzzle without leaving the launcher.",
+        "points": {
+          "0": "Per-action timeline (fire, reload, inspect)",
+          "1": "Muzzle and ejection effects",
+          "2": "Real-time preview"
+        }
+      },
+      "texture": {
+        "status": "In development",
+        "title": "Texture & Shader Lab",
+        "body": "Swap textures, tune materials and glow and build an optimized .ytd.",
+        "points": {
+          "0": "Right DXT compression for each map",
+          "1": "Emissive and animated veins",
+          "2": "Server size checks"
+        }
+      },
+      "meta": {
+        "status": "Next release",
+        "title": "Meta & Inventory Builder",
+        "body": "Generate weapons.meta, components, animations and fxmanifest, with ready snippets for ox_inventory and qb-core.",
+        "points": {
+          "0": "Valid metas without hand-editing XML",
+          "1": "Snippets for ox_inventory and qb-core",
+          "2": "fxmanifest.lua assembled"
+        }
+      },
+      "vault": {
+        "status": "Coming soon",
+        "title": "Cloud Vault & Add-ons",
+        "body": "Your projects in the cloud, with versions and add-ons unlocked by plan.",
+        "points": {
+          "0": "Version history",
+          "1": "Syncs between your PCs",
+          "2": "Add-ons per plan"
+        }
+      }
+    },
+    "flowEyebrow": "Workflow",
+    "flowTitle": "From download to server in three steps",
+    "flow": {
+      "0": {
+        "title": "Install and connect",
+        "body": "Download the launcher and sign in through the browser. The PC is registered to your account."
+      },
+      "1": {
+        "title": "Activate your license",
+        "body": "Redeem a key or request a plan. It locks to the PC where you activate it."
+      },
+      "2": {
+        "title": "Create and export",
+        "body": "Use the tools and export a server-ready package."
+      }
+    },
+    "plansEyebrow": "Plans",
+    "plansTitle": "Pick your plan",
+    "ctaTitle": "Ready to build your next weapon?",
+    "ctaBody": "Create the account, download the launcher and activate your license in minutes."
   },
   "pricing": {
+    "eyebrow": "Plans",
     "title": "Plans",
-    "soon": "Subscriptions coming soon."
+    "howItWorks": "Each license works on one PC (HWID). Redeem a key or request the plan in your dashboard, then activate it in the launcher on the PC you'll use.",
+    "featured": "Most popular",
+    "cta": "Request",
+    "ctaFree": "Start free",
+    "soon": "",
+    "desc": {
+      "free": "To try the launcher.",
+      "pro": "For creators shipping weapons every week.",
+      "studio": "For studios and big servers.",
+      "enterprise": "Tailored for server networks."
+    },
+    "features": {
+      "free": {
+        "0": "Launcher and account",
+        "1": "1 connected PC",
+        "2": "Tool previews"
+      },
+      "pro": {
+        "0": "Meta & Inventory Builder",
+        "1": "Server export",
+        "2": "License on 1 PC"
+      },
+      "studio": {
+        "0": "Everything in PRO",
+        "1": "Texture & Shader Lab",
+        "2": "Early access"
+      },
+      "enterprise": {
+        "0": "Everything in STUDIO",
+        "1": "Multiple licenses",
+        "2": "Direct support"
+      }
+    }
   },
   "auth": {
     "email": "Email",
@@ -64,7 +167,9 @@
     "revoke": "Revoke",
     "invalid": "Could not save. Check the name (1 to 40 characters).",
     "launcherHint": "Everything in VELLUM happens in the Launcher. Here you manage your account, plan and security.",
-    "launcherDownload": "Download the Launcher"
+    "launcherDownload": "Download the Launcher",
+    "licenses": "Licenses",
+    "admin": "Admin panel"
   },
   "download": {
     "title": "VELLUM Launcher",
@@ -97,5 +202,124 @@
       "sessao_invalida": "Your session expired. Sign in again.",
       "falha": "Could not reach the server. Try again."
     }
+  },
+  "nav": {
+    "product": "Product",
+    "tools": "Tools",
+    "flow": "Workflow",
+    "pricing": "Plans",
+    "login": "Sign in",
+    "signup": "Create account",
+    "download": "Download",
+    "panel": "Dashboard"
+  },
+  "licenses": {
+    "title": "Licenses",
+    "explain": "Each license works on one PC. After redeeming or approval, open the launcher on the PC you'll use and activate it under Account → Licenses. From then on it's locked to that PC.",
+    "redeemTitle": "Redeem key",
+    "keyLabel": "Key",
+    "redeem": "Redeem",
+    "requestTitle": "Request a license",
+    "requestExplain": "The request goes for approval. You'll see the result here.",
+    "plan": "Plan",
+    "note": "Note (optional)",
+    "notePlaceholder": "E.g.: bought on Discord",
+    "request": "Request",
+    "empty": "You have no licenses yet.",
+    "until": "valid until",
+    "daysAfterActivation": "{days} days from activation",
+    "waiting": "awaiting approval",
+    "lifetime": "lifetime",
+    "boundTo": "Locked to PC",
+    "activateHint": "Activate it in the launcher on the PC you'll use",
+    "state": {
+      "pending": "Pending",
+      "rejected": "Rejected",
+      "revoked": "Revoked",
+      "expired": "Expired",
+      "active": "Active",
+      "ready": "Ready to activate"
+    },
+    "info": {
+      "resgatada": "Key redeemed! Now activate it in the launcher.",
+      "pedido": "Request sent. It shows up here once approved."
+    },
+    "errors": {
+      "key_invalida": "Invalid or already used key.",
+      "banido": "Your account is suspended.",
+      "limite": "You already have 3 pending requests.",
+      "falha": "Could not complete. Try again."
+    }
+  },
+  "admin": {
+    "badge": "Admin",
+    "nav": {
+      "overview": "Overview",
+      "licenses": "Licenses",
+      "keys": "Generate keys",
+      "users": "Users",
+      "back": "Back to dashboard"
+    },
+    "needsMfaTitle": "Turn on two-step verification",
+    "needsMfaBody": "The admin area only works with 2FA active and confirmed in this session. Enable it under Security and sign in again.",
+    "needsMfaCta": "Go to Security",
+    "stats": {
+      "pending": "Pending requests",
+      "active": "Active licenses",
+      "unused_keys": "Unredeemed keys",
+      "users": "Users",
+      "devices": "Connected PCs",
+      "banned": "Banned"
+    },
+    "reviewPending": "Review pending",
+    "filters": {
+      "all": "All",
+      "pending": "Pending",
+      "available": "Released",
+      "rejected": "Rejected",
+      "revoked": "Revoked"
+    },
+    "noLicenses": "Nothing here.",
+    "requested": "Requested on the site",
+    "noOwner": "no owner (key not redeemed)",
+    "created": "created",
+    "hwid": "HWID",
+    "notBound": "free",
+    "expires": "Expires",
+    "daysPending": "{days} days after activation",
+    "lifetime": "Lifetime",
+    "daysPlaceholder": "Days (empty = lifetime)",
+    "approve": "Approve",
+    "reject": "Reject",
+    "keepPlan": "Keep plan",
+    "addDays": "+/- days",
+    "save": "Save",
+    "resetHwid": "Reset HWID",
+    "revoke": "Revoke",
+    "keysExplain": "Keys are shown only once: the database stores just a verification code. Copy and give them to the customer.",
+    "plan": "Plan",
+    "days": "Days",
+    "count": "Quantity",
+    "note": "Note",
+    "generate": "Generate keys",
+    "error": "Could not generate. Check the fields.",
+    "keysOnce": "Copy now — these keys won't be shown again.",
+    "copy": "Copy all",
+    "search": "Search by email or ID",
+    "searchBtn": "Search",
+    "banned": "Banned",
+    "since": "since",
+    "lastLogin": "last login",
+    "pcs": "PCs",
+    "activeLicenses": "licenses",
+    "reason": "Reason",
+    "viewPcs": "View PCs",
+    "viewLicenses": "View licenses",
+    "ban": "Ban",
+    "unban": "Unban",
+    "noPcs": "No connected PC.",
+    "lastSeen": "seen",
+    "revoked": "Revoked",
+    "disconnectPc": "Disconnect PC"
   }
 }

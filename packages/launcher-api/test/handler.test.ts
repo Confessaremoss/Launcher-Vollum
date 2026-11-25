@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { sha256Hex } from '@vellum/contracts'
 import assert from 'node:assert/strict'
 import { createLauncherApi } from '../src/handler.ts'
 import { buildRequest, newKey, type CallOpts, type Key } from './client.ts'
@@ -322,4 +323,55 @@ test('rotas desconhecidas, método errado, JSON inválido e corpo grande', async
   assert.equal((await ctx.call('/v1/devices/rename', { session: sess, body: 'nao-e-objeto' })).status, 400)
   const big = await ctx.call('/v1/devices/rename', { session: sess, body: { deviceId: crypto.randomUUID(), name: 'x'.repeat(20_000) } })
   assert.equal(big.status, 413)
+})
+
+test('licença por HWID: resgata a key, ativa neste PC, outro PC é recusado e o plano vale só aqui', async () => {
+  const ctx = await setup()
+  const a = await connected(ctx)
+  const userId = ctx.store.sessions[0]!.userId
+  const key = 'VLM-ABCD-EFGH-JKLM-NPQR'
+  ctx.store.licenses.push({ id: crypto.randomUUID(), userId: null, keyHash: await sha256Hex('VLMABCDEFGHJKLMNPQR'), productId: 'studio', status: 'available',
+    durationDays: 30, deviceId: null, activatedAt: null, expiresAt: null, keyHint: 'NPQR' })
+  const sess = { access: a.access, key: a.sk }
+
+  assert.equal((await ctx.call('/v1/licenses/redeem', { session: sess, body: { key: 'vlm-aaaa-aaaa-aaaa-aaaa' } })).status, 404, 'key inventada')
+  assert.equal((await ctx.call('/v1/licenses/redeem', { session: sess, body: { key: key.toLowerCase() } })).status, 200, 'resgata')
+  assert.equal((await ctx.call('/v1/licenses/redeem', { session: sess, body: { key } })).status, 404, 'não resgata duas vezes')
+
+  let list = await ctx.call('/v1/licenses', { session: sess })
+  assert.equal(list.json.licenses[0].where, 'none')
+  assert.equal((await ctx.call('/v1/me', { session: sess })).json.plan, 'free', 'sem ativar não conta')
+  const id = list.json.licenses[0].id
+  assert.equal((await ctx.call('/v1/licenses/activate', { session: sess, body: { licenseId: id } })).status, 200)
+  assert.equal((await ctx.call('/v1/me', { session: sess })).json.plan, 'studio', 'plano vale neste PC')
+  list = await ctx.call('/v1/licenses', { session: sess })
+  assert.equal(list.json.licenses[0].where, 'this')
+
+  // Mesmo usuário, outro PC.
+  const device2 = await newKey()
+  const sk2 = await newKey()
+  const s2 = await start(ctx, device2)
+  const ok = await ctx.site('/v1/connect/approve', fakeJwt(userId), { userCode: s2.json.userCode, approve: true })
+  const r = await poll(ctx, device2, s2.json.deviceCode, sk2, {}, tokenFrom(ok.json.redirect))
+  const sess2 = { access: r.json.accessToken, key: sk2 }
+  const other = await ctx.call('/v1/licenses/activate', { session: sess2, body: { licenseId: id } })
+  assert.equal(other.status, 409)
+  assert.equal(other.json.error, 'licenca_em_outro_pc')
+  assert.equal((await ctx.call('/v1/me', { session: sess2 })).json.plan, 'free', 'no outro PC o plano não vale')
+  assert.equal((await ctx.call('/v1/licenses', { session: sess2 })).json.licenses[0].where, 'other')
+})
+
+test('conta banida: sessão derrubada e site recusa aprovar', async () => {
+  const ctx = await setup()
+  const a = await connected(ctx)
+  const userId = ctx.store.sessions[0]!.userId
+  ctx.store.banned.add(userId)
+  const me = await ctx.call('/v1/me', { session: { access: a.access, key: a.sk } })
+  assert.equal(me.status, 403)
+  assert.equal(me.json.error, 'conta_banida')
+  assert.equal(ctx.store.sessions[0]!.revoked, true)
+  const device = await newKey()
+  const s = await start(ctx, device)
+  const ok = await ctx.site('/v1/connect/approve', fakeJwt(userId), { userCode: s.json.userCode, approve: true })
+  assert.equal(ok.status, 403)
 })

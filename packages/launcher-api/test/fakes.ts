@@ -1,5 +1,5 @@
 import type { EntitlementRow } from '@vellum/contracts'
-import type { AuthPort, ConnectLimits, ConnectRecord, ConsumeResult, DeviceRecord, NewConnect, NewSession, NewSessionTokens, SessionRecord, SiteUser, StorePort } from '../src/ports.ts'
+import type { AuthPort, ConnectLimits, ConnectRecord, ConsumeResult, DeviceRecord, NewConnect, NewSession, NewSessionTokens, SessionRecord, SiteUser, StorePort, ActivateResult, LicenseRecord } from '../src/ports.ts'
 
 type FakeUser = { id: string; email: string; mfa: boolean }
 
@@ -38,6 +38,8 @@ export class FakeStore implements StorePort {
   nonces = new Set<string>()
   siteAttempts: Array<{ userId: string; ok: boolean; at: number }> = []
   entitlements = new Map<string, EntitlementRow[]>()
+  banned = new Set<string>()
+  licenses: Array<LicenseRecord & { userId: string | null; keyHash: string | null }> = []
   now = () => Date.now()
 
   private upsertDevice(userId: string, publicKey: string, name: string, tpm: boolean) {
@@ -143,6 +145,31 @@ export class FakeStore implements StorePort {
     if (!d) return false
     d.revoked = true
     for (const s of this.sessions) if (s.deviceId === id) s.revoked = true // espelha o trigger do banco
+    return true
+  }
+  async isBanned(userId: string) {
+    return this.banned.has(userId)
+  }
+  async listLicenses(userId: string) {
+    return this.licenses.filter((l) => l.userId === userId).map(({ userId: _u, keyHash: _k, ...l }) => l)
+  }
+  async activateLicense(userId: string, deviceId: string, id: string): Promise<ActivateResult> {
+    if (this.banned.has(userId)) return 'banned'
+    const l = this.licenses.find((x) => x.id === id && x.userId === userId && x.status === 'available')
+    if (!l) return 'not_found'
+    if (l.deviceId) return l.deviceId === deviceId ? 'ok' : 'other_device'
+    if (l.expiresAt && Date.parse(l.expiresAt) <= this.now()) return 'expired'
+    l.deviceId = deviceId
+    if (!l.activatedAt) {
+      l.activatedAt = new Date(this.now()).toISOString()
+      if (l.durationDays) l.expiresAt = new Date(this.now() + l.durationDays * 86400_000).toISOString()
+    }
+    return 'ok'
+  }
+  async redeemKey(userId: string, keyHash: string) {
+    const l = this.licenses.find((x) => x.keyHash === keyHash && x.userId === null && x.status === 'available')
+    if (!l) return false
+    l.userId = userId
     return true
   }
 }

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { alpha, colors } from '../src/tokens.ts'
 
 test('paleta tem exatamente as três cores do VELLUM', () => {
-  assert.deepEqual(colors, { black: '#000000', champagne: '#ECD3B5', silver: '#E9E9E9' })
+  assert.deepEqual(colors, { black: '#000000', wine: '#800020', champagne: '#ECD3B5', silver: '#E9E9E9' })
 })
 
 test('alpha gera rgb com opacidade', () => {
@@ -22,5 +22,5 @@ test('alpha recusa opacidade fora de [0,1]', () => {
 test('tokens.css não declara nenhum hex fora da paleta', () => {
   const css = readFileSync(new URL('../src/tokens.css', import.meta.url), 'utf8')
   const hexes = css.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []
-  assert.deepEqual(new Set(hexes.map((h) => h.toUpperCase())), new Set(['#000000', '#ECD3B5', '#E9E9E9']))
+  assert.deepEqual(new Set(hexes.map((h) => h.toUpperCase())), new Set(['#000000', '#800020', '#ECD3B5', '#E9E9E9']))
 })

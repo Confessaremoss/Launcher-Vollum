@@ -1,15 +1,118 @@
 {
   "home": {
-    "headline": "O estúdio de armas para FiveM.",
-    "sub": "Anime, aplique efeitos e exporte pronto para o servidor.",
-    "pricing": "Planos",
-    "login": "Entrar",
+    "eyebrow": "Estúdio de armas para FiveM",
+    "headline": "Sua arma, do Blender ao servidor.",
+    "sub": "Anime, aplique texturas e efeitos e exporte o pacote pronto para o FiveM — tudo num launcher só, com licença presa ao seu PC.",
     "download": "Baixar o Launcher",
-    "signup": "Criar conta"
+    "explore": "Ver ferramentas",
+    "signup": "Criar conta grátis",
+    "chips": {
+      "ydr": "YDR",
+      "ytd": "YTD",
+      "meta": "WEAPONS.META",
+      "fx": "PTFX"
+    },
+    "toolsEyebrow": "Ferramentas",
+    "toolsTitle": "Quatro estúdios dentro do Launcher",
+    "tools": {
+      "animator": {
+        "status": "Em desenvolvimento",
+        "title": "Gun Animator & Effects",
+        "body": "Anime disparo, recarga e inspeção e encaixe efeitos de partícula no cano, sem sair do launcher.",
+        "points": {
+          "0": "Linha do tempo por ação (fire, reload, inspect)",
+          "1": "Efeitos de muzzle e ejeção",
+          "2": "Prévia em tempo real"
+        }
+      },
+      "texture": {
+        "status": "Em desenvolvimento",
+        "title": "Texture & Shader Lab",
+        "body": "Troque texturas, ajuste materiais e brilho e gere o .ytd otimizado.",
+        "points": {
+          "0": "Compressão DXT certa para cada mapa",
+          "1": "Emissivo e veios animados",
+          "2": "Checagem de tamanho para o servidor"
+        }
+      },
+      "meta": {
+        "status": "Próximo lançamento",
+        "title": "Meta & Inventory Builder",
+        "body": "Gere weapons.meta, componentes, animações e fxmanifest, com os trechos prontos para ox_inventory e qb-core.",
+        "points": {
+          "0": "Metas válidas sem editar XML na mão",
+          "1": "Snippets para ox_inventory e qb-core",
+          "2": "fxmanifest.lua montado"
+        }
+      },
+      "vault": {
+        "status": "Em breve",
+        "title": "Cloud Vault & Add-ons",
+        "body": "Seus projetos na nuvem, com versões e add-ons liberados pelo plano.",
+        "points": {
+          "0": "Histórico de versões",
+          "1": "Sincroniza entre seus PCs",
+          "2": "Add-ons por plano"
+        }
+      }
+    },
+    "flowEyebrow": "Fluxo",
+    "flowTitle": "Do download ao servidor em três passos",
+    "flow": {
+      "0": {
+        "title": "Instale e conecte",
+        "body": "Baixe o launcher e entre pelo navegador. O PC fica registrado na sua conta."
+      },
+      "1": {
+        "title": "Ative a sua licença",
+        "body": "Resgate a key ou peça um plano. Ela fica presa ao PC em que você ativar."
+      },
+      "2": {
+        "title": "Crie e exporte",
+        "body": "Use as ferramentas e exporte o pacote pronto para o servidor."
+      }
+    },
+    "plansEyebrow": "Planos",
+    "plansTitle": "Escolha o seu plano",
+    "ctaTitle": "Pronto para montar a próxima arma?",
+    "ctaBody": "Crie a conta, baixe o launcher e ative a sua licença em minutos."
   },
   "pricing": {
+    "eyebrow": "Planos",
     "title": "Planos",
-    "soon": "Assinaturas disponíveis em breve."
+    "howItWorks": "Cada licença vale em um PC (HWID). Você resgata uma key ou pede o plano no painel; depois ativa no launcher do PC em que vai usar.",
+    "featured": "Mais escolhido",
+    "cta": "Solicitar",
+    "ctaFree": "Começar grátis",
+    "soon": "",
+    "desc": {
+      "free": "Para conhecer o launcher.",
+      "pro": "Para quem cria armas toda semana.",
+      "studio": "Para estúdios e servidores grandes.",
+      "enterprise": "Sob medida para redes de servidores."
+    },
+    "features": {
+      "free": {
+        "0": "Launcher e conta",
+        "1": "1 PC conectado",
+        "2": "Prévia das ferramentas"
+      },
+      "pro": {
+        "0": "Meta & Inventory Builder",
+        "1": "Exportação para o servidor",
+        "2": "Licença em 1 PC"
+      },
+      "studio": {
+        "0": "Tudo do PRO",
+        "1": "Texture & Shader Lab",
+        "2": "Prioridade nas novidades"
+      },
+      "enterprise": {
+        "0": "Tudo do STUDIO",
+        "1": "Várias licenças",
+        "2": "Suporte direto"
+      }
+    }
   },
   "auth": {
     "email": "E-mail",
@@ -64,7 +167,9 @@
     "revoke": "Revogar",
     "invalid": "Não foi possível salvar. Verifique o nome (1 a 40 caracteres).",
     "launcherHint": "Tudo do VELLUM acontece no Launcher. Aqui você cuida da conta, do plano e da segurança.",
-    "launcherDownload": "Baixar o Launcher"
+    "launcherDownload": "Baixar o Launcher",
+    "licenses": "Licenças",
+    "admin": "Painel administrativo"
   },
   "download": {
     "title": "VELLUM Launcher",
@@ -97,5 +202,124 @@
       "sessao_invalida": "Sua sessão expirou. Entre de novo.",
       "falha": "Não foi possível falar com o servidor. Tente de novo."
     }
+  },
+  "nav": {
+    "product": "Produto",
+    "tools": "Ferramentas",
+    "flow": "Fluxo",
+    "pricing": "Planos",
+    "login": "Entrar",
+    "signup": "Criar conta",
+    "download": "Download",
+    "panel": "Painel"
+  },
+  "licenses": {
+    "title": "Licenças",
+    "explain": "Cada licença vale em um PC. Depois de resgatar ou ser aprovada, abra o launcher no PC em que vai usar e ative em Conta → Licenças. A partir daí ela fica presa àquele PC.",
+    "redeemTitle": "Resgatar key",
+    "keyLabel": "Key",
+    "redeem": "Resgatar",
+    "requestTitle": "Pedir licença",
+    "requestExplain": "O pedido vai para aprovação. Você vê o resultado aqui.",
+    "plan": "Plano",
+    "note": "Observação (opcional)",
+    "notePlaceholder": "Ex.: comprei pelo Discord",
+    "request": "Pedir",
+    "empty": "Você ainda não tem licenças.",
+    "until": "vale até",
+    "daysAfterActivation": "{days} dias a partir da ativação",
+    "waiting": "aguardando aprovação",
+    "lifetime": "vitalícia",
+    "boundTo": "Presa ao PC",
+    "activateHint": "Ative no launcher do PC em que vai usar",
+    "state": {
+      "pending": "Pendente",
+      "rejected": "Recusada",
+      "revoked": "Revogada",
+      "expired": "Vencida",
+      "active": "Ativa",
+      "ready": "Pronta para ativar"
+    },
+    "info": {
+      "resgatada": "Key resgatada! Agora ative no launcher.",
+      "pedido": "Pedido enviado. Assim que for aprovado, ele aparece aqui."
+    },
+    "errors": {
+      "key_invalida": "Key inválida ou já usada.",
+      "banido": "Sua conta está suspensa.",
+      "limite": "Você já tem 3 pedidos aguardando aprovação.",
+      "falha": "Não foi possível concluir. Tente de novo."
+    }
+  },
+  "admin": {
+    "badge": "Admin",
+    "nav": {
+      "overview": "Visão geral",
+      "licenses": "Licenças",
+      "keys": "Gerar keys",
+      "users": "Usuários",
+      "back": "Voltar ao painel"
+    },
+    "needsMfaTitle": "Ative a verificação em duas etapas",
+    "needsMfaBody": "A área administrativa só funciona com 2FA ativo e confirmado nesta sessão. Ative em Segurança e entre de novo.",
+    "needsMfaCta": "Ir para Segurança",
+    "stats": {
+      "pending": "Pedidos pendentes",
+      "active": "Licenças ativas",
+      "unused_keys": "Keys não resgatadas",
+      "users": "Usuários",
+      "devices": "PCs conectados",
+      "banned": "Banidos"
+    },
+    "reviewPending": "Revisar pendentes",
+    "filters": {
+      "all": "Todas",
+      "pending": "Pendentes",
+      "available": "Liberadas",
+      "rejected": "Recusadas",
+      "revoked": "Revogadas"
+    },
+    "noLicenses": "Nada por aqui.",
+    "requested": "Pedido pelo site",
+    "noOwner": "sem dono (key não resgatada)",
+    "created": "criada",
+    "hwid": "HWID",
+    "notBound": "livre",
+    "expires": "Vence",
+    "daysPending": "{days} dias após ativar",
+    "lifetime": "Vitalícia",
+    "daysPlaceholder": "Dias (vazio = vitalícia)",
+    "approve": "Aprovar",
+    "reject": "Recusar",
+    "keepPlan": "Manter plano",
+    "addDays": "+/- dias",
+    "save": "Salvar",
+    "resetHwid": "Resetar HWID",
+    "revoke": "Revogar",
+    "keysExplain": "As keys aparecem uma única vez: o banco guarda só um código de verificação. Copie e entregue ao cliente.",
+    "plan": "Plano",
+    "days": "Dias",
+    "count": "Quantidade",
+    "note": "Observação",
+    "generate": "Gerar keys",
+    "error": "Não foi possível gerar. Confira os campos.",
+    "keysOnce": "Copie agora — estas keys não serão mostradas de novo.",
+    "copy": "Copiar todas",
+    "search": "Buscar por e-mail ou ID",
+    "searchBtn": "Buscar",
+    "banned": "Banido",
+    "since": "desde",
+    "lastLogin": "último login",
+    "pcs": "PCs",
+    "activeLicenses": "licenças",
+    "reason": "Motivo",
+    "viewPcs": "Ver PCs",
+    "viewLicenses": "Ver licenças",
+    "ban": "Banir",
+    "unban": "Desbanir",
+    "noPcs": "Nenhum PC conectado.",
+    "lastSeen": "visto",
+    "revoked": "Revogado",
+    "disconnectPc": "Desconectar PC"
   }
 }

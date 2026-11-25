@@ -3,11 +3,12 @@ import { Button, Card, ErrorText, Title } from '../ui'
 import { useLoad } from '../useLoad'
 
 const CHANGELOG = [
+  { version: '0.2.0', notes: ['Licenças por PC (HWID): resgatar key e ativar neste computador', 'Nova identidade visual (preto, bordô e bege)'] },
   { version: '0.1.0', notes: ['Login pelo navegador com aprovação do computador', 'Plano, add-ons e dispositivos', 'Abas do estúdio reservadas'] },
 ]
 
 /** Dashboard: assinatura, add-ons, changelog e projetos recentes. */
-export function Overview({ onSessionLost }: { onSessionLost: () => void }) {
+export function Overview({ onSessionLost, onLicenses }: { onSessionLost: () => void; onLicenses: () => void }) {
   const { data: me, error } = useLoad(api.me, onSessionLost)
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -17,9 +18,12 @@ export function Overview({ onSessionLost }: { onSessionLost: () => void }) {
         <div className="grid gap-4 md:grid-cols-3">
           <Card>
             <p className="text-sm text-silver/60">Plano atual</p>
-            <p className="mt-1 text-3xl tracking-[0.3em] text-champagne" data-testid="plan">{me.plan.toUpperCase()}</p>
+            <p className="mt-1 text-3xl font-bold tracking-[0.25em] text-champagne" data-testid="plan">{me.plan.toUpperCase()}</p>
             {me.plan === 'free' && (
-              <Button variant="ghost" className="mt-4" onClick={() => void api.openSite('/precos')}>Ver planos</Button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button onClick={onLicenses}>Ativar licença</Button>
+                <Button variant="ghost" onClick={() => void api.openSite('/precos')}>Ver planos</Button>
+              </div>
             )}
           </Card>
           <Card>

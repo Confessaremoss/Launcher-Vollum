@@ -1,9 +1,10 @@
 /**
- * Identidade "dark luxury" do VELLUM: só estas três cores, variando apenas a opacidade.
- * Fonte única para o site e o Launcher.
+ * Identidade do VELLUM: preto 60%, bordô 25%, bege 15% (+ um neutro só para texto corrido),
+ * variando apenas a opacidade. Fonte única para o site e o Launcher.
  */
 export const colors = {
   black: '#000000',
+  wine: '#800020',
   champagne: '#ECD3B5',
   silver: '#E9E9E9',
 } as const

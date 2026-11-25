@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { EntitlementRow } from '@vellum/contracts'
-import type { AuthPort, ConnectRecord, ConsumeResult, DeviceRecord, SessionRecord, StorePort } from '@vellum/launcher-api'
+import type { ActivateResult, AuthPort, ConnectRecord, ConsumeResult, DeviceRecord, LicenseRecord, SessionRecord, StorePort } from '@vellum/launcher-api'
 
 const noPersist = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 
@@ -237,6 +237,40 @@ export function supabaseStore(db: SupabaseClient): StorePort {
       // O trigger do banco revoga as sessões do dispositivo.
       const r = check(
         await db.from('devices').update({ revoked_at: new Date().toISOString() }).eq('id', deviceId).eq('user_id', userId).is('revoked_at', null).select('id'),
+      )
+      return (r?.length ?? 0) > 0
+    },
+    async isBanned(userId) {
+      const r = check(await db.from('profiles').select('banned_at').eq('id', userId).maybeSingle()) as { banned_at: string | null } | null
+      return r?.banned_at != null
+    },
+    async listLicenses(userId) {
+      const rows = check(
+        await db
+          .from('licenses')
+          .select('id, product_id, status, duration_days, device_id, activated_at, expires_at, key_hint')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false }),
+      ) as Array<{ id: string; product_id: string; status: LicenseRecord['status']; duration_days: number | null; device_id: string | null; activated_at: string | null; expires_at: string | null; key_hint: string | null }>
+      return rows.map(
+        (l): LicenseRecord => ({
+          id: l.id,
+          productId: l.product_id,
+          status: l.status,
+          durationDays: l.duration_days,
+          deviceId: l.device_id,
+          activatedAt: l.activated_at,
+          expiresAt: l.expires_at,
+          keyHint: l.key_hint,
+        }),
+      )
+    },
+    async activateLicense(userId, deviceId, licenseId) {
+      return check(await db.rpc('launcher_activate_license', { p_user: userId, p_device: deviceId, p_license: licenseId })) as ActivateResult
+    },
+    async redeemKey(userId, keyHash) {
+      const r = check(
+        await db.from('licenses').update({ user_id: userId }).eq('key_hash', keyHash).is('user_id', null).eq('status', 'available').select('id'),
       )
       return (r?.length ?? 0) > 0
     },

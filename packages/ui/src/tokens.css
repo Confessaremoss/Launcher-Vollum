@@ -1,8 +1,10 @@
-/* VELLUM — tokens visuais (Tailwind v4). Só três cores; variações apenas por opacidade
-   (ex.: text-silver/60, border-champagne/20). Sem tema claro. */
+/* VELLUM — tokens visuais (Tailwind v4).
+   Paleta: preto 60% (fundo e estrutura), bordô 25% (destaques, botões, banners), bege 15% (títulos e detalhes).
+   "silver" é só o neutro de leitura do texto corrido. Variações apenas por opacidade (ex.: text-silver/60). */
 @theme {
   --color-*: initial;
   --color-black: #000000;
+  --color-wine: #800020;
   --color-champagne: #ECD3B5;
   --color-silver: #E9E9E9;
   --color-transparent: transparent;
@@ -11,6 +13,7 @@
 
 :root {
   --vellum-black: var(--color-black);
+  --vellum-wine: var(--color-wine);
   --vellum-champagne: var(--color-champagne);
   --vellum-silver: var(--color-silver);
   color-scheme: dark;

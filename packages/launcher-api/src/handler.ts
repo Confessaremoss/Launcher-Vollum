@@ -10,9 +10,10 @@ import {
   verifyP256,
 } from '@vellum/contracts'
 import { z } from 'zod/v4'
-import { newUserCode, normalizeUserCode } from './codes.ts'
+import { newUserCode, normalizeLicenseKey, normalizeUserCode } from './codes.ts'
 import { hashToken, randomToken } from './crypto.ts'
-import type { AuthPort, Clock, ConnectRecord, SessionRecord, SiteUser, StorePort } from './ports.ts'
+import type { EntitlementRow } from '@vellum/contracts'
+import type { AuthPort, Clock, ConnectRecord, LicenseRecord, SessionRecord, SiteUser, StorePort } from './ports.ts'
 
 export type LauncherApiConfig = {
   accessTtlSec: number
@@ -100,8 +101,24 @@ const PollBody = z.object({
   approvalToken: z.string().regex(/^vlc_[A-Za-z0-9_-]{20,100}$/).optional(),
 })
 const RefreshBody = z.object({ refreshToken: z.string().min(10).max(200), devicePublicKey: publicKey, sessionPublicKey: publicKey })
+const LicenseIdBody = z.object({ licenseId: z.uuid() })
+const RedeemBody = z.object({ key: z.string().min(10).max(40) })
+const ACTIVATE_ERRORS: Record<string, [number, string]> = {
+  not_found: [404, 'nao_encontrado'],
+  other_device: [409, 'licenca_em_outro_pc'],
+  expired: [410, 'licenca_vencida'],
+  banned: [403, 'conta_banida'],
+}
+
 const LookupBody = z.object({ userCode: z.string().max(20) })
 const ApproveBody = z.object({ userCode: z.string().max(20), approve: z.boolean() })
+
+/** Licenças ativas neste PC viram linhas de plano (o prazo começa na ativação). */
+function licenseRows(list: LicenseRecord[], deviceId: string): EntitlementRow[] {
+  return list
+    .filter((l) => l.status === 'available' && l.deviceId === deviceId && l.activatedAt !== null)
+    .map((l) => ({ product_id: l.productId, product_kind: 'plan', starts_at: l.activatedAt!, expires_at: l.expiresAt, revoked_at: null }))
+}
 
 type Signed = { message: string; nonce: string; body: unknown }
 
@@ -164,6 +181,10 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
     if (!(await verifyP256(s.sessionPublicKey, sig, signed.message))) fail(401, 'assinatura_invalida')
     if (s.accessExpiresAt <= nowMs()) fail(401, 'sessao_expirada')
     await consumeNonce(`s:${s.id}`, signed.nonce)
+    if (await store.isBanned(s.userId)) {
+      await store.revokeSession(s.id)
+      fail(403, 'conta_banida')
+    }
     await store.touchDevice(s.deviceId, clock())
     return s
   }
@@ -183,6 +204,7 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
     const user = jwt ? await auth.verifyUserJwt(jwt) : null
     if (!user) fail(401, 'sessao_invalida')
     if (user!.hasVerifiedMfa && user!.aal !== 'aal2') fail(403, 'mfa_obrigatorio')
+    if (await store.isBanned(user!.userId)) fail(403, 'conta_banida')
     return user!
   }
 
@@ -357,7 +379,8 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
       const user = await auth.getUser(s.userId)
       if (!user) fail(401, 'sessao_invalida')
       const now = clock()
-      const rows = await store.listEntitlements(s.userId)
+      // Plano = o da conta (concedido pelo admin) + as licenças presas a ESTE PC (HWID).
+      const rows = [...(await store.listEntitlements(s.userId)), ...licenseRows(await store.listLicenses(s.userId), s.deviceId)]
       const device = (await store.listDevices(s.userId)).find((d) => d.id === s.deviceId)
       return json(200, {
         email: user!.email,
@@ -366,6 +389,41 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
         mfaEnabled: user!.hasVerifiedMfa,
         device: { id: s.deviceId, name: device?.name ?? '' },
       })
+    },
+
+    'GET /v1/licenses': async (req, signed) => {
+      const s = await sessionSigned(req, signed)
+      const list = await store.listLicenses(s.userId)
+      return json(200, {
+        licenses: list
+          .filter((l) => l.status === 'available' || l.status === 'pending')
+          .map((l) => ({
+            id: l.id,
+            plan: l.productId,
+            status: l.status,
+            durationDays: l.durationDays,
+            expiresAt: l.expiresAt,
+            keyHint: l.keyHint,
+            expired: l.expiresAt !== null && Date.parse(l.expiresAt) <= nowMs(),
+            where: l.deviceId === null ? 'none' : l.deviceId === s.deviceId ? 'this' : 'other',
+          })),
+      })
+    },
+
+    'POST /v1/licenses/activate': async (req, signed) => {
+      const s = await sessionSigned(req, signed)
+      const b = bodyOf(signed, LicenseIdBody)
+      const r = await store.activateLicense(s.userId, s.deviceId, b.licenseId)
+      if (r !== 'ok') fail(...ACTIVATE_ERRORS[r]!)
+      return json(200, { ok: true })
+    },
+
+    'POST /v1/licenses/redeem': async (req, signed) => {
+      const s = await sessionSigned(req, signed)
+      const b = bodyOf(signed, RedeemBody)
+      const key = normalizeLicenseKey(b.key)
+      if (!key || !(await store.redeemKey(s.userId, await hashToken(key)))) fail(404, 'key_invalida')
+      return json(200, { ok: true })
     },
 
     'GET /v1/devices': async (req, signed) => {

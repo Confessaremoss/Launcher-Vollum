@@ -73,6 +73,19 @@ export type DeviceRecord = {
   revoked: boolean
 }
 
+export type LicenseRecord = {
+  id: string
+  productId: string
+  status: 'pending' | 'available' | 'rejected' | 'revoked'
+  durationDays: number | null
+  deviceId: string | null
+  activatedAt: string | null
+  expiresAt: string | null
+  keyHint: string | null
+}
+
+export type ActivateResult = 'ok' | 'not_found' | 'other_device' | 'expired' | 'banned'
+
 export interface StorePort {
   touchDevice(deviceId: string, at: Date): Promise<void>
   findSessionByAccessHash(hash: string): Promise<SessionRecord | null>
@@ -101,6 +114,12 @@ export interface StorePort {
   listDevices(userId: string): Promise<DeviceRecord[]>
   renameDevice(userId: string, deviceId: string, name: string): Promise<boolean>
   revokeDevice(userId: string, deviceId: string): Promise<boolean>
+  isBanned(userId: string): Promise<boolean>
+  listLicenses(userId: string): Promise<LicenseRecord[]>
+  /** Atômico no banco: prende a licença do usuário a este PC (o prazo começa na primeira ativação). */
+  activateLicense(userId: string, deviceId: string, licenseId: string): Promise<ActivateResult>
+  /** Resgata uma key ainda sem dono (hash = sha256 hex da key normalizada). false = inválida/usada. */
+  redeemKey(userId: string, keyHash: string): Promise<boolean>
 }
 
 export type Clock = () => Date
