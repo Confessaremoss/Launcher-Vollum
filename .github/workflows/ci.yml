@@ -63,8 +63,11 @@ jobs:
           E2E_PROD: '1'
 
   launcher:
-    # Gera o instalador do Windows (msi + exe). Baixe em Actions → execução → Artifacts.
+    # Gera o instalador do Windows (msi + exe). Baixe em Actions → execução → Artifacts,
+    # ou na pré-release "launcher-teste" (Releases do repositório).
     runs-on: windows-latest
+    permissions:
+      contents: write
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -103,3 +106,15 @@ jobs:
             apps/launcher/src-tauri/target/release/bundle/msi/*.msi
             apps/launcher/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+      - name: Publicar na pré-release launcher-teste
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete launcher-teste --yes --cleanup-tag || true
+          gh release create launcher-teste --prerelease --target "$GITHUB_SHA" \
+            --title "VELLUM Launcher (build de teste)" \
+            --notes "Build automático do commit $GITHUB_SHA. Sem VELLUM_API_URL/VELLUM_SITE_URL aponta para servidores locais (MODO DE TESTE)." \
+            apps/launcher/src-tauri/target/release/bundle/msi/*.msi \
+            apps/launcher/src-tauri/target/release/bundle/nsis/*.exe
