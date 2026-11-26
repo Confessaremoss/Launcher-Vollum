@@ -35,5 +35,8 @@ export const api = {
   redeemKey: (key: string) => invoke<void>('redeem_key', { key }),
   /** Salva o ZIP exportado em Downloads\\VELLUM e devolve o caminho. */
   saveExport: (fileName: string, bytes: Uint8Array) => invoke<string>('save_export', bytes, { headers: { 'x-file-name': fileName } }),
+  explorerListDir: (path: string) => invoke<{ path: string; entries: Array<{ name: string; is_dir: boolean; size: number }> }>('explorer_list_dir', { path }),
+  explorerReadText: (path: string) => invoke<{ path: string; text: string }>('explorer_read_text', { path }),
+  explorerInspect: (path: string) => invoke<Record<string, unknown>>('explorer_inspect', { path }),
   logout: () => invoke<void>('logout'),
 }
