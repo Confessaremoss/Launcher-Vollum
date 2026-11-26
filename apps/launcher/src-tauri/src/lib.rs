@@ -1,6 +1,7 @@
 //! Núcleo do VELLUM Launcher. A interface só chama os comandos desta lista; nenhum segredo vai para o WebView.
 
 mod api;
+mod explorer;
 mod device_key;
 mod guards;
 mod loopback;
@@ -344,6 +345,21 @@ fn save_export(request: tauri::ipc::Request<'_>) -> CmdResult<String> {
 }
 
 #[tauri::command]
+fn explorer_list_dir(path: String) -> CmdResult<Value> {
+    explorer::list_dir(&path).map_err(Into::into)
+}
+
+#[tauri::command]
+fn explorer_read_text(path: String) -> CmdResult<Value> {
+    explorer::read_text(&path).map_err(Into::into)
+}
+
+#[tauri::command]
+fn explorer_inspect(path: String) -> CmdResult<Value> {
+    explorer::inspect_path(&path).map_err(Into::into)
+}
+
+#[tauri::command]
 async fn logout(app: tauri::State<'_, App>) -> CmdResult<()> {
     let _ = app.session_call("POST", "/v1/session/logout", Some(json!({}))).await;
     app.clear().await;
@@ -376,6 +392,9 @@ pub fn run() {
             activate_license,
             redeem_key,
             save_export,
+            explorer_list_dir,
+            explorer_read_text,
+            explorer_inspect,
             logout
         ])
         .run(tauri::generate_context!())
