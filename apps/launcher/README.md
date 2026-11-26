@@ -9,6 +9,14 @@ App Windows (Tauri v2). Interface React em `src/`, núcleo Rust em `src-tauri/`.
 - **Chave de sessão:** nova a cada conexão/refresh, só em memória.
 - Todas as requisições são assinadas no formato de `packages/contracts/src/signing.ts`, com o mesmo vetor de teste em `src-tauri/src/signing.rs`.
 
+## Workspace 3D
+
+O workspace separa Armas, Gun Animator, Roupas & EUP e Asset Explorer. Roupas & EUP e Asset Explorer continuam como “Em breve” até seus fluxos de leitura e gravação existirem.
+
+O viewport oferece visualização sólida, aramada, por material/textura e de ossos quando o modelo contém rigging. A edição de vértices está disponível para GLB e glTF autocontido com posições compatíveis; clique ou arraste para selecionar, use os gizmos e Ctrl+Z/Ctrl+Y para desfazer/refazer. **Exportar GLB** salva as alterações da malha. O arquivo `.vellum` continua guardando as configurações de arma e projetos antigos permanecem compatíveis.
+
+O Launcher ainda não importa nem grava `.ydr`, `.ytd` ou `.ycd`. O Asset Explorer não lê arquivos RPF, e a edição de vértices não é persistida dentro do `.vellum`.
+
 ## Rodar em desenvolvimento (Windows)
 
 Pré-requisitos: Rust (`rustup`), Visual Studio Build Tools com "Desenvolvimento para desktop com C++" e WebView2 (já vem no Windows 11).
