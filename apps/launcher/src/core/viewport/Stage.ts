@@ -112,6 +112,12 @@ export class Stage {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
     this.controls.enableDamping = true
     this.controls.dampingFactor = 0.08
+    // Padrão Blender/DCC no Edit Mode: esquerdo só seleciona/gizmo; meio orbita; direito pan.
+    this.controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN,
+    }
     this.vertexGizmo = new TransformControls(this.camera, this.renderer.domElement)
     this.vertexGizmo.enabled = false
     this.vertexGizmo.addEventListener('dragging-changed', (event) => {
@@ -297,7 +303,14 @@ export class Stage {
       this.vertexGizmo.enabled = false
       this.vertexGizmo.detach()
       this.selectionBox.classList.add('hidden')
+      // Fora do Edit Mode o esquerdo volta a orbitar.
+      this.controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE
+      this.controls.mouseButtons.MIDDLE = THREE.MOUSE.DOLLY
+      this.controls.enabled = true
     } else {
+      // Edit Mode: esquerdo exclusivo para seleção e gizmo; meio orbita; direito pan.
+      this.controls.mouseButtons.LEFT = null as unknown as THREE.MOUSE
+      this.controls.mouseButtons.MIDDLE = THREE.MOUSE.ROTATE
       this.syncVertexHelpers()
       this.refreshVertexGizmo()
     }
@@ -893,8 +906,13 @@ export class Stage {
     let down: { x: number; y: number; shift: boolean; ctrl: boolean } | null = null
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || this.vertexGizmo.axis) return
+      // Alt + esquerdo ainda permite orbit no Edit Mode.
+      if (this.vertexEditMode && !e.altKey) {
+        this.controls.enabled = false
+        e.stopImmediatePropagation()
+      }
       down = { x: e.clientX, y: e.clientY, shift: e.shiftKey, ctrl: e.ctrlKey }
-    })
+    }, { capture: true })
     el.addEventListener('pointermove', (e) => {
       if (!down || !this.vertexEditMode || Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 4) return
       const bounds = this.host.getBoundingClientRect()
@@ -911,6 +929,7 @@ export class Stage {
       const start = down
       down = null
       this.selectionBox.classList.add('hidden')
+      if (this.vertexEditMode && !this.vertexGizmo.dragging) this.controls.enabled = true
       if (this.vertexGizmo.dragging) return
       const additive = start.shift || start.ctrl || e.shiftKey || e.ctrlKey
       if (this.vertexEditMode && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) {
