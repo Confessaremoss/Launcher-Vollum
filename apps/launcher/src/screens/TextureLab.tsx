@@ -95,7 +95,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-sand/10 px-4">
+      <header className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-sand/10 bg-[#070707] px-3">
         <div className="flex items-center gap-3">
           <p className="text-sm font-semibold text-sand">Texture & Shader Lab</p>
           {model ? <p className="truncate text-xs text-ink/45">{model.name} · {materials.length} materiais · {overrides.length} editados</p> : null}
@@ -103,14 +103,14 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
         <SmallButton tone="primary" onClick={() => void exportTextures()} disabled={!overrides.some((x) => x.map)}>Exportar texturas</SmallButton>
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-sand/10">
+        <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-[#070707]">
           <Section title="Materiais" hint="Escolha o material que você quer mudar.">
             {!model ? <p className="text-xs text-ink/40">Abra uma arma no Gun Animator.</p> : null}
             {materials.map((m) => {
               const edited = overrides.some((x) => x.material === m)
               return (
                 <button key={m} type="button" onClick={() => setSelected(m)}
-                  className={`flex items-center justify-between truncate rounded-md px-2 py-1.5 text-left text-xs ${selected === m ? 'bg-wine/25 text-sand' : 'text-ink/65 hover:bg-sand/5 hover:text-sand'}`}>
+                  className={`flex items-center justify-between truncate rounded-sm px-2 py-1 text-left text-[11px] ${selected === m ? 'bg-wine/25 text-sand' : 'text-ink/65 hover:bg-sand/5 hover:text-sand'}`}>
                   <span className="truncate">{m}</span>{edited ? <span className="text-wine brightness-150">●</span> : null}
                 </button>
               )
@@ -121,8 +121,8 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
           <div ref={host} className="absolute inset-0" />
           {!model ? (
             <div className="absolute inset-0 grid place-items-center">
-              <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-sand/20 bg-black/70 px-10 py-8 text-center">
-                <p className="text-xl font-bold text-sand">Nenhuma arma aberta</p>
+              <div className="flex flex-col items-center gap-2 rounded-sm border border-dashed border-sand/20 bg-[#070707] px-6 py-5 text-center">
+                <p className="text-base font-semibold text-sand">Nenhuma arma aberta</p>
                 <p className="max-w-xs text-sm text-ink/55">O Lab usa a mesma arma aberta no Gun Animator.</p>
                 <SmallButton tone="primary" onClick={onAnimator}>Ir para o Gun Animator</SmallButton>
               </div>
@@ -130,7 +130,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
           ) : null}
           {msg ? <div role="status" className="absolute inset-x-3 bottom-3 rounded-md border border-wine bg-black/85 px-3 py-2 text-sm text-sand">{msg} <button type="button" className="ml-2 text-ink/50 underline" onClick={() => setMsg(null)}>fechar</button></div> : null}
         </div>
-        <aside className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-sand/10">
+        <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-[#070707]">
           {o && selected ? (
             <>
               <Section title={selected} right={current ? <button type="button" onClick={reset} className="text-xs text-ink/45 hover:text-sand">desfazer tudo</button> : null}>
