@@ -199,7 +199,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
   return (
     <div className="flex h-full flex-col">
       {/* Topo */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-sand/10 px-4">
+      <header className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-sand/10 bg-[#070707] px-3">
         <div className="flex min-w-0 items-center gap-3">
           <p className="text-sm font-semibold text-sand">{focus === 'weapon' ? 'Armas' : 'Gun Animator'}</p>
           {info ? (
@@ -220,12 +220,12 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
       {exporting ? <ExportDialog project={project} onClose={() => setExporting(false)} /> : null}
       <div className="flex min-h-0 flex-1">
         {/* Peças */}
-        <aside className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-sand/10">
+        <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-[#070707]">
           <Section title="Peças animadas" hint="Escolha uma peça no modelo e clique em Animar peça.">
             {project.parts.length === 0 ? <p className="text-xs text-ink/35">Nenhuma ainda.</p> : null}
             {project.parts.map((p) => (
               <button key={p.mesh} type="button" onClick={() => { setSelected(p.mesh); setTab('animate') }}
-                className={`truncate rounded-md px-2 py-1.5 text-left font-mono text-xs ${selected === p.mesh ? 'bg-wine/30 text-sand' : 'text-ink/70 hover:bg-sand/5'}`}>
+                className={`truncate rounded-sm px-2 py-1 text-left font-mono text-[11px] ${selected === p.mesh ? 'bg-wine/30 text-sand' : 'text-ink/70 hover:bg-sand/5'}`}>
                 {p.mesh} <span className="text-ink/35">· {p.motions.length}</span>
               </button>
             ))}
@@ -248,17 +248,17 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
           <div ref={host} className="absolute inset-0" />
           {!info ? (
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
-              <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-sand/20 bg-black/60 px-10 py-8 text-center backdrop-blur">
-                <p className="text-xl font-bold text-sand">Comece abrindo uma arma</p>
+              <div className="flex flex-col items-center gap-2 rounded-sm border border-dashed border-sand/20 bg-[#070707] px-6 py-5 text-center">
+                <p className="text-base font-semibold text-sand">Comece abrindo uma arma</p>
                 <p className="max-w-xs text-sm text-ink/55">Abra um modelo .glb, .gltf, .fbx ou .obj. Para editar vértices, use .glb ou glTF autocontido.</p>
               </div>
             </div>
           ) : null}
           <div className="absolute left-3 top-3 flex items-center gap-2">
-            {mode === 'preview' ? <span className="rounded-full border border-wine bg-wine/30 px-3 py-1 text-xs text-sand">Prévia ao vivo · arraste para girar a câmera</span> : null}
-            {placing ? <span className="rounded-full border border-sand/40 bg-black/70 px-3 py-1 text-xs text-sand">Clique no modelo para posicionar · <button type="button" className="underline" onClick={() => setPlacing(null)}>cancelar</button></span> : null}
+            {mode === 'preview' ? <span className="rounded-sm border border-wine bg-wine/40 px-2 py-0.5 text-[11px] text-sand">Prévia ao vivo · arraste para girar a câmera</span> : null}
+            {placing ? <span className="rounded-sm border border-sand/30 bg-[#070707] px-2 py-0.5 text-[11px] text-sand">Clique no modelo para posicionar · <button type="button" className="underline" onClick={() => setPlacing(null)}>cancelar</button></span> : null}
           </div>
-          <div className="absolute right-3 top-3 flex max-w-[90%] flex-col items-end gap-2 rounded-md border border-sand/10 bg-black/80 p-2 backdrop-blur">
+          <div className="absolute right-2 top-2 flex max-w-[90%] flex-col items-end gap-1.5 rounded-sm border border-sand/10 bg-[#070707]/90 p-1.5">
             <div className="flex flex-wrap justify-end gap-1" role="group" aria-label="Modo de visualização">
               {RENDER_MODES.map(([render, label]) => (
                 <button
@@ -309,7 +309,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
               {error} <button type="button" className="ml-2 text-ink/50 underline" onClick={() => setError(null)}>fechar</button>
             </div>
           ) : null}
-          <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 border-t border-sand/10 bg-black/80 px-3 py-2 backdrop-blur">
+          <div className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 border-t border-sand/10 bg-[#070707] px-2 py-1.5">
             <Segmented value={mode} options={[['edit', 'Editar'], ['preview', '▶ Prévia']]} onChange={(m) => { setMode(m); if (m === 'preview' && state === 'idle') setState('walk') }} />
             <span className="mx-1 h-5 w-px bg-sand/15" />
             {STATES.map(([s, l]) => (
@@ -324,7 +324,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
         </div>
 
         {/* Painel */}
-        <aside className="flex w-80 shrink-0 flex-col border-l border-sand/10">
+        <aside className="flex w-72 shrink-0 flex-col border-l border-sand/10 bg-[#070707]">
           <nav className="flex border-b border-sand/10">
             {TABS.map(([t, l]) => (
               <button key={t} type="button" onClick={() => setTab(t)}
