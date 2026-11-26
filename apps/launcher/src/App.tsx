@@ -1,35 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type BuildInfo } from './api'
+import { ACCOUNT_NAVIGATION, WORKSPACE_NAVIGATION, type AppTab, type WorkspaceTab } from './app/navigation/modules'
+import { ComingSoon } from './app/workspace/ComingSoon'
 import { Account } from './screens/Account'
 import { Devices } from './screens/Devices'
 import { Licenses } from './screens/Licenses'
 import { Login } from './screens/Login'
 import { Overview } from './screens/Overview'
-import { GunAnimator } from './animator/GunAnimator'
 import { Splash } from './Splash'
 import { MetaInventory } from './screens/MetaInventory'
 import { TextureLab } from './screens/TextureLab'
-import { Studio, type StudioTab } from './screens/Studio'
-
-type Stage = 'loading' | 'login' | 'app'
-type Tab = 'overview' | StudioTab | 'account' | 'licenses' | 'devices'
-
-const GROUPS: Array<{ title: string | null; items: Array<[Tab, string]> }> = [
-  { title: null, items: [['overview', 'Início']] },
-  { title: 'Armas', items: [['animator', 'Gun Animator'], ['meta', 'Meta & Inventory']] },
-  { title: 'Texturas', items: [['texture', 'Texture & Shader Lab']] },
-  { title: 'Projetos', items: [['vault', 'Cloud Vault']] },
-]
-const SOON = ['Roupas', 'Tatuagens']
-const ACCOUNT: Array<[Tab, string]> = [
-  ['account', 'Conta'],
-  ['licenses', 'Licenças'],
-  ['devices', 'Dispositivos'],
-]
+import { Studio } from './screens/Studio'
+import { AssetExplorerWorkspace } from './modules/asset-explorer/AssetExplorerWorkspace'
+import { ClothingWorkspace } from './modules/clothing/ClothingWorkspace'
+import { WeaponsWorkspace } from './modules/weapons/WeaponsWorkspace'
 
 export function App() {
-  const [stage, setStage] = useState<Stage>('loading')
-  const [tab, setTab] = useState<Tab>('overview')
+  const [stage, setStage] = useState<'loading' | 'login' | 'app'>('loading')
+  const [tab, setTab] = useState<AppTab>('overview')
   const [build, setBuild] = useState<BuildInfo | null>(null)
   const [refresh, setRefresh] = useState(0)
   const [splash, setSplash] = useState(true)
@@ -43,13 +31,12 @@ export function App() {
     api.sessionRestore().then((ok) => setStage(ok ? 'app' : 'login'), () => setStage('login'))
   }, [])
 
-  // Qualquer tela que receber "sessão inválida" volta para o login.
   const onSessionLost = useCallback(() => setStage('login'), [])
   const onLoggedIn = useCallback(() => setStage('app'), [])
 
   const banner = build?.testMode ? (
-    <div className="bg-wine px-4 py-1 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-sand">
-      MODO DE TESTE · servidores locais ({build.siteUrl})
+    <div className="bg-wine px-4 py-1 text-center font-mono text-[11px] text-sand">
+      Modo de teste · servidores locais ({build.siteUrl})
     </div>
   ) : null
 
@@ -60,16 +47,15 @@ export function App() {
       <div className="flex h-full flex-col">
         {overlay}
         {banner}
-        <div className="flex-1">
-          <Login onDone={onLoggedIn} />
-        </div>
+        <div className="flex-1"><Login onDone={onLoggedIn} /></div>
       </div>
     )
   }
 
-  const item = ([id, label]: [Tab, string]) => (
+  const renderNavItem = (id: AppTab, label: string) => (
     <button
       key={id}
+      type="button"
       onClick={() => setTab(id)}
       aria-current={tab === id ? 'page' : undefined}
       className={`relative flex items-center rounded-md px-3 py-2 text-left text-sm transition-colors ${tab === id ? 'bg-wine/20 text-sand' : 'text-ink/60 hover:bg-sand/5 hover:text-sand'}`}
@@ -78,6 +64,9 @@ export function App() {
       {label}
     </button>
   )
+
+  const isWeaponWorkspace = tab === 'weapons' || tab === 'animator'
+  const workspaceTab = tab as WorkspaceTab
 
   return (
     <div className="flex h-full flex-col">
@@ -89,43 +78,44 @@ export function App() {
             <img src="/brand/vellum-logo.png" alt="" aria-hidden="true" className="h-6 w-auto drop-shadow-[0_0_10px_rgb(128_0_32/0.55)]" />
             <span className="text-[15px] font-black tracking-[0.28em] text-sand">VELLUM</span>
           </div>
-          {GROUPS.map((g) => (
-            <div key={g.title ?? 'top'} className="flex flex-col gap-0.5">
-              {g.title ? <p className="mb-1 mt-5 px-3 text-xs font-medium text-sand/45">{g.title}</p> : null}
-              {g.items.map(item)}
-            </div>
-          ))}
-          <p className="mb-1 mt-5 px-3 text-xs font-medium text-sand/45">Em breve</p>
-          {SOON.map((x) => (
-            <span key={x} className="flex items-center justify-between rounded-md px-3 py-1.5 text-sm text-ink/30">{x}<span className="text-[10px]">em breve</span></span>
-          ))}
+          <nav aria-label="Workspaces" className="flex flex-col gap-1">
+            {WORKSPACE_NAVIGATION.map((group) => (
+              <div key={group.title ?? 'top'} className="flex flex-col gap-0.5">
+                {group.title ? <p className="mb-1 mt-5 px-3 text-xs font-medium text-sand/45">{group.title}</p> : null}
+                {group.items.map(({ id, label }) => renderNavItem(id, label))}
+              </div>
+            ))}
+          </nav>
           <p className="mb-1 mt-5 px-3 text-xs font-medium text-sand/45">Sua conta</p>
-          {ACCOUNT.map(item)}
+          <nav aria-label="Conta" className="flex flex-col gap-1">
+            {ACCOUNT_NAVIGATION.map(({ id, label }) => renderNavItem(id, label))}
+          </nav>
           <button
-            onClick={async () => {
-              await api.logout()
-              setStage('login')
-            }}
-            className="mt-auto pt-4 rounded-md px-3 py-2 text-left text-sm text-ink/50 hover:bg-sand/5 hover:text-sand"
+            type="button"
+            onClick={async () => { await api.logout(); setStage('login') }}
+            className="mt-auto rounded-md px-3 py-2 text-left text-sm text-ink/50 hover:bg-sand/5 hover:text-sand"
           >
             Sair
           </button>
         </aside>
+
         <div className="relative min-w-0 flex-1">
-          {/* O Gun Animator fica montado para não perder o projeto aberto ao trocar de aba. */}
-          <div className={tab === 'animator' ? 'absolute inset-0' : 'hidden'}>
-            <GunAnimator active={tab === 'animator'} />
+          {/* Um único editor montado preserva modelo e projeto ao alternar entre Armas e Animator. */}
+          <div className={isWeaponWorkspace ? 'absolute inset-0' : 'hidden'}>
+            <WeaponsWorkspace active={isWeaponWorkspace} />
           </div>
           <div className={tab === 'texture' ? 'absolute inset-0' : 'hidden'}>
             <TextureLab active={tab === 'texture'} onAnimator={() => setTab('animator')} />
           </div>
-          {tab !== 'animator' && tab !== 'texture' ? (
+          {!isWeaponWorkspace && tab !== 'texture' ? (
             <main className="relative h-full overflow-y-auto p-10">
               <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 h-72 w-[520px] rounded-full bg-wine/15 blur-[120px]" />
               <div className="relative">
                 {tab === 'overview' && <Overview key={refresh} onSessionLost={onSessionLost} onLicenses={() => setTab('licenses')} onAnimator={() => setTab('animator')} />}
                 {tab === 'meta' && <MetaInventory onAnimator={() => setTab('animator')} />}
                 {tab === 'vault' && <Studio tab={tab} />}
+                {tab === 'clothing' && <ClothingWorkspace />}
+                {tab === 'asset-explorer' && <AssetExplorerWorkspace />}
                 {tab === 'account' && <Account onSessionLost={onSessionLost} />}
                 {tab === 'licenses' && <Licenses onSessionLost={onSessionLost} onChanged={() => setRefresh((n) => n + 1)} />}
                 {tab === 'devices' && <Devices onSessionLost={onSessionLost} />}
