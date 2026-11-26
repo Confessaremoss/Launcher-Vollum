@@ -101,7 +101,7 @@ async function downloadZip(items: Item[]) {
   }
   const bytes = zip(files)
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }))
+  a.href = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/zip' }))
   a.download = 'vellum-clothing.zip'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
