@@ -82,10 +82,10 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
   )
 }
 
-export function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+export function Toggle({ label, value, onChange, disabled }: { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-xs text-ink/75">
-      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="size-3.5 accent-wine" />
+    <label className={`flex items-center gap-2 text-xs text-ink/75 ${disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
+      <input type="checkbox" checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-3.5 accent-wine" />
       {label}
     </label>
   )

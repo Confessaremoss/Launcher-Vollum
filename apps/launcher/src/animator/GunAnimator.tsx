@@ -1,7 +1,7 @@
 // Gun Animator: abrir a arma, animar peças, empilhar efeitos e configurar a arma, com prévia em tempo real.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Colors, Label, Num, Pick, Section, Segmented, Slider, SmallButton, Text, Toggle } from './controls'
-import { Stage, type ModelInfo, type PreviewState, type ViewOptions } from './engine'
+import { Stage, type ModelInfo, type PreviewState, type RenderMode, type VertexEditState, type ViewOptions } from './engine'
 import { PICTURES, pictureThumb } from './pictures'
 import { ExportDialog } from './export/ExportDialog'
 import { attachmentFiles, modelStore, projectStore } from './store'
@@ -24,15 +24,34 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
 
-export function GunAnimator({ active = true }: { active?: boolean }) {
+function downloadGlb(name: string, data: ArrayBuffer) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' }))
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
+
+const RENDER_MODES: Array<[RenderMode, string]> = [
+  ['solid', 'Sólido'],
+  ['wireframe', 'Aramado'],
+  ['material', 'Material'],
+  ['bones', 'Ossos'],
+]
+
+export function GunAnimator({ active = true, focus = 'animate' }: { active?: boolean; focus?: 'animate' | 'weapon' }) {
   const host = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage | null>(null)
   const project = useSyncExternalStore(projectStore.subscribe, projectStore.get)
   const setProject = projectStore.set
   const [info, setInfo] = useState<ModelInfo | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>('animate')
+  const [tab, setTab] = useState<Tab>(focus)
   const [view, setView] = useState<ViewOptions>({ partColours: false, grid: true, partsOnly: false })
+  const [renderMode, setRenderMode] = useState<RenderMode>('material')
+  const [vertexEditMode, setVertexEditMode] = useState(false)
+  const [transformMode, setTransformMode] = useState<'translate' | 'rotate' | 'scale'>('translate')
+  const [vertexEditState, setVertexEditState] = useState<VertexEditState>({ count: 0, mesh: null, canUndo: false, canRedo: false })
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
   const [state, setState] = useState<PreviewState>('idle')
   const [placing, setPlacing] = useState<Placing>(null)
@@ -48,13 +67,26 @@ export function GunAnimator({ active = true }: { active?: boolean }) {
     if (!host.current) return
     const s = new Stage(host.current)
     stage.current = s
+    s.onVertexEditChange = (next) => {
+      setVertexEditState(next)
+      setSelected(next.mesh)
+    }
     return () => s.dispose()
   }, [])
 
   useEffect(() => {
+    if (active) setTab(focus)
+  }, [active, focus])
+  useEffect(() => {
     stage.current?.applyProject(project)
   }, [project])
   useEffect(() => stage.current?.setView(view), [view])
+  useEffect(() => stage.current?.setRenderMode(renderMode), [renderMode])
+  useEffect(() => {
+    const ok = stage.current?.setVertexEditMode(vertexEditMode)
+    if (vertexEditMode && ok === false) setVertexEditMode(false)
+  }, [vertexEditMode, info])
+  useEffect(() => stage.current?.setVertexTransformMode(transformMode), [transformMode])
   useEffect(() => stage.current?.setPreview(mode === 'preview' ? state : 'idle'), [mode, state])
   useEffect(() => stage.current?.setSelected(selected), [selected])
   useEffect(() => stage.current?.setActive(active), [active])
@@ -82,17 +114,28 @@ export function GunAnimator({ active = true }: { active?: boolean }) {
   // Ctrl+S salva o projeto.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if (!active || !(e.ctrlKey || e.metaKey)) return
+      const target = e.target
+      if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select'))) return
+      if (e.key.toLowerCase() === 's') {
         e.preventDefault()
         download(`${project.weapon.code.toLowerCase() || 'arma'}.vellum`, JSON.stringify(project, null, 2))
+      } else if (stage.current?.isVertexEditMode() && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        if (e.shiftKey) stage.current.redoVertices()
+        else stage.current.undoVertices()
+      } else if (stage.current?.isVertexEditMode() && e.key.toLowerCase() === 'y') {
+        e.preventDefault()
+        stage.current.redoVertices()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [project])
+  }, [active, project])
 
   const openGun = async (file: File) => {
     setError(null)
+    setVertexEditMode(false)
     if (/\.(ydr|ytd)$/i.test(file.name)) {
       setError('A visualização 3D de .ydr/.ytd ainda não existe. Abra o .glb/.fbx/.obj para editar e use o .ydr/.ytd na hora de Exportar arma.')
       return
@@ -107,6 +150,7 @@ export function GunAnimator({ active = true }: { active?: boolean }) {
       modelStore.set({ name: file.name, buffer })
       setInfo(i)
       setSelected(null)
+      setVertexEditState(stage.current?.vertexEditState() ?? { count: 0, mesh: null, canUndo: false, canRedo: false })
       update((p) => ({ ...p, model: file.name }))
     } catch {
       setError('Não foi possível abrir esse arquivo. No Blender, exporte como glTF Binary (.glb), FBX ou OBJ e tente de novo.')
@@ -130,13 +174,34 @@ export function GunAnimator({ active = true }: { active?: boolean }) {
   const addPart = (mesh: string) =>
     update((p) => (p.parts.some((x) => x.mesh === mesh) ? p : { ...p, parts: [...p.parts, { mesh, pivotPreset: 'centre', pivot: [0, 0, 0], motions: [], glow: null }] }))
   const setEffect = (id: string, fn: (e: Effect) => Effect) => update((p) => ({ ...p, effects: p.effects.map((e) => (e.id === id ? fn(e) : e)) }))
+  const changeRenderMode = (next: RenderMode) => {
+    if (next === 'bones' && !stage.current?.hasRigging()) {
+      setError('O modelo aberto não contém bones para exibir.')
+      return
+    }
+    setError(null)
+    setRenderMode(next)
+  }
+  const exportEditedModel = async () => {
+    setError(null)
+    try {
+      const data = await stage.current?.exportGlb()
+      if (!data) throw new Error('O viewport ainda não está pronto.')
+      const name = `${project.weapon.code.toLowerCase() || 'arma'}.glb`
+      downloadGlb(name, data)
+      modelStore.set({ name, buffer: data.slice(0) })
+      setInfo((current) => current ? { ...current, name } : current)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível exportar o modelo.')
+    }
+  }
 
   return (
     <div className="flex h-full flex-col">
       {/* Topo */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-sand/10 px-4">
         <div className="flex min-w-0 items-center gap-3">
-          <p className="text-sm font-semibold text-sand">Gun Animator</p>
+          <p className="text-sm font-semibold text-sand">{focus === 'weapon' ? 'Armas' : 'Gun Animator'}</p>
           {info ? (
             <p className="truncate text-xs text-ink/45">
               {info.name} · {info.triangles.toLocaleString('pt-BR')} triângulos · {info.materials} materiais · {info.parts.length} peças
@@ -147,6 +212,7 @@ export function GunAnimator({ active = true }: { active?: boolean }) {
           <FileButton label="Abrir arma" accept=".glb,.gltf,.fbx,.obj,.ydr,.ytd" onFile={openGun} />
           <FileButton label="Abrir projeto" accept=".vellum,.json" onFile={openProject} />
           <SmallButton onClick={() => download(`${project.weapon.code.toLowerCase() || 'arma'}.vellum`, JSON.stringify(project, null, 2))}>Salvar · Ctrl+S</SmallButton>
+          <SmallButton onClick={() => void exportEditedModel()} disabled={!info}>Exportar GLB</SmallButton>
           <SmallButton tone="primary" onClick={() => setExporting(true)}>Exportar arma</SmallButton>
         </div>
       </header>
@@ -184,7 +250,7 @@ export function GunAnimator({ active = true }: { active?: boolean }) {
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
               <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-sand/20 bg-black/60 px-10 py-8 text-center backdrop-blur">
                 <p className="text-xl font-bold text-sand">Comece abrindo uma arma</p>
-                <p className="max-w-xs text-sm text-ink/55">Exporte do Blender como .glb, .fbx ou .obj e clique em <span className="text-sand">Abrir arma</span>.</p>
+                <p className="max-w-xs text-sm text-ink/55">Abra um modelo .glb, .gltf, .fbx ou .obj. Para editar vértices, use .glb ou glTF autocontido.</p>
               </div>
             </div>
           ) : null}
@@ -192,10 +258,51 @@ export function GunAnimator({ active = true }: { active?: boolean }) {
             {mode === 'preview' ? <span className="rounded-full border border-wine bg-wine/30 px-3 py-1 text-xs text-sand">Prévia ao vivo · arraste para girar a câmera</span> : null}
             {placing ? <span className="rounded-full border border-sand/40 bg-black/70 px-3 py-1 text-xs text-sand">Clique no modelo para posicionar · <button type="button" className="underline" onClick={() => setPlacing(null)}>cancelar</button></span> : null}
           </div>
-          <div className="absolute right-3 top-3 flex gap-3 rounded-md border border-sand/10 bg-black/70 px-3 py-1.5 backdrop-blur">
-            <Toggle label="Cores por peça" value={view.partColours} onChange={(v) => setView({ ...view, partColours: v })} />
-            <Toggle label="Grid" value={view.grid} onChange={(v) => setView({ ...view, grid: v })} />
-            <Toggle label="Só animadas" value={view.partsOnly} onChange={(v) => setView({ ...view, partsOnly: v })} />
+          <div className="absolute right-3 top-3 flex max-w-[90%] flex-col items-end gap-2 rounded-md border border-sand/10 bg-black/80 p-2 backdrop-blur">
+            <div className="flex flex-wrap justify-end gap-1" role="group" aria-label="Modo de visualização">
+              {RENDER_MODES.map(([render, label]) => (
+                <button
+                  key={render}
+                  type="button"
+                  aria-pressed={renderMode === render}
+                  disabled={!info}
+                  onClick={() => changeRenderMode(render)}
+                  className={`rounded px-2.5 py-1 text-xs transition disabled:opacity-40 ${renderMode === render ? 'bg-wine text-sand' : 'text-ink/60 hover:bg-sand/10 hover:text-sand'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <Toggle
+                label="Editar vértices"
+                value={vertexEditMode}
+                disabled={!info || !stage.current?.canEditVertices()}
+                onChange={(enabled) => {
+                  if (enabled) setMode('edit')
+                  setVertexEditMode(enabled)
+                }}
+              />
+              <Toggle label="Cores por peça" value={view.partColours} onChange={(v) => setView({ ...view, partColours: v })} />
+              <Toggle label="Grid" value={view.grid} onChange={(v) => setView({ ...view, grid: v })} />
+              <Toggle label="Só animadas" value={view.partsOnly} onChange={(v) => setView({ ...view, partsOnly: v })} />
+            </div>
+            {vertexEditMode ? (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Segmented
+                  value={transformMode}
+                  options={[['translate', 'Mover'], ['rotate', 'Rotacionar'], ['scale', 'Escalar']]}
+                  onChange={setTransformMode}
+                />
+                <SmallButton disabled={!vertexEditState.canUndo} onClick={() => stage.current?.undoVertices()}>Desfazer</SmallButton>
+                <SmallButton disabled={!vertexEditState.canRedo} onClick={() => stage.current?.redoVertices()}>Refazer</SmallButton>
+                <span className="text-xs text-ink/60">{vertexEditState.count} vértices</span>
+                <span className="text-[11px] text-ink/45">As alterações da malha são salvas no GLB; o projeto .vellum mantém as configurações da arma.</span>
+              </div>
+            ) : null}
+            {info && !stage.current?.canEditVertices() ? (
+              <p className="text-right text-[11px] text-ink/50">Edição de vértices disponível em GLB/glTF com posições compatíveis.</p>
+            ) : null}
           </div>
           {error ? (
             <div role="alert" className="absolute inset-x-3 bottom-16 rounded-md border border-wine bg-black/85 px-3 py-2 text-sm text-sand">
