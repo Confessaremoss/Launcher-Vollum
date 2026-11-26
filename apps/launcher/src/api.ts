@@ -35,5 +35,28 @@ export const api = {
   redeemKey: (key: string) => invoke<void>('redeem_key', { key }),
   /** Salva o ZIP exportado em Downloads\\VELLUM e devolve o caminho. */
   saveExport: (fileName: string, bytes: Uint8Array) => invoke<string>('save_export', bytes, { headers: { 'x-file-name': fileName } }),
+  ydrToGlb: async (ydr: Uint8Array, ytd?: Uint8Array) => {
+    const header = new Uint8Array(4)
+    new DataView(header.buffer).setUint32(0, ydr.length, true)
+    const body = ytd ? new Uint8Array(4 + ydr.length + ytd.length) : new Uint8Array(4 + ydr.length)
+    body.set(header, 0)
+    body.set(ydr, 4)
+    if (ytd) body.set(ytd, 4 + ydr.length)
+    const glb = await invoke<number[]>('ydr_to_glb', body)
+    return new Uint8Array(glb)
+  },
+  buildYtd: async (textures: { name: string; png: Uint8Array }[]) => {
+    const toB64 = (u: Uint8Array) => {
+      let s = ''
+      for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000))
+      return btoa(s)
+    }
+    const payload = { textures: textures.map((t) => ({ name: t.name, png_base64: toB64(t.png) })) }
+    const res = await invoke<{ ytd_base64: string }>('build_ytd', new TextEncoder().encode(JSON.stringify(payload)))
+    const bin = atob(res.ytd_base64)
+    const out = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+    return out
+  },
   logout: () => invoke<void>('logout'),
 }

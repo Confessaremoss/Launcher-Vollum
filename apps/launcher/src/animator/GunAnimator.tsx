@@ -1,5 +1,6 @@
 // Gun Animator: abrir a arma, animar peças, empilhar efeitos e configurar a arma, com prévia em tempo real.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { api } from '../api'
 import { Colors, Label, Num, Pick, Section, Segmented, Slider, SmallButton, Text, Toggle } from './controls'
 import { Stage, type ModelInfo, type PreviewState, type RenderMode, type VertexEditState, type ViewOptions } from './engine'
 import { PICTURES, pictureThumb } from './pictures'
@@ -136,24 +137,33 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
   const openGun = async (file: File) => {
     setError(null)
     setVertexEditMode(false)
-    if (/\.(ydr|ytd)$/i.test(file.name)) {
-      setError('A visualização 3D de .ydr/.ytd ainda não existe. Abra o .glb/.fbx/.obj para editar e use o .ydr/.ytd na hora de Exportar arma.')
-      return
-    }
-    if (!/\.(glb|gltf|fbx|obj)$/i.test(file.name)) {
-      setError('Formato não suportado. Use .glb, .gltf, .fbx ou .obj (exportados do Blender).')
+    const lower = file.name.toLowerCase()
+    if (lower.endsWith('.ytd')) {
+      setError('Abra o .ydr (e o .ytd correspondente, se houver) para ver a arma. O .ytd sozinho não tem geometria.')
       return
     }
     try {
-      const buffer = await file.arrayBuffer()
-      const i = await stage.current!.load(buffer.slice(0), file.name)
+      let buffer: ArrayBuffer
+      let name = file.name
+      if (lower.endsWith('.ydr')) {
+        const ydr = new Uint8Array(await file.arrayBuffer())
+        const glb = await api.ydrToGlb(ydr)
+        buffer = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength)
+        name = file.name.replace(/\.ydr$/i, '.glb')
+      } else if (!/\.(glb|gltf|fbx|obj)$/i.test(lower)) {
+        setError('Formato não suportado. Use .glb, .gltf, .fbx, .obj ou .ydr.')
+        return
+      } else {
+        buffer = await file.arrayBuffer()
+      }
+      const i = await stage.current!.load(buffer.slice(0), name)
       modelStore.set({ name: file.name, buffer })
       setInfo(i)
       setSelected(null)
       setVertexEditState(stage.current?.vertexEditState() ?? { count: 0, mesh: null, canUndo: false, canRedo: false })
       update((p) => ({ ...p, model: file.name }))
     } catch {
-      setError('Não foi possível abrir esse arquivo. No Blender, exporte como glTF Binary (.glb), FBX ou OBJ e tente de novo.')
+      setError('Não foi possível abrir esse arquivo. Para .ydr, confirme que o arquivo é um drawable válido.')
     }
   }
 

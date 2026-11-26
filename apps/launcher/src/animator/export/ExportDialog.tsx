@@ -69,7 +69,14 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
     setBusy(true)
     setError(null)
     try {
-      const files = buildResource(project, streams, await picturesOf(project), attachmentFiles, await texturesOf(project))
+      const textures = await texturesOf(project)
+      const nextStreams = [...streams]
+      if (textures.size > 0 && !nextStreams.some((s) => s.name.endsWith('.ytd'))) {
+        const list = Array.from(textures.entries()).map(([name, png]) => ({ name, png }))
+        const ytd = await api.buildYtd(list)
+        nextStreams.push({ name: `${m}.ytd`, data: ytd })
+      }
+      const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures)
       const bytes = zip(files)
       setDone(await api.saveExport(`${resourceName(code)}.zip`, bytes))
     } catch (e) {
