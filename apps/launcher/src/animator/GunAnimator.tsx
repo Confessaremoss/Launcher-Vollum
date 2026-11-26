@@ -5,6 +5,7 @@ import { Stage, type ModelInfo, type PreviewState, type RenderMode, type VertexE
 import { PICTURES, pictureThumb } from './pictures'
 import { ExportDialog } from './export/ExportDialog'
 import { attachmentFiles, modelStore, projectStore } from './store'
+import { api } from '../api'
 import {
   ATTACHMENT_KINDS, BASE_WEAPONS, LOOP_MOTIONS, MOTION_LABEL, newAttachment, newEffect, newMotion,
   type Anchor, type Attachment, type AttachmentKind, type Effect, type EffectKind, type Motion, type PartConfig, type PivotPreset, type Project,
@@ -137,7 +138,16 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
     setError(null)
     setVertexEditMode(false)
     if (/\.(ydr|ytd)$/i.test(file.name)) {
-      setError('A visualização 3D de .ydr/.ytd ainda não existe. Abra o .glb/.fbx/.obj para editar e use o .ydr/.ytd na hora de Exportar arma.')
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        const info = await api.inspectRsc(file.name, bytes)
+        const stats = info.kind === 'ydr'
+          ? `${info.triangles ?? 0} triângulos · ${info.materials ?? 0} materiais · ${info.pieces ?? 0} peças`
+          : `${info.textures ?? 0} texturas`
+        setError(`${file.name}: ${stats}. ${info.note} Abra um .glb/.fbx/.obj para editar no viewport.`)
+      } catch {
+        setError('Não foi possível ler esse .ydr/.ytd. Verifique se o arquivo está completo.')
+      }
       return
     }
     if (!/\.(glb|gltf|fbx|obj)$/i.test(file.name)) {

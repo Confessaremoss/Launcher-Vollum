@@ -1,6 +1,7 @@
 //! Núcleo do VELLUM Launcher. A interface só chama os comandos desta lista; nenhum segredo vai para o WebView.
 
 mod api;
+mod rsc;
 mod device_key;
 mod guards;
 mod loopback;
@@ -316,6 +317,18 @@ async fn redeem_key(app: tauri::State<'_, App>, key: String) -> CmdResult<()> {
     app.session_call("POST", "/v1/licenses/redeem", Some(json!({ "key": key }))).await.map(|_| ())
 }
 
+
+/// Lê estatísticas básicas de um .ydr ou .ytd (RSC7). Não carrega no viewport.
+#[tauri::command]
+fn inspect_rsc(request: tauri::ipc::Request<'_>) -> CmdResult<Value> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rsc_invalido"));
+    };
+    let raw = request.headers().get("x-file-name").and_then(|v| v.to_str().ok()).unwrap_or("arquivo.ydr");
+    let name: String = raw.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | ' ')).take(120).collect();
+    rsc::inspect(&bytes, &name).map_err(Into::into)
+}
+
 /// Salva o resource exportado (ZIP) em Downloads\VELLUM e abre a pasta. O corpo vem cru (bytes), sem JSON.
 #[tauri::command]
 fn save_export(request: tauri::ipc::Request<'_>) -> CmdResult<String> {
@@ -376,6 +389,7 @@ pub fn run() {
             activate_license,
             redeem_key,
             save_export,
+            inspect_rsc,
             logout
         ])
         .run(tauri::generate_context!())

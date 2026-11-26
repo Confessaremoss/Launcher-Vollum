@@ -15,6 +15,16 @@ export type License = {
 }
 export type ConnectStart = { userCode: string; expiresIn: number; interval: number; opened: boolean; verificationUri: string }
 export type BuildInfo = { siteUrl: string; testMode: boolean }
+export type RscInfo = {
+  kind: 'ydr' | 'ytd'
+  name: string
+  triangles?: number
+  materials?: number
+  pieces?: number
+  textures?: number
+  note: string
+}
+
 export type SitePage = '/painel' | '/painel/seguranca' | '/painel/dispositivos' | '/painel/licencas' | '/precos' | '/cadastro' | '/download'
 
 /** Única ponte com o núcleo Rust. A interface nunca vê token, chave nem senha (a senha nem passa pelo Launcher). */
@@ -34,6 +44,8 @@ export const api = {
   activateLicense: (licenseId: string) => invoke<void>('activate_license', { licenseId }),
   redeemKey: (key: string) => invoke<void>('redeem_key', { key }),
   /** Salva o ZIP exportado em Downloads\\VELLUM e devolve o caminho. */
+  /** Lê estatísticas básicas de .ydr/.ytd. */
+  inspectRsc: (fileName: string, bytes: Uint8Array) => invoke<RscInfo>('inspect_rsc', bytes, { headers: { 'x-file-name': fileName } }),
   saveExport: (fileName: string, bytes: Uint8Array) => invoke<string>('save_export', bytes, { headers: { 'x-file-name': fileName } }),
   logout: () => invoke<void>('logout'),
 }
