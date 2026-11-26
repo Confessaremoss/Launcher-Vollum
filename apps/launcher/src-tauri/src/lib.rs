@@ -1,6 +1,7 @@
 //! Núcleo do VELLUM Launcher. A interface só chama os comandos desta lista; nenhum segredo vai para o WebView.
 
 mod api;
+mod rsc;
 mod device_key;
 mod guards;
 mod loopback;
@@ -10,6 +11,7 @@ mod signing;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use base64::Engine as _;
 use api::{Api, ApiError, Signer};
 use serde_json::{json, Value};
 use session_key::SessionKey;
@@ -343,6 +345,32 @@ fn save_export(request: tauri::ipc::Request<'_>) -> CmdResult<String> {
     Ok(path.display().to_string())
 }
 
+/// Constrói um .ytd (RSC7) a partir de PNGs enviados como JSON {textures:[{name,png_base64}]}.
+/// Retorna { ytd_base64 } com o arquivo gerado (DDS BC3 + mipmaps).
+#[tauri::command]
+fn build_ytd(request: tauri::ipc::Request<'_>) -> CmdResult<Value> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rsc_invalido"));
+    };
+    let v: Value = serde_json::from_slice(&bytes).map_err(|_| ApiError::local("rsc_invalido"))?;
+    let arr = v.get("textures").and_then(Value::as_array).ok_or_else(|| ApiError::local("rsc_invalido"))?;
+    if arr.is_empty() || arr.len() > 64 {
+        return Err(ApiError::local("rsc_tamanho"));
+    }
+    let mut inputs: Vec<(String, Vec<u8>)> = Vec::new();
+    for item in arr {
+        let name = item.get("name").and_then(Value::as_str).unwrap_or("texture");
+        let b64 = item.get("png_base64").and_then(Value::as_str).ok_or_else(|| ApiError::local("rsc_invalido"))?;
+        let png = base64::engine::general_purpose::STANDARD
+            .decode(b64)
+            .map_err(|_| ApiError::local("rsc_invalido"))?;
+        inputs.push((name.to_string(), png));
+    }
+    let refs: Vec<(&str, &[u8])> = inputs.iter().map(|(n, d)| (n.as_str(), d.as_slice())).collect();
+    let ytd = rsc::build_ytd_from_pngs(&refs).map_err(Into::<ApiError>::into)?;
+    Ok(json!({ "ytd_base64": base64::engine::general_purpose::STANDARD.encode(&ytd) }))
+}
+
 #[tauri::command]
 async fn logout(app: tauri::State<'_, App>) -> CmdResult<()> {
     let _ = app.session_call("POST", "/v1/session/logout", Some(json!({}))).await;
@@ -376,6 +404,7 @@ pub fn run() {
             activate_license,
             redeem_key,
             save_export,
+            build_ytd,
             logout
         ])
         .run(tauri::generate_context!())
