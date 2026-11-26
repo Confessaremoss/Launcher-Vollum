@@ -25,8 +25,8 @@
   body { font-family: var(--font-sans); }
   ::selection { background: var(--color-wine); color: var(--color-sand); }
   :focus-visible { outline: 2px solid var(--color-sand); outline-offset: 2px; }
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-thumb { background: rgb(236 211 181 / 0.15); border-radius: 8px; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: rgb(236 211 181 / 0.18); border-radius: 2px; }
 }
 @utility grain {
   background-image: radial-gradient(rgb(236 211 181 / 0.05) 1px, transparent 1px);
