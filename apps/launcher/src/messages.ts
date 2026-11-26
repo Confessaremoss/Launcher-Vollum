@@ -28,6 +28,11 @@ export const MESSAGES: Record<string, string> = {
   conta_banida: 'Sua conta está suspensa. Fale com o suporte.',
   export_invalido: 'Não foi possível montar o arquivo exportado.',
   export_pasta: 'Não foi possível salvar em Downloads\\VELLUM. Confira as permissões da pasta.',
+  rage_invalido: 'O arquivo ou os dados de conversão são inválidos.',
+  rage_tamanho: 'O arquivo excede os limites de conversão.',
+  rage_parse: 'Não foi possível ler o arquivo .ydr ou .ytd.',
+  rage_glb: 'Não foi possível converter o modelo para GLB.',
+  rage_write: 'Não foi possível gerar o arquivo .ytd.',
   erro_desconhecido: 'Algo deu errado. Tente de novo.',
 }
 

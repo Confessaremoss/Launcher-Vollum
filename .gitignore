@@ -3,6 +3,8 @@ node_modules
 out/
 dist/
 coverage/
+apps/launcher/src-tauri/target/
+apps/launcher/src-tauri/gen/
 playwright-report/
 test-results/
 supabase/.temp/

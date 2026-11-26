@@ -7,7 +7,7 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 
 test('todo código de erro da API e do núcleo Rust tem mensagem em português', () => {
   const api = read('../../../packages/launcher-api/src/handler.ts')
-  const rust = ['api.rs', 'lib.rs'].map((f) => read(`../src-tauri/src/${f}`)).join('\n')
+  const rust = ['api.rs', 'lib.rs', 'rage.rs'].map((f) => read(`../src-tauri/src/${f}`)).join('\n')
   const codes = new Set<string>()
   for (const [, c] of api.matchAll(/fail\(\d+, '([a-z_]+)'\)/g)) codes.add(c!)
   for (const [, c] of rust.matchAll(/ApiError::local\("([a-z_]+)"\)/g)) codes.add(c!)
