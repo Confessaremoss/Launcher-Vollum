@@ -6,10 +6,11 @@ import { Stage, type ModelInfo, type PreviewState, type RenderMode, type VertexE
 import { PICTURES, pictureThumb } from './pictures'
 import { ExportDialog } from './export/ExportDialog'
 import { TimelinePanel } from './TimelinePanel'
+import { Outliner } from './Outliner'
 import { attachmentFiles, modelStore, projectStore } from './store'
 import { pushRecent } from '../app/recent'
 import {
-  ATTACHMENT_KINDS, BASE_WEAPONS, LOOP_MOTIONS, MOTION_LABEL, newAttachment, newEffect, newMotion,
+  ATTACHMENT_KINDS, BASE_WEAPONS, GTA_BONES, LOOP_MOTIONS, MOTION_LABEL, newAttachment, newEffect, newMotion,
   type Anchor, type Attachment, type AttachmentKind, type Effect, type EffectKind, type Motion, type PartConfig, type PivotPreset, type Project,
 } from './types'
 
@@ -60,6 +61,9 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
   const [view, setView] = useState<ViewOptions>({ partColours: false, grid: true, partsOnly: false })
   const [renderMode, setRenderMode] = useState<RenderMode>('material')
   const [vertexEditMode, setVertexEditMode] = useState(false)
+  const [selAttach, setSelAttach] = useState<string | null>(null)
+  const [gizmoMode, setGizmoMode] = useState<'translate' | 'rotate' | 'scale'>('translate')
+  const [hiddenAttach, setHiddenAttach] = useState<ReadonlySet<string>>(new Set())
   const [transformMode, setTransformMode] = useState<'translate' | 'rotate' | 'scale'>('translate')
   const [vertexEditState, setVertexEditState] = useState<VertexEditState>({ count: 0, mesh: null, canUndo: false, canRedo: false })
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
@@ -99,6 +103,31 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
   useEffect(() => stage.current?.setVertexTransformMode(transformMode), [transformMode])
   useEffect(() => stage.current?.setPreview(mode === 'preview' ? state : 'idle'), [mode, state])
   useEffect(() => stage.current?.setSelected(selected), [selected])
+  // Gizmo do anexo selecionado (fica fora do Edit Mode de vértices).
+  useEffect(() => {
+    stage.current?.setAttachmentGizmo(selAttach && !vertexEditMode ? selAttach : null, gizmoMode)
+  }, [selAttach, gizmoMode, vertexEditMode, project.attachments])
+  useEffect(() => {
+    for (const a of project.attachments ?? []) stage.current?.setAttachmentVisible(a.id, !hiddenAttach.has(a.id))
+  }, [hiddenAttach, project.attachments])
+  // G mover, R girar, S escalar, Esc solta o anexo.
+  useEffect(() => {
+    if (!active || !selAttach || vertexEditMode) return
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target
+      if (el instanceof HTMLElement && (el.isContentEditable || el.matches('input,textarea,select'))) return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const k = e.key.toLowerCase()
+      if (k === 'g') setGizmoMode('translate')
+      else if (k === 'r') setGizmoMode('rotate')
+      else if (k === 's') setGizmoMode('scale')
+      else if (k === 'escape') setSelAttach(null)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [active, selAttach, vertexEditMode])
   useEffect(() => stage.current?.setActive(active), [active])
 
   useEffect(() => {
@@ -250,17 +279,20 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
               </button>
             ))}
           </Section>
-          <Section title="Peças do modelo">
-            {!info ? <p className="text-xs text-ink/35">Abra uma arma (.glb).</p> : null}
-            <div className="flex flex-col">
-              {info?.parts.map((m) => (
-                <button key={m} type="button" onClick={() => setSelected(m)}
-                  className={`truncate rounded px-2 py-1 text-left font-mono text-[11px] ${selected === m ? 'bg-sand/10 text-sand' : 'text-ink/55 hover:text-sand'}`}>
-                  {m}
-                </button>
-              ))}
-            </div>
-          </Section>
+          <Outliner
+            model={info?.name ?? null}
+            bones={info ? stage.current?.boneNames() ?? [] : []}
+            parts={info?.parts ?? []}
+            attachments={project.attachments ?? []}
+            selectedPart={selected}
+            selectedAttach={selAttach}
+            hidden={hiddenAttach}
+            onSelectPart={(m) => { setSelAttach(null); setSelected(m) }}
+            onSelectAttach={setSelAttach}
+            onRename={(id, name) => update((p) => ({ ...p, attachments: (p.attachments ?? []).map((a) => (a.id === id ? { ...a, name } : a)) }))}
+            onBone={(id, bone) => update((p) => ({ ...p, attachments: (p.attachments ?? []).map((a) => (a.id === id ? { ...a, bone } : a)) }))}
+            onToggleHidden={(id) => setHiddenAttach((h) => { const n = new Set(h); if (n.has(id)) n.delete(id); else n.add(id); return n })}
+          />
         </aside>
 
         {/* Viewport */}
@@ -276,6 +308,14 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
           ) : null}
           <div className="absolute left-3 top-3 flex items-center gap-2">
             {mode === 'preview' ? <span className="rounded-sm border border-wine bg-wine/40 px-2 py-0.5 text-[11px] text-sand">Prévia ao vivo · arraste para girar a câmera</span> : null}
+            {selAttach && !vertexEditMode ? (
+              <span className="flex border border-sand/20 bg-[#070707] text-[11px]" role="group" aria-label="Gizmo do anexo">
+                {([['translate', 'G Mover'], ['rotate', 'R Girar'], ['scale', 'S Escalar']] as const).map(([m, l]) => (
+                  <button key={m} type="button" onClick={() => setGizmoMode(m)} aria-pressed={gizmoMode === m}
+                    className={`h-6 px-2 ${gizmoMode === m ? 'bg-wine text-sand' : 'text-sand/60 hover:text-sand'}`}>{l}</button>
+                ))}
+              </span>
+            ) : null}
             {placing ? <span className="rounded-sm border border-sand/30 bg-[#070707] px-2 py-0.5 text-[11px] text-sand">Clique no modelo para posicionar · <button type="button" className="underline" onClick={() => setPlacing(null)}>cancelar</button></span> : null}
           </div>
           <div className="absolute right-2 top-2 flex max-w-[90%] flex-col items-end gap-1.5 rounded-sm border border-sand/10 bg-[#070707]/90 p-1.5">
@@ -378,7 +418,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
           </div>
         </aside>
       </div>
-      <TimelinePanel project={project} update={update} stage={stage.current} parts={info?.parts ?? []} selected={selected} active={active} onNeedPart={addPart} />
+      <TimelinePanel project={project} update={update} stage={stage.current} parts={info?.parts ?? []} selected={selected} selectedAttach={selAttach} active={active} onNeedPart={addPart} />
     </div>
   )
 }
@@ -676,7 +716,6 @@ function GlowPanel({ selected, part, onAdd, setPart }: {
 }
 
 // ------------------------------------------------------------------ ANEXOS
-const GTA_BONES = ['WAPSupp', 'WAPScop', 'WAPFlshLasr', 'WAPClip', 'WAPGrip', 'WAPScop_2', 'WAPSupp_2', 'WAPClip_2', 'gun_root', 'gun_muzzle']
 
 function AttachPanel({ project, update, place, setPreview }: {
   project: Project
