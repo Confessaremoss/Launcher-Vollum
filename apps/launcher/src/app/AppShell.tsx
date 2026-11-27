@@ -131,10 +131,8 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
               </main>
             ) : null}
             {route === 'overview' ? (
-              <main className="relative h-full overflow-y-auto p-4">
-                                <div className="relative">
-                  <Overview key={refresh} onSessionLost={onSessionLost} onLicenses={() => setRoute('licenses')} onAnimator={() => setRoute('animator')} />
-                </div>
+              <main className="relative flex h-full flex-col overflow-y-auto p-4">
+                <Overview key={refresh} onSessionLost={onSessionLost} onLicenses={() => setRoute('licenses')} onOpen={setRoute} />
               </main>
             ) : null}
             {route === 'clothing' ? <ClothingModule /> : null}

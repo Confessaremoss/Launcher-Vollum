@@ -1,88 +1,175 @@
+// Hub inicial: acesso rápido às ferramentas, projetos recentes e o estado do ambiente.
+import { useState } from 'react'
 import { api } from '../api'
-import { Badge, Button, Card, ErrorText } from '../ui'
+import { Badge, Button, ErrorText } from '../ui'
 import { useLoad } from '../useLoad'
+import { projectStore } from '../animator/store'
+import type { Project } from '../animator/types'
+import type { AppRoute } from '../app/moduleRegistry'
+import { listRecent, removeRecent, type RecentProject } from '../app/recent'
+import { WORKSPACE_DIR, getGtaPath, looksLikeGtaPath, setGtaPath } from '../app/environment'
 
-const CHANGELOG = [
-  { version: '0.5.0', notes: ['Texture & Shader Lab: trocar e ajustar texturas e materiais, textura animada, exportar PNG', 'Anexos: supressor, mira, lanterna... com .ydr/.ytd viram componentes da arma', 'Rastro com grossura ajustável, imagens novas (sem emoji) e painel mais limpo'] },
-  { version: '0.4.0', notes: ['Exportar arma: resource addon pronto (.zip) com metas, efeitos e inventário', 'Abrir .fbx e .obj além de .glb', 'Aba Meta & Inventory com os arquivos gerados'] },
-  { version: '0.3.1', notes: ['Abertura animada do VELLUM', 'Dashboard e instalador com o visual novo'] },
-  { version: '0.3.0', notes: ['Gun Animator: abrir arma .glb em 3D, animar peças (10 movimentos), brilho por peça', 'Efeitos com prévia: imagens flutuantes, rastro de luz e traçantes', 'Aba Arma com os dados do weapons.meta; visual novo igual ao site'] },
-  { version: '0.2.0', notes: ['Licenças por PC (HWID): resgatar key e ativar neste computador', 'Nova identidade visual (preto, bordô e bege)'] },
-  { version: '0.1.0', notes: ['Login pelo navegador com aprovação do computador', 'Plano, add-ons e dispositivos', 'Abas do estúdio reservadas'] },
+type QuickTool = { route: AppRoute; group: string; name: string; text: string; keys?: string; soon?: boolean }
+
+const TOOLS: QuickTool[] = [
+  { route: 'animator', group: 'Armas', name: 'Gun Animator', text: 'Abrir .ydr/.glb, animar peças, efeitos e exportar o add-on.', keys: 'Ctrl 1' },
+  { route: 'texture', group: 'Armas', name: 'Texturas', text: 'Trocar e ajustar texturas e materiais da arma.', keys: 'Ctrl 3' },
+  { route: 'meta', group: 'Armas', name: 'Meta & Inventory', text: 'Arquivos .meta e item de inventário gerados.', keys: 'Ctrl 4' },
+  { route: 'asset-explorer', group: 'Roupas', name: 'VELLUM Explorer', text: 'Navegar no GTA V, .rpf e dumps.', keys: 'Ctrl 5', soon: true },
+  { route: 'clothing', group: 'Roupas', name: 'Cloth Studio', text: 'Montar coleções de roupa para FiveM.', keys: 'Ctrl 6' },
+  { route: 'vault', group: 'Nuvem', name: 'Cloud Vault', text: 'Backup de projetos e packs.', soon: true },
 ]
 
-/** Dashboard: boas-vindas, plano deste PC, atalhos para o estúdio e novidades. */
-export function Overview({ onSessionLost, onLicenses, onAnimator }: { onSessionLost: () => void; onLicenses: () => void; onAnimator: () => void }) {
+const NEWS = [
+  { version: '0.7.2', notes: ['Timeline de keyframes: posição, rotação e escala por peça ou anexo, Play/Pause/Loop, FPS, Linear ou Ease-in-out'] },
+  { version: '0.7.1', notes: ['Hub inicial com acesso rápido, projetos recentes e status do ambiente', 'Edit Mode: a câmera só gira com Alt; o clique fica para os vértices', 'Anexos aceitam modelo 3D .ydr, além de .glb, .gltf, .obj e .fbx'] },
+  { version: '0.7.0', notes: ['Menu por categorias (Armas, Roupas) com atalhos', 'Visual mais limpo, sem brilhos e gradientes'] },
+]
+
+function when(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost: () => void; onLicenses: () => void; onOpen: (route: AppRoute) => void }) {
   const { data: me, error } = useLoad(api.me, onSessionLost)
+  const [recent, setRecent] = useState<RecentProject[]>(listRecent)
+  const [gta, setGta] = useState(getGtaPath)
+  const [editingGta, setEditingGta] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const openRecent = (r: RecentProject) => {
+    if (!r.body) {
+      setNotice(`"${r.name}" é grande demais para guardar aqui. Abra o arquivo pelo botão "Abrir projeto".`)
+      onOpen(r.route)
+      return
+    }
+    try {
+      const p = JSON.parse(r.body) as Project
+      if (r.tool === 'animator') projectStore.set(p)
+      onOpen(r.route)
+    } catch {
+      setNotice(`Não foi possível ler "${r.name}". Ele foi tirado da lista.`)
+      removeRecent(r.id)
+      setRecent(listRecent())
+    }
+  }
+
+  const saveGta = (value: string) => {
+    setGtaPath(value)
+    setGta(getGtaPath())
+    setEditingGta(false)
+  }
+
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
-      <section className="relative overflow-hidden rounded-sm border border-sand/10 border-l-2 border-l-wine bg-[#070707] p-6">
-        <div className="relative flex flex-wrap items-end justify-between gap-6">
-          <div className="flex flex-col gap-3">
-            <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.24em] text-sand/60"><span aria-hidden="true" className="h-px w-6 bg-wine" />Início</p>
-            <h1 className="text-4xl font-black tracking-[-0.02em] text-sand">{me ? 'Bem-vindo de volta.' : 'Carregando…'}</h1>
-            <p className="text-sm text-ink/60">{me ? `${me.email} · ${me.device.name || 'este PC'}` : ' '}</p>
-          </div>
-          <div className="flex gap-2">
-            <Button onClick={onAnimator}>Abrir Gun Animator</Button>
-            <Button variant="ghost" onClick={() => void api.openSite('/painel')}>Painel no site</Button>
-          </div>
+    <div className="flex min-h-full flex-col">
+      <header className="flex items-end justify-between gap-6 border-b border-sand/10 pb-4">
+        <div className="flex flex-col gap-1">
+          <p className="font-mono text-[10.5px] uppercase tracking-[0.28em] text-sand/45">VELLUM · Hub</p>
+          <h1 className="text-xl font-semibold tracking-tight text-sand">{me ? me.email : 'Carregando…'}</h1>
         </div>
-      </section>
+        <div className="flex items-center gap-2">
+          {me ? <Badge tone={me.plan === 'free' ? 'muted' : 'wine'}>{me.plan}</Badge> : null}
+          {me?.plan === 'free' ? <Button onClick={onLicenses}>Ativar licença</Button> : null}
+          <Button variant="ghost" onClick={() => void api.openSite('/painel')}>Painel no site</Button>
+        </div>
+      </header>
       <ErrorText>{error}</ErrorText>
-      {me && (
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card className="flex flex-col gap-2">
-            <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Plano neste PC</p>
-            <p className="text-4xl font-black tracking-[0.18em] text-sand" data-testid="plan">{me.plan.toUpperCase()}</p>
-            {me.plan === 'free' ? (
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button onClick={onLicenses}>Ativar licença</Button>
-                <Button variant="ghost" onClick={() => void api.openSite('/precos')}>Planos</Button>
+      {notice ? <p role="status" className="mt-3 border-l-2 border-wine bg-wine/10 px-3 py-2 text-xs text-sand/80">{notice}</p> : null}
+
+      <div className="grid flex-1 gap-6 py-5 lg:grid-cols-[1.4fr_1fr]">
+        <section aria-labelledby="hub-tools" className="flex flex-col gap-2">
+          <h2 id="hub-tools" className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/50">Acesso rápido</h2>
+          <div className="grid gap-px border border-sand/10 bg-sand/10 sm:grid-cols-2">
+            {TOOLS.map((t) => (
+              <button
+                key={t.route}
+                type="button"
+                disabled={t.soon && t.route === 'vault'}
+                onClick={() => onOpen(t.route)}
+                className="group flex min-h-24 flex-col gap-1.5 bg-black p-3 text-left transition-colors hover:bg-[#0d0507] disabled:cursor-default disabled:hover:bg-black"
+              >
+                <span className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-sand/35">
+                  {t.group}
+                  {t.soon ? <span className="text-sand/30">em breve</span> : t.keys ? <kbd className="text-sand/30 group-hover:text-sand/60">{t.keys}</kbd> : null}
+                </span>
+                <span className="flex items-center gap-2 text-sm font-medium text-sand">
+                  <span aria-hidden="true" className="h-3 w-px bg-wine transition-all group-hover:w-1 group-disabled:bg-sand/20" />
+                  {t.name}
+                </span>
+                <span className="text-xs leading-relaxed text-sand/50">{t.text}</span>
+              </button>
+            ))}
+          </div>
+
+          <h2 className="mt-4 font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/50">Novidades</h2>
+          <div className="flex flex-col border border-sand/10">
+            {NEWS.map((n) => (
+              <div key={n.version} className="flex gap-4 border-b border-sand/10 px-3 py-2.5 last:border-0">
+                <span className="w-12 shrink-0 font-mono text-xs text-sand/60">{n.version}</span>
+                <ul className="flex flex-col gap-1 text-xs text-sand/65">
+                  {n.notes.map((x) => <li key={x}>{x}</li>)}
+                </ul>
               </div>
-            ) : <div><Badge>Licença ativa</Badge></div>}
-          </Card>
-          <Card className="flex flex-col gap-2">
-            <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Segurança</p>
-            <p className="text-lg font-semibold text-sand">{me.mfaEnabled ? 'Verificação em 2 etapas ativa' : '2FA desativado'}</p>
-            {!me.mfaEnabled ? <Button variant="ghost" className="mt-auto w-fit" onClick={() => void api.openSite('/painel/seguranca')}>Ativar no site</Button> : <p className="text-sm text-ink/50">Sua conta e sua licença estão protegidas.</p>}
-          </Card>
-          <Card className="flex flex-col gap-2">
-            <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Add-ons</p>
-            <p className="text-lg font-semibold text-sand">{me.addons.length ? me.addons.join(', ') : 'Nenhum'}</p>
-            <p className="text-sm text-ink/50">Pacotes extras de efeitos aparecem aqui.</p>
-          </Card>
-        </div>
-      )}
-      <div className="grid gap-4 md:grid-cols-[1.3fr_1fr]">
-        <Card className="flex flex-col gap-4">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Ferramentas</p>
-          {[
-            ['01', 'Gun Animator', 'Disponível', true],
-            ['02', 'Texture & Shader Lab', 'Disponível', true],
-            ['03', 'Meta & Inventory', 'Disponível', true],
-            ['04', 'Cloud Vault', 'Em breve', false],
-            ['05', 'Texturas de roupa', 'Em breve', false],
-            ['06', 'Texturas de tatuagem', 'Em breve', false],
-          ].map(([n, name, st, ok]) => (
-            <div key={String(n)} className="flex items-center justify-between border-b border-sand/10 pb-3 last:border-0 last:pb-0">
-              <div className="flex items-baseline gap-3"><span className="font-mono text-xs text-wine brightness-150">{n}</span><span className="text-sand">{name}</span></div>
-              <Badge tone={ok ? 'wine' : 'muted'}>{st}</Badge>
-            </div>
-          ))}
-        </Card>
-        <Card className="flex flex-col gap-3">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Novidades</p>
-          {CHANGELOG.slice(0, 3).map((c) => (
-            <div key={c.version}>
-              <p className="font-mono text-sm text-sand">v{c.version}</p>
-              <ul className="mt-1 flex flex-col gap-1 text-sm text-ink/65">
-                {c.notes.map((n) => <li key={n} className="flex gap-2"><span className="text-wine brightness-150">◆</span>{n}</li>)}
-              </ul>
-            </div>
-          ))}
-        </Card>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="hub-recent" className="flex flex-col gap-2">
+          <h2 id="hub-recent" className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/50">Projetos recentes</h2>
+          <div className="flex flex-col border border-sand/10">
+            {recent.length === 0 ? (
+              <p className="px-3 py-6 text-xs text-sand/40">Nenhum projeto ainda. Salve um projeto no Gun Animator (Ctrl+S) e ele aparece aqui.</p>
+            ) : recent.map((r) => (
+              <div key={r.id} className="group flex items-center gap-3 border-b border-sand/10 px-3 py-2 last:border-0 hover:bg-sand/[0.03]">
+                <span aria-hidden="true" className="size-1.5 bg-wine" />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-mono text-xs text-sand">{r.name}</span>
+                  <span className="text-[11px] text-sand/40">{r.tool === 'animator' ? 'Gun Animator' : 'Cloth Studio'} · {when(r.savedAt)}</span>
+                </div>
+                <button type="button" onClick={() => openRecent(r)} className="h-7 border border-sand/20 px-2.5 text-[11px] text-sand hover:border-wine hover:bg-wine/20">Abrir</button>
+                <button
+                  type="button"
+                  aria-label={`Tirar ${r.name} da lista`}
+                  onClick={() => { removeRecent(r.id); setRecent(listRecent()) }}
+                  className="h-7 px-1.5 text-[11px] text-sand/30 opacity-0 hover:text-sand group-hover:opacity-100 focus:opacity-100"
+                >
+                  tirar
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
+
+      <footer aria-label="Status do ambiente" className="-mx-4 -mb-4 mt-auto flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-sand/10 bg-[#070707] px-4 py-1.5 font-mono text-[11px] text-sand/50">
+        <span className="flex items-center gap-2">
+          <span aria-hidden="true" className={`size-1.5 ${gta ? 'bg-sand/70' : 'bg-wine'}`} />
+          GTA V:
+          {editingGta ? (
+            <form onSubmit={(e) => { e.preventDefault(); saveGta(new FormData(e.currentTarget).get('gta')?.toString() ?? '') }} className="flex items-center gap-1">
+              <input
+                name="gta"
+                defaultValue={gta}
+                autoFocus
+                placeholder="C:\Program Files\Rockstar Games\Grand Theft Auto V"
+                aria-label="Pasta do GTA V"
+                className="h-5 w-80 border border-sand/20 bg-black px-1.5 text-[11px] text-sand outline-none focus:border-wine"
+              />
+              <button type="submit" className="text-sand hover:text-sand">ok</button>
+              <button type="button" onClick={() => setEditingGta(false)} className="text-sand/40 hover:text-sand">cancelar</button>
+            </form>
+          ) : (
+            <button type="button" onClick={() => setEditingGta(true)} className="text-sand/80 underline-offset-2 hover:underline">
+              {gta ? gta : 'não configurado'}
+            </button>
+          )}
+          {gta && !looksLikeGtaPath(gta) ? <span className="text-champagne">caminho estranho</span> : null}
+        </span>
+        <span>Workspace: <span className="text-sand/80">{WORKSPACE_DIR}</span></span>
+        <span className="flex items-center gap-2"><span aria-hidden="true" className="size-1.5 bg-sand/20" />Cloud Vault: <span className="text-sand/80">ainda não disponível</span></span>
+        {me ? <span className="ml-auto">{me.device.name || 'este PC'}</span> : null}
+      </footer>
     </div>
   )
 }

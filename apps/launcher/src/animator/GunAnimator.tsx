@@ -5,7 +5,9 @@ import { Colors, Label, Num, Pick, Section, Segmented, Slider, SmallButton, Text
 import { Stage, type ModelInfo, type PreviewState, type RenderMode, type VertexEditState, type ViewOptions } from './engine'
 import { PICTURES, pictureThumb } from './pictures'
 import { ExportDialog } from './export/ExportDialog'
+import { TimelinePanel } from './TimelinePanel'
 import { attachmentFiles, modelStore, projectStore } from './store'
+import { pushRecent } from '../app/recent'
 import {
   ATTACHMENT_KINDS, BASE_WEAPONS, LOOP_MOTIONS, MOTION_LABEL, newAttachment, newEffect, newMotion,
   type Anchor, type Attachment, type AttachmentKind, type Effect, type EffectKind, type Motion, type PartConfig, type PivotPreset, type Project,
@@ -39,6 +41,13 @@ const RENDER_MODES: Array<[RenderMode, string]> = [
   ['material', 'Material'],
   ['bones', 'Ossos'],
 ]
+
+function saveProject(project: Project) {
+  const name = `${project.weapon.code.toLowerCase() || 'arma'}.vellum`
+  const body = JSON.stringify(project, null, 2)
+  download(name, body)
+  pushRecent({ name, tool: 'animator', route: 'animator', body })
+}
 
 export function GunAnimator({ active = true, focus = 'animate' }: { active?: boolean; focus?: 'animate' | 'weapon' }) {
   const host = useRef<HTMLDivElement>(null)
@@ -120,7 +129,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
       if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select'))) return
       if (e.key.toLowerCase() === 's') {
         e.preventDefault()
-        download(`${project.weapon.code.toLowerCase() || 'arma'}.vellum`, JSON.stringify(project, null, 2))
+        saveProject(project)
       } else if (stage.current?.isVertexEditMode() && e.key.toLowerCase() === 'z') {
         e.preventDefault()
         if (e.shiftKey) stage.current.redoVertices()
@@ -172,6 +181,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
       const p = JSON.parse(await file.text()) as Project
       if (p.version !== 1 || !p.weapon || !Array.isArray(p.parts) || !Array.isArray(p.effects)) throw new Error()
       setProject(p)
+      pushRecent({ name: file.name, tool: 'animator', route: 'animator', body: JSON.stringify(p) })
       if (p.model && p.model !== info?.name) setError(`Projeto aberto. Abra também a arma "${p.model}" para ver as animações nela.`)
     } catch {
       setError('Arquivo de projeto inválido.')
@@ -221,7 +231,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
         <div className="flex items-center gap-2">
           <FileButton label="Abrir arma" accept=".glb,.gltf,.fbx,.obj,.ydr,.ytd" onFile={openGun} />
           <FileButton label="Abrir projeto" accept=".vellum,.json" onFile={openProject} />
-          <SmallButton onClick={() => download(`${project.weapon.code.toLowerCase() || 'arma'}.vellum`, JSON.stringify(project, null, 2))}>Salvar · Ctrl+S</SmallButton>
+          <SmallButton onClick={() => saveProject(project)}>Salvar · Ctrl+S</SmallButton>
           <SmallButton onClick={() => void exportEditedModel()} disabled={!info}>Exportar GLB</SmallButton>
           <SmallButton tone="primary" onClick={() => setExporting(true)}>Exportar arma</SmallButton>
         </div>
@@ -307,6 +317,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
                 <SmallButton disabled={!vertexEditState.canUndo} onClick={() => stage.current?.undoVertices()}>Desfazer</SmallButton>
                 <SmallButton disabled={!vertexEditState.canRedo} onClick={() => stage.current?.redoVertices()}>Refazer</SmallButton>
                 <span className="text-xs text-ink/60">{vertexEditState.count} vértices</span>
+                <span className="text-[11px] text-sand/70"><kbd className="font-mono">Alt</kbd> + arrastar gira a câmera</span>
                 <span className="text-[11px] text-ink/45">As alterações da malha são salvas no GLB; o projeto .vellum mantém as configurações da arma.</span>
               </div>
             ) : null}
@@ -367,6 +378,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
           </div>
         </aside>
       </div>
+      <TimelinePanel project={project} update={update} stage={stage.current} parts={info?.parts ?? []} selected={selected} active={active} onNeedPart={addPart} />
     </div>
   )
 }
@@ -715,11 +727,23 @@ function AttachPanel({ project, update, place, setPreview }: {
             <div className="flex flex-wrap gap-2">
               <SmallButton onClick={() => place(a.id)}>◎ Posicionar no modelo</SmallButton>
               <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-sand/20 px-3 text-xs text-sand hover:border-sand/50" title="Para ver o anexo em 3D aqui no launcher">
-                {a.preview ? 'Trocar prévia 3D' : 'Prévia 3D (.glb/.fbx/.obj)'}
-                <input type="file" accept=".glb,.gltf,.fbx,.obj" className="hidden" onChange={async (e) => {
+                {a.preview ? 'Trocar modelo 3D' : 'Modelo 3D (.glb/.gltf/.obj/.fbx/.ydr)'}
+                <input type="file" accept=".glb,.gltf,.fbx,.obj,.ydr" className="hidden" onChange={async (e) => {
                   const f = e.target.files?.[0]
-                  if (f) { setPreview(a.id, { name: f.name, buffer: await f.arrayBuffer() }); set(a.id, (x) => ({ ...x, preview: f.name })) }
                   e.target.value = ''
+                  if (!f) return
+                  try {
+                    if (/\.ydr$/i.test(f.name)) {
+                      const glb = await api.ydrToGlb(new Uint8Array(await f.arrayBuffer()))
+                      const name = f.name.replace(/\.ydr$/i, '.glb')
+                      setPreview(a.id, { name, buffer: glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer })
+                    } else {
+                      setPreview(a.id, { name: f.name, buffer: await f.arrayBuffer() })
+                    }
+                    set(a.id, (x) => ({ ...x, preview: f.name }))
+                  } catch {
+                    set(a.id, (x) => ({ ...x, preview: null }))
+                  }
                 }} />
               </label>
             </div>

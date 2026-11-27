@@ -1,6 +1,8 @@
 // Modelo do projeto do Gun Animator (o que é salvo no arquivo .vellum).
 // Spec: docs/superpowers/specs/2026-11-25-gun-animator-referencia-blacksite.md
 
+import type { Timeline } from './timeline'
+
 export type Axis = 'x' | 'y' | 'z'
 export type Vec3 = [number, number, number]
 
@@ -176,6 +178,8 @@ export type Project = {
   weapon: WeaponConfig
   attachments?: Attachment[]
   materials?: MaterialOverride[]
+  /** Animação por keyframes (timeline). */
+  timeline?: Timeline
 }
 
 export const BASE_WEAPONS = [
