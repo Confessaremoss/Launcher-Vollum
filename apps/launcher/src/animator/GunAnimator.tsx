@@ -5,6 +5,7 @@ import { Colors, Label, Num, Pick, Section, Segmented, Slider, SmallButton, Text
 import { Stage, type ModelInfo, type PreviewState, type RenderMode, type VertexEditState, type ViewOptions } from './engine'
 import { PICTURES, pictureThumb } from './pictures'
 import { ExportDialog } from './export/ExportDialog'
+import { TimelinePanel } from './TimelinePanel'
 import { attachmentFiles, modelStore, projectStore } from './store'
 import { pushRecent } from '../app/recent'
 import {
@@ -316,6 +317,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
                 <SmallButton disabled={!vertexEditState.canUndo} onClick={() => stage.current?.undoVertices()}>Desfazer</SmallButton>
                 <SmallButton disabled={!vertexEditState.canRedo} onClick={() => stage.current?.redoVertices()}>Refazer</SmallButton>
                 <span className="text-xs text-ink/60">{vertexEditState.count} vértices</span>
+                <span className="text-[11px] text-sand/70"><kbd className="font-mono">Alt</kbd> + arrastar gira a câmera</span>
                 <span className="text-[11px] text-ink/45">As alterações da malha são salvas no GLB; o projeto .vellum mantém as configurações da arma.</span>
               </div>
             ) : null}
@@ -376,6 +378,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
           </div>
         </aside>
       </div>
+      <TimelinePanel project={project} update={update} stage={stage.current} parts={info?.parts ?? []} selected={selected} active={active} onNeedPart={addPart} />
     </div>
   )
 }

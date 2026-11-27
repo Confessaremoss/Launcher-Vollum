@@ -21,6 +21,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.7.2', notes: ['Timeline de keyframes: posição, rotação e escala por peça ou anexo, Play/Pause/Loop, FPS, Linear ou Ease-in-out'] },
   { version: '0.7.1', notes: ['Hub inicial com acesso rápido, projetos recentes e status do ambiente', 'Edit Mode: a câmera só gira com Alt; o clique fica para os vértices', 'Anexos aceitam modelo 3D .ydr, além de .glb, .gltf, .obj e .fbx'] },
   { version: '0.7.0', notes: ['Menu por categorias (Armas, Roupas) com atalhos', 'Visual mais limpo, sem brilhos e gradientes'] },
 ]

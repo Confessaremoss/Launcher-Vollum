@@ -13,6 +13,7 @@ import type { Anchor, Attachment, Axis, Effect, MaterialOverride, Motion, PartCo
 import { applyVertexCommand, VertexHistory, type VertexChange, type VertexPosition } from '../scene/vertexHistory'
 import { indicesInRect, nearestTriangleVertex } from '../scene/vertexSelection'
 import { exportGlb as serializeGlb } from './exportGlb'
+import { sampleTrack } from '../../animator/timeline'
 
 export type ModelInfo = { name: string; triangles: number; materials: number; parts: string[]; materialNames: string[] }
 export type PreviewState = 'idle' | 'walk' | 'sprint' | 'turn' | 'aim' | 'fire' | 'reload' | 'jolt'
@@ -84,6 +85,8 @@ export class Stage {
   private attachPreviews = new Map<string, THREE.Object3D>()
   private texCache = new Map<string, THREE.Texture>()
   private scrolling: Array<{ tex: THREE.Texture; u: number; v: number }> = []
+  private timelineFrame: number | null = null
+  private timelineTouched = new Set<string>()
   placing = false
   onPick: PickHandler = () => {}
   onVertexEditChange: (state: VertexEditState) => void = () => {}
@@ -972,6 +975,7 @@ export class Stage {
     this.recoil = Math.max(0, this.recoil - dt * 9)
     this.applySway(t)
     this.animateParts(dt)
+    this.applyTimeline()
     this.root.updateMatrixWorld(true)
     this.updateEffects(dt, t)
     this.updateVertexHelperMatrices()
@@ -1019,6 +1023,44 @@ export class Stage {
       }
       default:
         break
+    }
+  }
+
+  /** Quadro da timeline a mostrar; null desliga as chaves (só os movimentos em loop). */
+  setTimelineFrame(frame: number | null) {
+    this.timelineFrame = frame
+  }
+
+  private applyTimeline() {
+    const tl = this.project?.timeline
+    for (const pv of this.pivots.values()) pv.group.scale.set(1, 1, 1)
+    // Anexos tocados pela timeline voltam ao lugar original antes de aplicar o quadro.
+    for (const id of this.timelineTouched) {
+      const a = this.project?.attachments?.find((x) => x.id === id)
+      const o = this.attachObjs.get(id)?.obj
+      if (a && o) { o.position.set(...a.at); o.quaternion.identity(); o.scale.set(1, 1, 1) }
+    }
+    this.timelineTouched.clear()
+    if (!tl || this.timelineFrame === null) return
+    for (const track of tl.tracks) {
+      const pose = sampleTrack(track.keys, this.timelineFrame)
+      if (!pose) continue
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(deg(pose.rot[0]), deg(pose.rot[1]), deg(pose.rot[2])))
+      if (track.target.startsWith('part:')) {
+        const g = this.pivots.get(track.target.slice(5))?.group
+        if (!g) continue
+        g.position.add(new THREE.Vector3(...pose.pos))
+        g.quaternion.multiply(q)
+        g.scale.set(...pose.scale)
+      } else if (track.target.startsWith('attach:')) {
+        const id = track.target.slice(7)
+        const o = this.attachObjs.get(id)?.obj
+        if (!o) continue
+        o.position.add(new THREE.Vector3(...pose.pos))
+        o.quaternion.copy(q)
+        o.scale.set(...pose.scale)
+        this.timelineTouched.add(id)
+      }
     }
   }
 
