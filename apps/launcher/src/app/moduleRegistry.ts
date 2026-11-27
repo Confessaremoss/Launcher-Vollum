@@ -37,9 +37,9 @@ export const CATEGORIES: NavCategory[] = [
     ],
   },
   {
-    id: 'projetos',
-    label: 'Projetos',
-    tools: [{ route: 'vault', label: 'Cloud Vault', soon: true }],
+    id: 'vault',
+    label: 'Cloud Vault',
+    tools: [{ route: 'vault', label: 'Meus arquivos', soon: true }],
   },
 ]
 
