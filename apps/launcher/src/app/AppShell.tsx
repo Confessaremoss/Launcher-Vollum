@@ -4,7 +4,7 @@ import { Devices } from '../screens/Devices'
 import { Licenses } from '../screens/Licenses'
 import { MetaInventory } from '../screens/MetaInventory'
 import { Overview } from '../screens/Overview'
-import { Studio } from '../screens/Studio'
+import { VaultModule } from '../modules/vault/VaultModule'
 import { TextureLab } from '../screens/TextureLab'
 import { AssetExplorerModule } from '../modules/asset-explorer/AssetExplorerModule'
 import { ClothingModule } from '../modules/clothing/ClothingModule'
@@ -137,7 +137,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
             ) : null}
             {route === 'clothing' ? <ClothingModule /> : null}
             {route === 'asset-explorer' ? <AssetExplorerModule /> : null}
-            {route === 'vault' ? <main className="h-full overflow-y-auto p-4"><Studio tab="vault" /></main> : null}
+            {route === 'vault' ? <VaultModule onOpen={setRoute} /> : null}
             {route === 'account' ? <main className="h-full overflow-y-auto p-4"><Account onSessionLost={onSessionLost} /></main> : null}
             {route === 'licenses' ? (
               <main className="h-full overflow-y-auto p-4">

@@ -15,12 +15,13 @@ const TOOLS: QuickTool[] = [
   { route: 'animator', group: 'Armas', name: 'Gun Animator', text: 'Abrir .ydr/.glb, animar peças, efeitos e exportar o add-on.', keys: 'Ctrl 1' },
   { route: 'texture', group: 'Armas', name: 'Texturas', text: 'Trocar e ajustar texturas e materiais da arma.', keys: 'Ctrl 3' },
   { route: 'meta', group: 'Armas', name: 'Meta & Inventory', text: 'Arquivos .meta e item de inventário gerados.', keys: 'Ctrl 4' },
-  { route: 'asset-explorer', group: 'Roupas', name: 'VELLUM Explorer', text: 'Navegar no GTA V, .rpf e dumps.', keys: 'Ctrl 5', soon: true },
+  { route: 'asset-explorer', group: 'Roupas', name: 'VELLUM Explorer', text: 'Navegar no GTA V, .rpf e dumps; catálogo das roupas base.', keys: 'Ctrl 5' },
   { route: 'clothing', group: 'Roupas', name: 'Cloth Studio', text: 'Montar coleções de roupa para FiveM.', keys: 'Ctrl 6' },
-  { route: 'vault', group: 'Nuvem', name: 'Cloud Vault', text: 'Backup de projetos e packs.', soon: true },
+  { route: 'vault', group: 'Vault', name: 'Cloud Vault', text: 'Guardar e restaurar projetos, texturas e packs.', keys: 'Ctrl 7' },
 ]
 
 const NEWS = [
+  { version: '0.9.0', notes: ['VELLUM Explorer: pastas, .rpf com as chaves do seu GTA5.exe, prévia 3D de .ydd/.ydr, texturas do .ytd, catálogo das roupas base, export .ydd/.ytd + .obj + UV', 'Cloth Studio: peças por gênero e slot, variações, Ctrl+J, print PNG, UV, edição de textura com live-sync, projeto e export add-on', 'Cloud Vault local: upload, busca, filtros, baixar, restaurar e excluir'] },
   { version: '0.8.0', notes: ['Timeline exportada: anexos animados viram objetos presos à arma no client.lua', 'Gizmo G/R/S nos anexos, gravando chave ao soltar', 'Outliner: arma, ossos, peças e anexos (renomear, ocultar, vincular ao osso)'] },
   { version: '0.7.2', notes: ['Timeline de keyframes: posição, rotação e escala por peça ou anexo, Play/Pause/Loop, FPS, Linear ou Ease-in-out'] },
   { version: '0.7.1', notes: ['Hub inicial com acesso rápido, projetos recentes e status do ambiente', 'Edit Mode: a câmera só gira com Alt; o clique fica para os vértices', 'Anexos aceitam modelo 3D .ydr, além de .glb, .gltf, .obj e .fbx'] },
@@ -86,7 +87,7 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
               <button
                 key={t.route}
                 type="button"
-                disabled={t.soon && t.route === 'vault'}
+                disabled={t.soon}
                 onClick={() => onOpen(t.route)}
                 className="group flex min-h-24 flex-col gap-1.5 bg-black p-3 text-left transition-colors hover:bg-[#0d0507] disabled:cursor-default disabled:hover:bg-black"
               >
@@ -168,7 +169,7 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
           {gta && !looksLikeGtaPath(gta) ? <span className="text-champagne">caminho estranho</span> : null}
         </span>
         <span>Workspace: <span className="text-sand/80">{WORKSPACE_DIR}</span></span>
-        <span className="flex items-center gap-2"><span aria-hidden="true" className="size-1.5 bg-sand/20" />Cloud Vault: <span className="text-sand/80">ainda não disponível</span></span>
+        <span className="flex items-center gap-2"><span aria-hidden="true" className="size-1.5 bg-sand/20" />Cloud Vault: <span className="text-sand/80">local neste PC</span></span>
         {me ? <span className="ml-auto">{me.device.name || 'este PC'}</span> : null}
       </footer>
     </div>

@@ -193,10 +193,32 @@ pub fn ytd_texture(ytd: &[u8], index: usize, dds: bool) -> Result<Vec<u8>, ApiEr
     if dds {
         return Ok(tex.to_dds());
     }
-    let rgba = to_rgba_image(std::slice::from_ref(tex)).map_err(|_| err("rage_parse"))?;
+    let rgba = to_rgba_image(tex).map_err(|_| err("rage_parse"))?;
     let (w, h) = (rgba.width(), rgba.height());
     let img = image::RgbaImage::from_raw(w, h, rgba.into_raw()).ok_or_else(|| err("rage_parse"))?;
     let mut out = std::io::Cursor::new(Vec::new());
     img.write_to(&mut out, image::ImageFormat::Png).map_err(|_| err("rage_parse"))?;
     Ok(out.into_inner())
+}
+
+/// Grava a textura em Downloads\VELLUM\editar e abre no editor padrão de PNG (ex.: Photoshop).
+pub fn open_for_edit(name: &str, png: &[u8]) -> Result<String, ApiError> {
+    let clean: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')).take(80).collect();
+    if clean.is_empty() || png.is_empty() || png.len() > 128 * 1024 * 1024 {
+        return Err(err("export_invalido"));
+    }
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).ok_or_else(|| err("export_pasta"))?;
+    let dir = home.join("Downloads").join("VELLUM").join("editar");
+    std::fs::create_dir_all(&dir).map_err(|_| err("export_pasta"))?;
+    let path = dir.join(format!("{clean}.png"));
+    std::fs::write(&path, png).map_err(|_| err("export_pasta"))?;
+    let _ = open::that_detached(&path);
+    Ok(path.display().to_string())
+}
+
+/// Data de modificação (ms) para o live-sync perceber o Ctrl+S do editor externo.
+pub fn modified_ms(path: &str) -> Result<u64, ApiError> {
+    let meta = std::fs::metadata(path).map_err(|_| err("explorer_arquivo"))?;
+    let t = meta.modified().map_err(|_| err("explorer_arquivo"))?;
+    Ok(t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0))
 }

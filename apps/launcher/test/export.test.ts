@@ -86,3 +86,10 @@ test('timeline vira objeto animado no client.lua e sai da lista de componentes',
   assert.match(out, /f = 24, p = vec3\(0, 0, 0\.1\)/)
   assert.match(out, /local COMPONENTS = \{  \}/)
 })
+
+test('unzip lê o que o zip grava', async () => {
+  const { unzip } = await import('../src/animator/export/zip.ts')
+  const files = unzip(zip([{ path: 'a/b.txt', data: 'oi' }, { path: 'c.bin', data: new Uint8Array([1, 2, 3]) }]))
+  assert.equal(new TextDecoder().decode(files.get('a/b.txt')), 'oi')
+  assert.deepEqual([...files.get('c.bin')!], [1, 2, 3])
+})

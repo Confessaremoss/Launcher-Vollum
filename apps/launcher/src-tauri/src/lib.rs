@@ -421,6 +421,20 @@ fn explorer_catalog_dir(app: tauri::AppHandle) -> CmdResult<String> {
 }
 
 #[tauri::command]
+fn edit_texture_open(request: tauri::ipc::Request<'_>) -> CmdResult<String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("export_invalido"));
+    };
+    let name = request.headers().get("x-file-name").and_then(|v| v.to_str().ok()).unwrap_or("textura");
+    explorer::open_for_edit(name, bytes)
+}
+
+#[tauri::command]
+fn file_modified(path: String) -> CmdResult<u64> {
+    explorer::modified_ms(&path)
+}
+
+#[tauri::command]
 fn ytd_info(request: tauri::ipc::Request<'_>) -> CmdResult<Vec<explorer::TextureInfo>> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err(ApiError::local("rage_invalido"));
@@ -506,6 +520,8 @@ pub fn run() {
             explorer_catalog_dir,
             ytd_info,
             ytd_texture,
+            edit_texture_open,
+            file_modified,
             logout
         ])
         .run(tauri::generate_context!())
