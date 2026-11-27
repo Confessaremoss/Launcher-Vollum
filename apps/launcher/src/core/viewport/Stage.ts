@@ -59,6 +59,8 @@ export class Stage {
   private editable = false
   private renderMode: RenderMode = 'material'
   private vertexGizmo: TransformControls
+  private objectGizmo: TransformControls
+  private gizmoTarget: string | null = null
   private vertexProxy = new THREE.Object3D()
   private transformSnapshot: Array<{ mesh: THREE.Mesh; index: number; before: VertexPosition; world: THREE.Vector3 }> | null = null
   private transformStart: THREE.Matrix4 | null = null
@@ -89,6 +91,8 @@ export class Stage {
   private timelineTouched = new Set<string>()
   placing = false
   onPick: PickHandler = () => {}
+  /** Gizmo de objeto soltou: pose do anexo relativa ao ponto de encaixe (graus). */
+  onAttachmentPose: (id: string, pose: { pos: Vec3; rot: Vec3; scale: Vec3 }) => void = () => {}
   onVertexEditChange: (state: VertexEditState) => void = () => {}
 
   constructor(private host: HTMLElement) {
@@ -130,6 +134,13 @@ export class Stage {
     })
     this.vertexGizmo.addEventListener('objectChange', this.previewVertexTransform)
     this.scene.add(this.vertexGizmo.getHelper(), this.vertexProxy)
+    this.objectGizmo = new TransformControls(this.camera, this.renderer.domElement)
+    this.objectGizmo.enabled = false
+    this.objectGizmo.addEventListener('dragging-changed', (event) => {
+      this.controls.enabled = !event.value
+      if (!event.value) this.emitAttachmentPose()
+    })
+    this.scene.add(this.objectGizmo.getHelper())
     this.selectionBox = document.createElement('div')
     this.selectionBox.className = 'pointer-events-none absolute hidden border border-sand bg-sand/10'
     this.selectionBox.style.zIndex = '10'
@@ -148,6 +159,8 @@ export class Stage {
     this.controls.dispose()
     this.vertexGizmo.detach()
     this.vertexGizmo.dispose()
+    this.objectGizmo.detach()
+    this.objectGizmo.dispose()
     this.clearVertexHelpers()
     this.clearBones()
     this.renderer.dispose()
@@ -273,6 +286,13 @@ export class Stage {
     this.renderMode = mode
     this.applyMaterials()
     this.syncBones()
+  }
+
+  /** Nomes dos ossos do modelo aberto (glTF com esqueleto). */
+  boneNames(): string[] {
+    const out: string[] = []
+    this.model?.traverse((o) => { if ((o as THREE.Bone).isBone) out.push(o.name || '(sem nome)') })
+    return out
   }
 
   hasRigging() {
@@ -839,7 +859,7 @@ export class Stage {
   private syncAttachments(list: Attachment[]) {
     if (!this.model) return
     const ids = new Set(list.map((a) => a.id))
-    for (const [id, a] of this.attachObjs) if (!ids.has(id)) { a.obj.removeFromParent(); this.attachObjs.delete(id) }
+    for (const [id, a] of this.attachObjs) if (!ids.has(id)) { if (id === this.gizmoTarget) this.setAttachmentGizmo(null); a.obj.removeFromParent(); this.attachObjs.delete(id) }
     for (const a of list) {
       const preview = this.attachPreviews.get(a.id)
       const key = `${preview ? preview.uuid : 'marker'}|${a.at.join(',')}`
@@ -851,6 +871,7 @@ export class Stage {
       obj.name = `attach:${a.id}`
       this.model.add(obj)
       this.attachObjs.set(a.id, { obj, key })
+      if (a.id === this.gizmoTarget) this.objectGizmo.attach(obj)
     }
   }
 
@@ -908,7 +929,7 @@ export class Stage {
     const el = this.renderer.domElement
     let down: { x: number; y: number; shift: boolean; ctrl: boolean } | null = null
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || this.vertexGizmo.axis) return
+      if (e.button !== 0 || this.vertexGizmo.axis || this.objectGizmo.axis) return
       // Alt + esquerdo ainda permite orbit no Edit Mode.
       if (this.vertexEditMode && !e.altKey) {
         this.controls.enabled = false
@@ -933,7 +954,7 @@ export class Stage {
       down = null
       this.selectionBox.classList.add('hidden')
       if (this.vertexEditMode && !this.vertexGizmo.dragging) this.controls.enabled = true
-      if (this.vertexGizmo.dragging) return
+      if (this.vertexGizmo.dragging || this.objectGizmo.dragging) return
       const additive = start.shift || start.ctrl || e.shiftKey || e.ctrlKey
       if (this.vertexEditMode && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) {
         this.selectVerticesInBox(start, { x: e.clientX, y: e.clientY }, additive)
@@ -1026,6 +1047,40 @@ export class Stage {
     }
   }
 
+  /** Prende o gizmo (G mover, R girar, S escalar) no anexo; null solta. */
+  setAttachmentGizmo(id: string | null, mode: TransformControlsMode = 'translate') {
+    this.gizmoTarget = id
+    const obj = id ? this.attachObjs.get(id)?.obj : undefined
+    if (!obj) {
+      this.objectGizmo.detach()
+      this.objectGizmo.enabled = false
+      return
+    }
+    this.objectGizmo.attach(obj)
+    this.objectGizmo.setMode(mode)
+    this.objectGizmo.setSpace('local')
+    this.objectGizmo.enabled = true
+  }
+
+  setAttachmentVisible(id: string, visible: boolean) {
+    const obj = this.attachObjs.get(id)?.obj
+    if (obj) obj.visible = visible
+  }
+
+  private emitAttachmentPose() {
+    const id = this.gizmoTarget
+    const a = id ? this.project?.attachments?.find((x) => x.id === id) : undefined
+    const obj = id ? this.attachObjs.get(id)?.obj : undefined
+    if (!id || !a || !obj) return
+    const r = obj.rotation
+    const rad = THREE.MathUtils.radToDeg
+    this.onAttachmentPose(id, {
+      pos: [obj.position.x - a.at[0], obj.position.y - a.at[1], obj.position.z - a.at[2]],
+      rot: [rad(r.x), rad(r.y), rad(r.z)],
+      scale: [obj.scale.x, obj.scale.y, obj.scale.z],
+    })
+  }
+
   /** Quadro da timeline a mostrar; null desliga as chaves (só os movimentos em loop). */
   setTimelineFrame(frame: number | null) {
     this.timelineFrame = frame
@@ -1038,7 +1093,7 @@ export class Stage {
     for (const id of this.timelineTouched) {
       const a = this.project?.attachments?.find((x) => x.id === id)
       const o = this.attachObjs.get(id)?.obj
-      if (a && o) { o.position.set(...a.at); o.quaternion.identity(); o.scale.set(1, 1, 1) }
+      if (a && o && !(this.objectGizmo.dragging && id === this.gizmoTarget)) { o.position.set(...a.at); o.quaternion.identity(); o.scale.set(1, 1, 1) }
     }
     this.timelineTouched.clear()
     if (!tl || this.timelineFrame === null) return
@@ -1055,7 +1110,7 @@ export class Stage {
       } else if (track.target.startsWith('attach:')) {
         const id = track.target.slice(7)
         const o = this.attachObjs.get(id)?.obj
-        if (!o) continue
+        if (!o || (this.objectGizmo.dragging && id === this.gizmoTarget)) continue
         o.position.add(new THREE.Vector3(...pose.pos))
         o.quaternion.copy(q)
         o.scale.set(...pose.scale)

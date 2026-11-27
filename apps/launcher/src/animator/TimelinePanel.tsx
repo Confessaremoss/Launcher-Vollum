@@ -7,7 +7,7 @@ import { REST, advance, newKey, newTimeline, removeKey, sampleTrack, setKey, typ
 
 type Target = { id: string; label: string }
 
-export function TimelinePanel({ project, update, stage, parts, selected, active, onNeedPart }: {
+export function TimelinePanel({ project, update, stage, parts, selected, selectedAttach, active, onNeedPart }: {
   project: Project
   update: (fn: (p: Project) => Project) => void
   stage: Stage | null
@@ -15,6 +15,8 @@ export function TimelinePanel({ project, update, stage, parts, selected, active,
   parts: string[]
   /** Malha selecionada no viewport. */
   selected: string | null
+  /** Anexo selecionado no Outliner (o gizmo grava a chave nele). */
+  selectedAttach: string | null
   active: boolean
   /** Uma peça precisa estar em "Peças animadas" para ter pivô. */
   onNeedPart: (mesh: string) => void
@@ -33,6 +35,9 @@ export function TimelinePanel({ project, update, stage, parts, selected, active,
   useEffect(() => {
     if (selected) setTarget(`part:${selected}`)
   }, [selected])
+  useEffect(() => {
+    if (selectedAttach) setTarget(`attach:${selectedAttach}`)
+  }, [selectedAttach])
   const current = target || targets[0]?.id || ''
   const track = tl.tracks.find((t) => t.target === current)
   const keyed = tl.tracks.some((t) => t.keys.length > 0)
@@ -75,6 +80,18 @@ export function TimelinePanel({ project, update, stage, parts, selected, active,
     })
 
   const at = Math.round(frame)
+  // Soltar o gizmo grava a chave do anexo no quadro atual.
+  useEffect(() => {
+    if (!stage) return
+    stage.onAttachmentPose = (id, pose) => {
+      setPlaying(false)
+      setTrackKeys(`attach:${id}`, (keys) => {
+        const ease = keys.find((k) => k.frame === Math.round(frameRef.current))?.ease ?? 'ease'
+        return setKey(keys, { ...newKey(Math.round(frameRef.current), pose), ease })
+      })
+    }
+    return () => { stage.onAttachmentPose = () => {} }
+  })
   const pose: Pose = (track && sampleTrack(track.keys, frame)) || REST
   const keyHere = track?.keys.find((k) => k.frame === at)
 

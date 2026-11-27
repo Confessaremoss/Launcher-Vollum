@@ -133,6 +133,9 @@ export const ATTACHMENT_KINDS = {
 } as const
 export type AttachmentKind = keyof typeof ATTACHMENT_KINDS
 
+/** Ossos de encaixe das armas do GTA V. */
+export const GTA_BONES = ['WAPSupp', 'WAPScop', 'WAPFlshLasr', 'WAPClip', 'WAPGrip', 'WAPScop_2', 'WAPSupp_2', 'WAPClip_2', 'gun_root', 'gun_muzzle']
+
 export type Attachment = {
   id: string
   name: string

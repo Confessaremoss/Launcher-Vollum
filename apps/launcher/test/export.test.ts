@@ -69,3 +69,20 @@ test('anexos viram componentes com osso, modelo e stream próprios', async () =>
   assert.match(weaponsMeta(p), /<Name>COMPONENT_G36_1<\/Name>/)
   assert.match(fx(p, false), /WEAPONCOMPONENTSINFO_FILE/)
 })
+
+test('timeline vira objeto animado no client.lua e sai da lista de componentes', async () => {
+  const { clientLua, timelineLua } = await import('../src/animator/export/resource.ts')
+  const { newAttachment } = await import('../src/animator/types.ts')
+  const { newKey } = await import('../src/animator/timeline.ts')
+  const p = newProject()
+  p.weapon.code = 'WEAPON_TESTE'
+  const a = newAttachment('suppressor')
+  p.attachments = [a]
+  assert.equal(timelineLua(p), '')
+  p.timeline = { fps: 24, frames: 48, loop: true, tracks: [{ target: `attach:${a.id}`, keys: [newKey(0), { ...newKey(24), pos: [0, 0.1, 0], ease: 'linear' }] }] }
+  const out = clientLua(p)
+  assert.match(out, /local TIMELINE = \{ fps = 24, frames = 48, loop = true \}/)
+  assert.match(out, /AttachEntityToEntity/)
+  assert.match(out, /f = 24, p = vec3\(0, 0, 0\.1\)/)
+  assert.match(out, /local COMPONENTS = \{  \}/)
+})

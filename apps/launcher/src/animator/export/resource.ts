@@ -1,5 +1,6 @@
 // Monta o resource FiveM (addon) a partir do projeto do Gun Animator.
 // Saída: fxmanifest.lua, meta/*.meta, client/vellum_fx.lua, fx/*.png, stream/*.ydr|ytd, LEIA-ME.txt.
+import type { Keyframe } from '../timeline'
 import type { Anchor, Attachment, Effect, Project, Vec3 } from '../types'
 
 export type StreamFile = { name: string; data: Uint8Array }
@@ -44,6 +45,16 @@ export function componentModel(code: string, i: number): string {
   return `${modelName(code)}_c${i + 1}`.slice(0, 40)
 }
 const attachmentsOf = (p: Project): Attachment[] => p.attachments ?? []
+
+/** Anexos com chaves na timeline: viram objeto preso à arma e animado pelo client.lua. */
+export function animatedAttachments(p: Project): Array<{ a: Attachment; i: number; keys: Keyframe[] }> {
+  const out: Array<{ a: Attachment; i: number; keys: Keyframe[] }> = []
+  attachmentsOf(p).forEach((a, i) => {
+    const keys = p.timeline?.tracks.find((t) => t.target === `attach:${a.id}`)?.keys ?? []
+    if (keys.length > 0) out.push({ a, i, keys: [...keys].sort((x, y) => x.frame - y.frame) })
+  })
+  return out
+}
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const num = (n: number, d = 3) => (Number.isFinite(n) ? Number(n.toFixed(d)) : 0)
@@ -331,6 +342,7 @@ export function pictureFile(e: Extract<Effect, { kind: 'pictures' }>): string {
 /** Script client: desenha os efeitos em toda arma deste tipo perto do jogador (de todos os jogadores). */
 export function clientLua(p: Project): string {
   const code = weaponCode(p.weapon.code)
+  const animated = new Set(animatedAttachments(p).map((x) => x.a.id))
   const fx = p.effects.map((e) => {
     const base = `id = ${lua(e.id)}, kind = ${lua(e.kind)}, anchor = ${anchorLua(e.anchor, p)}`
     if (e.kind === 'pictures')
@@ -345,7 +357,7 @@ local EFFECTS = {
 ${fx.join('\n')}
 }
 
-local COMPONENTS = { ${attachmentsOf(p).map((a, i) => (a.installed ? `\`${componentName(p.weapon.code, i)}\`` : '')).filter(Boolean).join(', ')} }
+local COMPONENTS = { ${attachmentsOf(p).map((a, i) => (a.installed && !animated.has(a.id) ? `\`${componentName(p.weapon.code, i)}\`` : '')).filter(Boolean).join(', ')} }
 
 CreateThread(function()
   AddTextEntry('${code}', LABEL)
@@ -492,6 +504,104 @@ CreateThread(function()
     end
     Wait(any and 0 or 500)
   end
+end)
+${timelineLua(p)}`
+}
+
+/** Timeline: cada anexo animado vira um objeto preso ao osso da arma, reposicionado a cada quadro. */
+export function timelineLua(p: Project): string {
+  const list = animatedAttachments(p)
+  const tl = p.timeline
+  if (!tl || list.length === 0) return ''
+  const tracks = list.map(({ a, i, keys }) => {
+    const ks = keys.map((k) => {
+      const [px, py, pz] = toGta([a.at[0] + k.pos[0], a.at[1] + k.pos[1], a.at[2] + k.pos[2]])
+      const [rx, ry, rz] = toGta(k.rot)
+      return `{ f = ${Math.round(k.frame)}, p = vec3(${px}, ${py}, ${pz}), r = vec3(${rx}, ${ry}, ${rz}), ease = ${k.ease === 'ease' ? 'true' : 'false'} }`
+    })
+    return `  { model = \`${componentModel(p.weapon.code, i)}\`, bone = ${lua(a.bone)}, keys = {\n    ${ks.join(',\n    ')},\n  } },`
+  })
+  return `
+-- Timeline (keyframes do Gun Animator). Escala não existe para objeto preso no GTA: só posição e rotação.
+local TIMELINE = { fps = ${Math.max(1, Math.round(tl.fps))}, frames = ${Math.max(1, Math.round(tl.frames))}, loop = ${tl.loop ? 'true' : 'false'} }
+local TRACKS = {
+${tracks.join('\n')}
+}
+
+local function sample(keys, f)
+  local first, last = keys[1], keys[#keys]
+  if f <= first.f then return first.p, first.r end
+  if f >= last.f then return last.p, last.r end
+  for i = 1, #keys - 1 do
+    local a, b = keys[i], keys[i + 1]
+    if f <= b.f then
+      local t = (f - a.f) / (b.f - a.f)
+      if a.ease then t = t * t * (3.0 - 2.0 * t) end
+      return a.p + (b.p - a.p) * t, a.r + (b.r - a.r) * t
+    end
+  end
+  return last.p, last.r
+end
+
+local props = {} -- por ped: objetos dos anexos
+
+local function clearProps(ped)
+  for _, obj in ipairs(props[ped] or {}) do
+    if DoesEntityExist(obj) then DeleteEntity(obj) end
+  end
+  props[ped] = nil
+end
+
+local function spawnProps(ped, weapon)
+  local list = {}
+  for i, tr in ipairs(TRACKS) do
+    RequestModel(tr.model)
+    local timeout = GetGameTimer() + 3000
+    while not HasModelLoaded(tr.model) and GetGameTimer() < timeout do Wait(0) end
+    if HasModelLoaded(tr.model) then
+      local obj = CreateObject(tr.model, GetEntityCoords(weapon), false, false, false)
+      SetEntityCollision(obj, false, false)
+      list[i] = obj
+      SetModelAsNoLongerNeeded(tr.model)
+    end
+  end
+  props[ped] = list
+end
+
+CreateThread(function()
+  local start = GetGameTimer()
+  while true do
+    local me = PlayerPedId()
+    local myPos = GetEntityCoords(me)
+    local any = false
+    local elapsed = (GetGameTimer() - start) / 1000.0
+    local f = elapsed * TIMELINE.fps
+    if TIMELINE.loop then f = f % TIMELINE.frames elseif f > TIMELINE.frames then f = TIMELINE.frames end
+    for _, player in ipairs(GetActivePlayers()) do
+      local ped = GetPlayerPed(player)
+      local weapon = GetSelectedPedWeapon(ped) == WEAPON and GetCurrentPedWeaponEntityIndex(ped) or 0
+      if weapon ~= 0 and #(GetEntityCoords(ped) - myPos) < 60.0 then
+        any = true
+        if not props[ped] then spawnProps(ped, weapon) end
+        for i, tr in ipairs(TRACKS) do
+          local obj = props[ped][i]
+          if obj and DoesEntityExist(obj) then
+            local pos, rot = sample(tr.keys, f)
+            local bone = GetEntityBoneIndexByName(weapon, tr.bone)
+            AttachEntityToEntity(obj, weapon, bone ~= -1 and bone or 0, pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, false, false, false, false, 2, true)
+          end
+        end
+      elseif props[ped] then
+        clearProps(ped)
+      end
+    end
+    Wait(any and 0 or 500)
+  end
+end)
+
+AddEventHandler('onResourceStop', function(name)
+  if name ~= GetCurrentResourceName() then return end
+  for ped in pairs(props) do clearProps(ped) end
 end)
 `
 }
