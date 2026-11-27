@@ -87,14 +87,12 @@ export function Login({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="relative grid h-full place-items-center overflow-hidden">
-      <div aria-hidden="true" className="grain pointer-events-none absolute inset-0 [mask-image:radial-gradient(circle_at_center,black,transparent_65%)]" />
-      <div aria-hidden="true" className="vl-glow pointer-events-none absolute left-1/2 top-1/3 h-80 w-[640px] -translate-x-1/2 rounded-full bg-wine/25 blur-[120px]" />
       <div className="relative flex w-[27rem] flex-col gap-6">
         <div className="flex flex-col items-center gap-3">
-          <img src="/brand/vellum-logo.png" alt="" aria-hidden="true" className="h-16 w-auto drop-shadow-[0_0_24px_rgb(128_0_32/0.7)]" />
+          <img src="/brand/vellum-logo.png" alt="" aria-hidden="true" className="h-14 w-auto" />
           <p className="text-lg font-black tracking-[0.32em] text-sand">VELLUM</p>
         </div>
-        <Card className="flex flex-col gap-5 border-sand/12 bg-black/80 shadow-[0_40px_120px_-50px_rgb(128_0_32/0.9)] backdrop-blur">
+        <Card className="flex flex-col gap-5 border-sand/15 bg-[#070707] p-6">
           {!pending ? (
             <>
               <p className="text-sm text-silver/70">

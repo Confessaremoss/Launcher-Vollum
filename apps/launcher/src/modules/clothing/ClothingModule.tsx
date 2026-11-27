@@ -139,7 +139,7 @@ export function ClothingModule() {
 
   return (
     <div className="flex h-full flex-col gap-3 p-4">
-      <Title>Roupas & EUP</Title>
+      <Title>Cloth Studio</Title>
       <p className="text-xs text-sand/60">Organize pares .ydd + .ytd por componente e gere o Add-on. Prévia 3D de .ydd ainda não está disponível.</p>
       <div className="flex flex-wrap gap-2">
         <select value={gender} onChange={(e) => setGender(e.target.value as Gender)} className="h-8 rounded-sm border border-sand/15 bg-black px-2 text-xs text-sand">
@@ -168,6 +168,10 @@ export function ClothingModule() {
           </div>
         ))}
       </Card>
+      <p role="note" className="border-l-2 border-wine bg-wine/10 px-3 py-2 text-xs text-sand/80">
+        Atenção: o pacote ainda sai sem o arquivo .ymt da coleção. Sem ele o FiveM não carrega as peças novas.
+        A geração do .ymt é a próxima etapa do Cloth Studio.
+      </p>
       <div className="flex justify-end">
         <Button onClick={() => items.length && void downloadZip(items)} disabled={items.length === 0}>Exportar Add-on</Button>
       </div>
