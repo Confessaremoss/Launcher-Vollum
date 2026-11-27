@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Account } from '../screens/Account'
 import { Devices } from '../screens/Devices'
 import { Licenses } from '../screens/Licenses'
@@ -10,7 +10,7 @@ import { AssetExplorerModule } from '../modules/asset-explorer/AssetExplorerModu
 import { ClothingModule } from '../modules/clothing/ClothingModule'
 import { GunAnimatorModule } from '../modules/gun-animator/GunAnimatorModule'
 import { WeaponsModule, type WeaponsTool } from '../modules/weapons/WeaponsModule'
-import { WORKSPACE_MODULES, type AppRoute } from './moduleRegistry'
+import { ACCOUNT_TOOLS, CATEGORIES, type AppRoute, type NavTool } from './moduleRegistry'
 
 type Props = {
   onSessionLost: () => void
@@ -19,11 +19,15 @@ type Props = {
   refresh: number
 }
 
-const ACCOUNT: Array<['account' | 'licenses' | 'devices', string]> = [
-  ['account', 'Conta'],
-  ['licenses', 'Licenças'],
-  ['devices', 'Dispositivos'],
-]
+const OPEN_KEY = 'vellum.nav.open'
+
+function loadOpen(): Record<string, boolean> {
+  try {
+    return JSON.parse(localStorage.getItem(OPEN_KEY) ?? '{}') as Record<string, boolean>
+  } catch {
+    return {}
+  }
+}
 
 export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }: Props) {
   const [route, setRoute] = useState<AppRoute>('overview')
@@ -31,41 +35,83 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
   const weaponsArea = route === 'weapons' || route === 'texture' || route === 'meta'
   const editorActive = route === 'weapons' || route === 'animator'
 
-  const navItem = (id: AppRoute, label: string) => {
-    const active = route === id || (id === 'weapons' && weaponsArea)
-    return (
-      <button
-        key={id}
-        type="button"
-        onClick={() => setRoute(id)}
-        aria-current={active ? 'page' : undefined}
-        className={`relative flex items-center rounded-sm px-2.5 py-1.5 text-left text-xs transition-colors ${active ? 'bg-wine text-sand' : 'text-sand/60 hover:bg-sand/5 hover:text-sand'}`}
-      >
-        {active ? <span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded bg-sand" /> : null}
-        {label}
-      </button>
-    )
-  }
+  const [open, setOpen] = useState<Record<string, boolean>>(() => ({ armas: true, roupas: true, ...loadOpen() }))
+  const toggle = (id: string) =>
+    setOpen((o) => {
+      const next = { ...o, [id]: !o[id] }
+      try { localStorage.setItem(OPEN_KEY, JSON.stringify(next)) } catch { /* sem armazenamento: só não lembra */ }
+      return next
+    })
+
+  // Ctrl+1..6 abre as ferramentas direto.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.shiftKey || e.altKey) return
+      const tool = CATEGORIES.flatMap((c) => c.tools).find((t) => t.shortcut === e.key)
+      if (tool && !tool.soon) {
+        e.preventDefault()
+        setRoute(tool.route)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const isActive = (r: AppRoute) => route === r
+  const toolButton = (t: NavTool, indent = true) => (
+    <button
+      key={t.route}
+      type="button"
+      disabled={t.soon}
+      onClick={() => setRoute(t.route)}
+      aria-current={isActive(t.route) ? 'page' : undefined}
+      className={`group flex h-7 items-center justify-between border-l-2 text-left text-xs transition-colors ${indent ? 'pl-5 pr-2' : 'px-2.5'} ${
+        isActive(t.route) ? 'border-wine bg-wine/20 text-sand' : 'border-transparent text-sand/60 hover:bg-sand/5 hover:text-sand'
+      } disabled:cursor-default disabled:text-sand/25 disabled:hover:bg-transparent`}
+    >
+      <span>{t.label}</span>
+      {t.soon ? <span className="text-[10px] text-sand/30">em breve</span> : t.shortcut ? (
+        <kbd className="font-mono text-[10px] text-sand/30 group-hover:text-sand/50">Ctrl {t.shortcut}</kbd>
+      ) : null}
+    </button>
+  )
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-48 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-sand/10 bg-[#070707] p-2">
-          <div className="mb-4 flex items-center gap-2">
-            <img src="/brand/vellum-logo.png" alt="" aria-hidden="true" className="h-6 w-auto drop-shadow-[0_0_10px_rgb(128_0_32/0.55)]" />
-            <span className="text-[15px] font-black tracking-[0.28em] text-sand">VELLUM</span>
+        <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-[#070707]">
+          <div className="flex h-11 items-center gap-2 border-b border-sand/10 px-3">
+            <img src="/brand/vellum-logo.png" alt="" aria-hidden="true" className="h-5 w-auto" />
+            <span className="text-[13px] font-bold tracking-[0.24em] text-sand">VELLUM</span>
           </div>
-          {navItem('overview', 'Início')}
-          <p className="mb-1 mt-5 px-3 text-xs font-medium text-sand/45">Workspace</p>
-          {WORKSPACE_MODULES.map((module) => navItem(module.id, module.label))}
-          <p className="mb-1 mt-5 px-3 text-xs font-medium text-sand/45">Projetos</p>
-          {navItem('vault', 'Cloud Vault')}
-          <p className="mb-1 mt-5 px-3 text-xs font-medium text-sand/45">Sua conta</p>
-          {ACCOUNT.map(([id, label]) => navItem(id, label))}
+          <nav aria-label="Ferramentas" className="flex flex-col py-2">
+            {toolButton({ route: 'overview', label: 'Início' }, false)}
+            {CATEGORIES.map((c) => {
+              const expanded = open[c.id] ?? false
+              const has = c.tools.some((t) => isActive(t.route))
+              return (
+                <div key={c.id} className="mt-2 flex flex-col">
+                  <button
+                    type="button"
+                    onClick={() => toggle(c.id)}
+                    aria-expanded={expanded}
+                    className="flex h-7 items-center gap-1.5 px-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-sand/55 hover:text-sand"
+                  >
+                    <svg viewBox="0 0 10 10" aria-hidden="true" className={`size-2.5 transition-transform ${expanded ? 'rotate-90' : ''}`}><path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
+                    {c.label}
+                    {!expanded && has ? <span aria-hidden="true" className="ml-auto size-1.5 bg-wine" /> : null}
+                  </button>
+                  {expanded ? c.tools.map((t) => toolButton(t)) : null}
+                </div>
+              )
+            })}
+            <p className="mt-4 px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-sand/35">Sua conta</p>
+            {ACCOUNT_TOOLS.map((t) => toolButton(t, false))}
+          </nav>
           <button
             type="button"
             onClick={onLogout}
-            className="mt-auto rounded-sm px-2.5 py-1.5 text-left text-xs text-sand/50 hover:bg-sand/5 hover:text-sand"
+            className="mt-auto h-9 border-t border-sand/10 px-2.5 text-left text-xs text-sand/50 hover:bg-sand/5 hover:text-sand"
           >
             Sair
           </button>

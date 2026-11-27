@@ -135,7 +135,7 @@ export function Colors({ value, onChange, multi }: { value: string[]; onChange: 
 
 export function SmallButton({ children, onClick, tone = 'ghost', disabled, title }: { children: ReactNode; onClick?: () => void; tone?: 'primary' | 'ghost' | 'danger'; disabled?: boolean; title?: string }) {
   const look =
-    tone === 'primary' ? 'bg-wine text-sand hover:bg-[#99002a] shadow-[0_8px_30px_-12px_rgb(128_0_32/0.9)]'
+    tone === 'primary' ? 'bg-wine text-sand hover:bg-[#99002a]'
       : tone === 'danger' ? 'border border-wine/70 text-sand hover:bg-wine/30'
         : 'border border-sand/20 text-sand hover:border-sand/50 hover:bg-sand/5'
   return (

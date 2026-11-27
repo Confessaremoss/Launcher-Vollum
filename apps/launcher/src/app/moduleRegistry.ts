@@ -1,18 +1,50 @@
-export const WORKSPACE_MODULES = [
-  { id: 'weapons', label: 'Armas' },
-  { id: 'animator', label: 'Gun Animator' },
-  { id: 'clothing', label: 'Roupas & EUP' },
-  { id: 'asset-explorer', label: 'Asset Explorer' },
-] as const
-
-export type WorkspaceModuleId = (typeof WORKSPACE_MODULES)[number]['id']
+// Categorias da barra lateral. Cada categoria expande e mostra as ferramentas dela.
+// Para adicionar um módulo novo (ex.: tatuagens), basta uma entrada aqui e a tela no AppShell.
 
 export type AppRoute =
   | 'overview'
-  | WorkspaceModuleId
+  | 'animator'
+  | 'weapons'
   | 'texture'
   | 'meta'
+  | 'asset-explorer'
+  | 'clothing'
   | 'vault'
   | 'account'
   | 'licenses'
   | 'devices'
+
+export type NavTool = { route: AppRoute; label: string; shortcut?: string; soon?: boolean }
+export type NavCategory = { id: string; label: string; tools: NavTool[] }
+
+export const CATEGORIES: NavCategory[] = [
+  {
+    id: 'armas',
+    label: 'Armas',
+    tools: [
+      { route: 'animator', label: 'Gun Animator', shortcut: '1' },
+      { route: 'weapons', label: 'Arma e export', shortcut: '2' },
+      { route: 'texture', label: 'Texturas', shortcut: '3' },
+      { route: 'meta', label: 'Meta & Inventory', shortcut: '4' },
+    ],
+  },
+  {
+    id: 'roupas',
+    label: 'Roupas',
+    tools: [
+      { route: 'asset-explorer', label: 'VELLUM Explorer', shortcut: '5' },
+      { route: 'clothing', label: 'Cloth Studio', shortcut: '6' },
+    ],
+  },
+  {
+    id: 'projetos',
+    label: 'Projetos',
+    tools: [{ route: 'vault', label: 'Cloud Vault', soon: true }],
+  },
+]
+
+export const ACCOUNT_TOOLS: NavTool[] = [
+  { route: 'account', label: 'Conta' },
+  { route: 'licenses', label: 'Licenças' },
+  { route: 'devices', label: 'Dispositivos' },
+]

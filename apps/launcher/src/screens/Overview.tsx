@@ -16,9 +16,7 @@ export function Overview({ onSessionLost, onLicenses, onAnimator }: { onSessionL
   const { data: me, error } = useLoad(api.me, onSessionLost)
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <section className="vl-rise relative overflow-hidden rounded-2xl border border-wine/50 p-8 shadow-[0_40px_120px_-50px_rgb(128_0_32/0.9)]">
-        <div aria-hidden="true" className="vl-glow absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgb(128_0_32/0.45),transparent_60%)]" />
-        <div aria-hidden="true" className="grain absolute inset-0 opacity-60" />
+      <section className="relative overflow-hidden rounded-sm border border-sand/10 border-l-2 border-l-wine bg-[#070707] p-6">
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div className="flex flex-col gap-3">
             <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.24em] text-sand/60"><span aria-hidden="true" className="h-px w-6 bg-wine" />Início</p>
@@ -34,7 +32,7 @@ export function Overview({ onSessionLost, onLicenses, onAnimator }: { onSessionL
       <ErrorText>{error}</ErrorText>
       {me && (
         <div className="grid gap-4 md:grid-cols-3">
-          <Card className="vl-rise flex flex-col gap-2 [animation-delay:80ms]">
+          <Card className="flex flex-col gap-2">
             <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Plano neste PC</p>
             <p className="text-4xl font-black tracking-[0.18em] text-sand" data-testid="plan">{me.plan.toUpperCase()}</p>
             {me.plan === 'free' ? (
@@ -44,12 +42,12 @@ export function Overview({ onSessionLost, onLicenses, onAnimator }: { onSessionL
               </div>
             ) : <div><Badge>Licença ativa</Badge></div>}
           </Card>
-          <Card className="vl-rise flex flex-col gap-2 [animation-delay:160ms]">
+          <Card className="flex flex-col gap-2">
             <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Segurança</p>
             <p className="text-lg font-semibold text-sand">{me.mfaEnabled ? 'Verificação em 2 etapas ativa' : '2FA desativado'}</p>
             {!me.mfaEnabled ? <Button variant="ghost" className="mt-auto w-fit" onClick={() => void api.openSite('/painel/seguranca')}>Ativar no site</Button> : <p className="text-sm text-ink/50">Sua conta e sua licença estão protegidas.</p>}
           </Card>
-          <Card className="vl-rise flex flex-col gap-2 [animation-delay:240ms]">
+          <Card className="flex flex-col gap-2">
             <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Add-ons</p>
             <p className="text-lg font-semibold text-sand">{me.addons.length ? me.addons.join(', ') : 'Nenhum'}</p>
             <p className="text-sm text-ink/50">Pacotes extras de efeitos aparecem aqui.</p>
@@ -57,7 +55,7 @@ export function Overview({ onSessionLost, onLicenses, onAnimator }: { onSessionL
         </div>
       )}
       <div className="grid gap-4 md:grid-cols-[1.3fr_1fr]">
-        <Card className="vl-rise flex flex-col gap-4 [animation-delay:320ms]">
+        <Card className="flex flex-col gap-4">
           <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Ferramentas</p>
           {[
             ['01', 'Gun Animator', 'Disponível', true],
@@ -73,7 +71,7 @@ export function Overview({ onSessionLost, onLicenses, onAnimator }: { onSessionL
             </div>
           ))}
         </Card>
-        <Card className="vl-rise flex flex-col gap-3 [animation-delay:400ms]">
+        <Card className="flex flex-col gap-3">
           <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Novidades</p>
           {CHANGELOG.slice(0, 3).map((c) => (
             <div key={c.version}>

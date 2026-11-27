@@ -87,9 +87,8 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Exportar arma">
-      <div className="relative w-[34rem] overflow-hidden rounded-2xl border border-wine/60 bg-black p-7 shadow-[0_40px_120px_-40px_rgb(128_0_32/0.9)]">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(128_0_32/0.35),transparent_60%)]" />
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/80" role="dialog" aria-modal="true" aria-label="Exportar arma">
+      <div className="relative w-[34rem] overflow-hidden rounded-sm border border-sand/15 border-t-2 border-t-wine bg-[#070707] p-6">
         <div className="relative flex flex-col gap-5">
           <div>
             <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.24em] text-sand/60"><span aria-hidden="true" className="h-px w-6 bg-wine" />Exportar arma</p>
