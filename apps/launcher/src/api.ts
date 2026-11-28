@@ -91,6 +91,14 @@ export const api = {
   cw: {
     model: async (bytes: Uint8Array, ext: 'ydd' | 'ydr' | 'yft' = 'ydd') => new Uint8Array(await invoke<ArrayBuffer>('cw_model', bytes, { headers: { 'x-ext': ext } })),
     textures: (ytd: Uint8Array) => invoke<CwTexture[]>('cw_textures', ytd),
+    /** Troca uma textura do .ytd; rgba no tamanho original da textura. */
+    ytdReplace: async (ytd: Uint8Array, name: string, rgba: Uint8Array) => {
+      const body = new Uint8Array(4 + ytd.length + rgba.length)
+      new DataView(body.buffer).setUint32(0, ytd.length, true)
+      body.set(ytd, 4)
+      body.set(rgba, 4 + ytd.length)
+      return new Uint8Array(await invoke<ArrayBuffer>('cw_ytd_replace', body, { headers: { 'x-name': name } }))
+    },
     vehicleInfo: (yft: Uint8Array) => invoke<VehicleInfo>('cw_vehicle_info', yft),
     vehicleEdit: async (yft: Uint8Array, args: { remove: string[]; glass: Array<{ child: number; material: number }> }) =>
       new Uint8Array(await invoke<ArrayBuffer>('cw_vehicle_edit', yft, { headers: { 'x-args': JSON.stringify(args) } })),

@@ -1,3 +1,5 @@
+import type { Vehicle } from './store'
+
 // handling.meta: leitura, edição campo a campo (preserva o resto do XML) e presets.
 
 export type Field = { key: string; label: string; min: number; max: number; step: number; int?: boolean; unit?: string }
@@ -152,3 +154,15 @@ export const PRESETS: Preset[] = [
   { name: 'Off-Road', set: { fDriveBiasFront: 0.5, fSuspensionRaise: 0.06 }, mult: { fSuspensionUpperLimit: 1.3, fSuspensionLowerLimit: 1.3, fSuspensionForce: 0.85, fTractionCurveLateral: 1.1 } },
   { name: 'Blindado Pesado', mult: { fMass: 1.6, fCollisionDamageMult: 0.4, fWeaponDamageMult: 0.3, fDeformationDamageMult: 0.4, fEngineDamageMult: 0.5, fInitialDriveForce: 1.2 } },
 ]
+
+export type HandlingState = { xml: string; original: string; name: string; fromPack: boolean }
+
+/** handling.meta do pacote ou modelo novo com o handlingName real do carro. */
+export function initialHandling(v: Vehicle): HandlingState {
+  const meta = v.metas.find((m) => m.name.toLowerCase() === 'handling.meta')
+  const vehicles = v.metas.find((m) => m.name.toLowerCase() === 'vehicles.meta')
+  const name = handlingNameOf(vehicles ? new TextDecoder().decode(vehicles.data) : null, v.name)
+  const xml = meta ? new TextDecoder().decode(meta.data) : template(name)
+  return { xml, original: xml, name, fromPack: !!meta }
+}
+

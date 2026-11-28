@@ -10,24 +10,22 @@ import { errorMessage } from '../../messages'
 import { StepHeader } from '../../ui'
 import { GLASS, WHEEL, loadVehicle, vehicleStore, type LoadStep } from './store'
 import type { VehicleInfo } from '../../api'
-import { armorFiles, fxmanifest } from './armorScript'
-import { HandlingPanel, initialHandling, type HandlingState } from './HandlingPanel'
+import { FULL_ARMOR, buildPack } from './packer'
 import { VehicleViewer, type CamView, type ViewMode } from './viewer'
 
-type Tab = 'structure' | 'remove' | 'armor' | 'handling' | 'optimize' | 'export'
-const TABS: Array<[Tab, string]> = [['structure', 'Estrutura'], ['remove', 'Remover'], ['armor', 'Blindagem'], ['handling', 'Handling'], ['optimize', 'Otimizar'], ['export', 'Exportar']]
+type Tab = 'structure' | 'remove' | 'armor' | 'optimize' | 'export'
+const TABS: Array<[Tab, string]> = [['structure', 'Estrutura'], ['remove', 'Remover'], ['armor', 'Blindagem'], ['optimize', 'Otimizar'], ['export', 'Exportar']]
 /** Material físico do vidro (materials.dat): 120 fraco, 121 médio, 122 forte, 123 à prova de bala. */
 /**
  * Nível de blindagem por vidro: 0 = original (120), 16 = vidro forte nativo (122), FULL = 123 sem
  * limite; qualquer outro número de tiros = 123 no .yft + contador no script FiveM do pacote.
  */
-const FULL = 999
+const FULL = FULL_ARMOR
 const ARMOR: Array<[string, number, string]> = [
   ['Original', 0, 'Vidro quebrável padrão (120)'], ['16 tiros', 16, 'Vidro forte nativo (122)'], ['32 tiros', 32, '123 + contador do script'],
   ['64 tiros', 64, '123 + contador do script'], ['96 tiros', 96, '123 + contador do script'], ['128 tiros', 128, '123 + contador do script'],
   ['Full blindado', FULL, 'À prova de bala (123)'],
 ]
-const materialFor = (level: number) => (level === 0 ? 120 : level === 16 ? 122 : 123)
 const levelLabel = (level: number) => (level === 0 ? 'original' : level === FULL ? 'full' : `${level} tiros`)
 const MAT_NAME: Record<number, string> = { 120: 'fraco', 121: 'médio', 122: 'forte', 123: 'à prova de bala' }
 const MODES: Array<[ViewMode, string]> = [['solid', 'Sólido'], ['texture', 'Textura'], ['wire', 'Wireframe'], ['xray', 'X-Ray']]
@@ -59,7 +57,6 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const [armor, setArmor] = useState<Map<number, number>>(new Map())
   const [exporting, setExporting] = useState(false)
   const [fine, setFine] = useState(48)
-  const [handling, setHandling] = useState<HandlingState | null>(null)
   const setHiddenSet = (next: Set<string>) => { setHistory((h) => [...h.slice(0, at + 1), [...next]]); setAt((a) => a + 1) }
 
   useEffect(() => {
@@ -88,7 +85,6 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     setArmor(new Map())
     setGlassSel(new Set())
     setInfo(null)
-    setHandling(initialHandling(vehicle))
     void api.cw.vehicleInfo(vehicle.yft.data).then((i) => { if (!off) setInfo(i) }).catch((e) => { if (!off) setMsg(errorMessage(e)) })
     setHistory([pending.current ?? []])
     pending.current = null
@@ -157,33 +153,18 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const autoGlass = () => setGlassSel(new Set(glassRows.filter((p) => GLASS.test(p.bone)).map((p) => p.child)))
   const applyArmor = (level: number) => setArmor((a) => { const next = new Map(a); for (const c of glassSel) next.set(c, level); return next })
 
-  /** Pacote FiveM: stream/ (yft, _hi, ytd), data/ (metas, handling editado), fxmanifest e blindagem. */
+  // As edições vão para o store: a aba Handling e o Texture Studio exportam o mesmo pacote.
+  useEffect(() => {
+    vehicleStore.setEdits({ marked: [...marked], armor: [...armor].map(([child, level]) => ({ child, level, bone: glassRows.find((g) => g.child === child)?.bone ?? '' })) })
+  }, [marked, armor, info]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const exportVehicle = async () => {
     if (!vehicle) return
     setExporting(true)
     setMsg(null)
     try {
-      const args = { remove: [...marked], glass: [...armor].map(([child, level]) => ({ child, material: materialFor(level) })) }
-      const yft = args.remove.length || args.glass.length ? await api.cw.vehicleEdit(vehicle.yft.data, args) : vehicle.yft.data
-      const root = vehicle.name
-      const files: Array<{ path: string; data: Uint8Array }> = [{ path: `${root}/stream/${vehicle.yft.name}`, data: yft }]
-      // O _hi.yft tem outra numeração de malhas: vai sem edição (avisado na tela).
-      if (vehicle.hi) files.push({ path: `${root}/stream/${vehicle.hi.name}`, data: vehicle.hi.data })
-      if (vehicle.ytd) files.push({ path: `${root}/stream/${vehicle.ytd.name}`, data: vehicle.ytd.data })
-      const metas = vehicle.metas.filter((m) => m.name.toLowerCase() !== 'handling.meta')
-      for (const m of metas) files.push({ path: `${root}/data/${m.name}`, data: m.data })
-      const metaNames = metas.map((m) => m.name)
-      if (handling) { files.push({ path: `${root}/data/handling.meta`, data: new TextEncoder().encode(handling.xml) }); metaNames.push('handling.meta') }
-      // Blindagem finita: contador por vidro (osso) no script.
-      const hits: Record<string, number> = {}
-      for (const [child, level] of armor) {
-        const bone = glassRows.find((g) => g.child === child)?.bone
-        if (bone && level !== 0 && level !== 16 && level !== FULL) hits[bone] = level
-      }
-      const scripts = Object.keys(hits).length ? armorFiles(vehicle.name, hits) : []
-      for (const f of scripts) files.push({ path: `${root}/${f.path}`, data: new TextEncoder().encode(f.text) })
-      files.push({ path: `${root}/fxmanifest.lua`, data: new TextEncoder().encode(fxmanifest(metaNames, scripts.length > 0)) })
-      setMsg(`Pacote FiveM salvo em ${await api.saveExport(`${root}_vellum.zip`, zip(files))}`)
+      const pack = await buildPack(vehicle, vehicleStore.edits(), vehicleStore.handling(), vehicleStore.replaced())
+      setMsg(`Pacote FiveM salvo em ${await api.saveExport(`${vehicle.name}_vellum.zip`, pack)}`)
     } catch (e) { setMsg(errorMessage(e)) } finally { setExporting(false) }
   }
 
@@ -401,14 +382,6 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
               </div>
             </>
           ) : null}
-          {tab === 'handling' && handling ? (
-            <HandlingPanel state={handling}
-              onChange={(xml) => setHandling((h) => (h ? { ...h, xml } : h))}
-              onRaise={(m) => viewer.current?.setRaise(m)}
-              onCom={(v) => viewer.current?.setMarker(v)}
-              onCopy={(xml) => void navigator.clipboard.writeText(xml).then(() => setMsg('Bloco CHandlingData copiado.')).catch(() => setMsg('Não foi possível copiar.'))}
-              onPack={() => void exportVehicle()} />
-          ) : null}
           {tab === 'export' ? (
             <>
               <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Build vehicle</div>
@@ -418,7 +391,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                   ['Rodas', wheels.length > 0, `${wheels.length} detectada(s)`],
                   ['Vidros', glass.length > 0, `${glass.length} detectado(s)`],
                   ['Armor config', true, armor.size ? `${armor.size} vidro(s): ${[...new Set([...armor.values()].map(levelLabel))].join(', ')}` : 'sem mudança'],
-                  ['Handling', !!handling, handling?.fromPack ? 'handling.meta do pacote' : 'handling.meta novo'],
+                  ['Handling', !!vehicleStore.handling(), vehicleStore.handling()?.fromPack ? 'handling.meta do pacote' : 'handling.meta novo (aba Handling)'],
                   ['Materiais/texturas', (vehicle?.textures.length ?? 0) > 0, `${vehicle?.textures.length ?? 0} textura(s)`],
                   ['Remoções', true, marked.size ? `${marked.size} malha(s)` : 'nenhuma'],
                   ['Collisions YFT', (info?.physics.length ?? 0) > 0, `${info?.physics.length ?? 0} filho(s) de física`],

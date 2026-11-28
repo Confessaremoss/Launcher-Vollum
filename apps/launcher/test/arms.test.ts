@@ -24,15 +24,3 @@ test('braços automáticos pela extensão da manga', async () => {
   assert.equal(autoArms(null, full), 'full')
 })
 
-test('stripShorts tira a ilha da cintura e mantém as pernas', async () => {
-  const { stripShorts } = await import('../src/modules/clothing/bodyMath.ts')
-  // Perna (desce até y=-1) e short (só na cintura, y de -0.2 a 0.1).
-  const pos = [
-    0, -1, 0, 0.1, -1, 0, 0, -0.1, 0,
-    0, -0.2, 0.2, 0.2, -0.2, 0.2, 0, 0.1, 0.2,
-  ]
-  const keep = stripShorts(pos, [0, 1, 2, 3, 4, 5])
-  assert.deepEqual(keep, [0, 1, 2])
-  // Sem nada para tirar: devolve tudo.
-  assert.deepEqual(stripShorts(pos.slice(0, 9), [0, 1, 2]), [0, 1, 2])
-})

@@ -5,7 +5,6 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { DDSLoader } from 'three/examples/jsm/loaders/DDSLoader.js'
-import { stripShorts } from '../../modules/clothing/bodyMath'
 
 /**
  * Geometria segura para roupas do GTA: tira a cor de vértice (o RAGE guarda vento/AO nela e vem 0,0,0,
@@ -70,95 +69,17 @@ export type CustomBody = {
   toeZ: number | null
 }
 
-/** Parte do corpo de cada triângulo: nome do objeto (g/o) ou do material (usemtl). */
-function partOf(label: string): string {
-  const m = /(head|uppr|lowr|feet|hand|teef)/i.exec(label)
-  return m ? m[1]!.toLowerCase() : ''
-}
+
 
 /**
- * Esconde triângulos sem mexer nos outros: com índice, tira do índice; sem índice (OBJ), achata
- * os 3 vértices num ponto (triângulo degenerado, não desenha).
+ * Manequim (OBJ/GLB) 100% intacto: nenhum vértice é cortado, escondido ou preenchido. Só o material
+ * (cor do estúdio) é trocado e, se preciso, o corpo gira 180° para os dedos ficarem do lado das roupas.
  */
-function hideTriangles(mesh: THREE.Mesh, hide: (tri: number, part: string, cx: number) => boolean, partFor: (tri: number) => string) {
-  const geo = mesh.geometry
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute
-  const idx = geo.getIndex()
-  const tris = (idx ? idx.count : pos.count) / 3
-  const v = (t: number, k: number) => (idx ? idx.getX(t * 3 + k) : t * 3 + k)
-  if (idx) {
-    const keep: number[] = []
-    for (let t = 0; t < tris; t++) {
-      const cx = (Math.abs(pos.getX(v(t, 0))) + Math.abs(pos.getX(v(t, 1))) + Math.abs(pos.getX(v(t, 2)))) / 3
-      if (!hide(t, partFor(t), cx)) keep.push(v(t, 0), v(t, 1), v(t, 2))
-    }
-    geo.setIndex(keep)
-  } else {
-    for (let t = 0; t < tris; t++) {
-      const cx = (Math.abs(pos.getX(t * 3)) + Math.abs(pos.getX(t * 3 + 1)) + Math.abs(pos.getX(t * 3 + 2))) / 3
-      if (!hide(t, partFor(t), cx)) continue
-      for (const k of [1, 2]) pos.setXYZ(t * 3 + k, pos.getX(t * 3), pos.getY(t * 3), pos.getZ(t * 3))
-    }
-    pos.needsUpdate = true
-  }
-}
-
-/** Monta o manequim próprio: tira o short, esconde braços pela manga e o que a roupa cobre. */
 async function customBody(c: CustomBody): Promise<THREE.Object3D> {
   const root = c.kind === 'glb'
     ? (await new GLTFLoader().parseAsync(c.data, '')).scene
     : new OBJLoader().parse(new TextDecoder().decode(c.data))
   root.updateMatrixWorld(true)
-  // Alcance dos braços: maior |x| das malhas de tronco (uppr); sem nome, o corpo todo.
-  let armX = 0
-  root.traverse((o) => {
-    const mesh = o as THREE.Mesh
-    if (!mesh.isMesh) return
-    const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.getAttribute('position') as THREE.BufferAttribute)
-    armX = Math.max(armX, Math.abs(box.min.x), Math.abs(box.max.x))
-  })
-  // Braço em pose A: ombro ~36% do alcance, cotovelo ~60%, mãos a partir de ~83%.
-  const [from, to] = c.arms === 'hands' ? [0.36, 0.83] : c.arms === 'short' ? [0.36, 0.6] : [2, 2]
-  let pelvis: { waistY: number; hipX: number; z: number } | null = null
-  root.traverse((o) => {
-    const mesh = o as THREE.Mesh
-    if (!mesh.isMesh) return
-    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-    const groups = mesh.geometry.groups
-    const partFor = (t: number) => {
-      if (groups.length && mats.length > 1) {
-        const g = groups.find((x) => t * 3 >= x.start && t * 3 < x.start + x.count)
-        return partOf(mats[g?.materialIndex ?? 0]?.name ?? mesh.name)
-      }
-      return partOf(mesh.name || mats[0]?.name || '')
-    }
-    // Short do masculino: ilha da cintura da malha de pernas (lowr). O quadril liso entra no lugar.
-    if (partOf(mesh.name) === 'lowr') {
-      const b = new THREE.Box3().setFromBufferAttribute(mesh.geometry.getAttribute('position') as THREE.BufferAttribute)
-      pelvis = { waistY: b.max.y, hipX: Math.min(Math.max(Math.abs(b.min.x), b.max.x) * 0.62, 0.17), z: (b.min.z + b.max.z) / 2 }
-    }
-    if (partOf(mesh.name) === 'lowr' && mesh.geometry.getIndex()) {
-      const pos = mesh.geometry.getAttribute('position')!
-      const keep = stripShorts(pos.array as ArrayLike<number>, mesh.geometry.getIndex()!.array as ArrayLike<number>)
-      mesh.geometry.setIndex(keep)
-    } else if (partOf(mesh.name) === 'lowr') {
-      const n = mesh.geometry.getAttribute('position')!.count
-      mesh.geometry.setIndex(stripShorts(mesh.geometry.getAttribute('position')!.array as ArrayLike<number>, Array.from({ length: n }, (_, i) => i)))
-    }
-    hideTriangles(mesh, (_t, part, cx) => {
-      if (part && c.hide.has(part)) return true
-      return (part === 'uppr' || part === '') && cx >= armX * from && cx <= armX * to
-    }, partFor)
-  })
-  // Quadril liso (justo, sem volume de short) fechando a cintura onde o short saiu.
-  if (pelvis && !c.hide.has('lowr')) {
-    const p = pelvis as { waistY: number; hipX: number; z: number }
-    const hip = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshStandardMaterial())
-    hip.name = 'quadril-liso'
-    hip.position.set(0, p.waistY - 0.1, p.z)
-    hip.scale.set(p.hipX * 0.95, 0.12, 0.1)
-    root.add(hip)
-  }
   // Dedos para o mesmo lado das roupas do GTA (o export do 3ds Max/Blender pode virar 180°).
   if (c.toeZ !== null) {
     let feetZ = 0
@@ -175,27 +96,6 @@ async function customBody(c: CustomBody): Promise<THREE.Object3D> {
   return root
 }
 
-/**
- * Tira o short da calça base (fica só o que desce até o chão: as pernas). O limite vale para o objeto
- * inteiro: no .ydd a pele e o short costumam ser malhas separadas, e o short sozinho não tem "chão".
- */
-function removeShorts(root: THREE.Object3D) {
-  root.updateMatrixWorld(true)
-  const box = new THREE.Box3().setFromObject(root)
-  if (box.isEmpty()) return
-  const limit = box.min.y + (box.max.y - box.min.y) * 0.35
-  root.traverse((o) => {
-    const mesh = o as THREE.Mesh
-    if (!mesh.isMesh) return
-    const pos = mesh.geometry.getAttribute('position')
-    if (!pos) return
-    const idx = mesh.geometry.getIndex()
-    const index = idx ? (idx.array as ArrayLike<number>) : Array.from({ length: pos.count }, (_, i) => i)
-    const keep = stripShorts(pos.array as ArrayLike<number>, index, limit)
-    if (keep.length === 0) mesh.visible = false
-    else if (keep.length !== index.length) mesh.geometry.setIndex(keep)
-  })
-}
 
 /** Medidas das pernas lisas (ver legFrame em bodyMath). */
 export type LegFrame = { waistY: number; ankleY: number; soleY: number; hipX: number; legZ: number; footZ: number; footLen: number }
@@ -469,7 +369,6 @@ export class MiniViewer {
     bodyGroup.name = 'corpo'
     for (const b of body) {
       const o = await parse(b.glb, b.yUp)
-      if (b.strip) removeShorts(o)
       bodyGroup.add(o)
       roots.push(o)
     }

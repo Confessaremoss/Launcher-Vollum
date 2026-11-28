@@ -143,3 +143,12 @@ pub fn vehicle_edit(cache: &Path, bytes: &[u8], remove: Value, glass: Value) -> 
     request(json!({ "cmd": "vedit", "file": src, "out": out, "remove": remove, "glass": glass }), &|_| {})?;
     std::fs::read(out).map_err(|_| err("explorer_arquivo"))
 }
+
+/// Troca uma textura do .ytd (pixels RGBA no tamanho original); as outras ficam com os bytes originais.
+pub fn ytd_replace(cache: &Path, ytd: &[u8], name: &str, rgba: &[u8]) -> Result<Vec<u8>, ApiError> {
+    let src = stash(cache, ytd, "ytd")?;
+    let px = stash(cache, rgba, "rgba")?;
+    let out = cache.join("ytdedit").join(format!("{}-{}.ytd", digest(ytd), digest(rgba)));
+    request(json!({ "cmd": "ytdreplace", "file": src, "name": name, "rgba": px, "out": out }), &|_| {})?;
+    std::fs::read(out).map_err(|_| err("explorer_arquivo"))
+}

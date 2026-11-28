@@ -6,7 +6,6 @@ import { queryCatalog } from '../asset-explorer/catalog'
 import { diffusePng, modelGlb } from './texture'
 import type { Gender, Slot } from './names'
 import { autoArms, glbExtent, legFrame, type LegFrame } from './bodyMath'
-export { stripShorts } from './bodyMath'
 
 export { autoArms, glbExtent }
 export type { LegFrame }
@@ -62,7 +61,7 @@ async function loadPart(gender: Gender, slot: Slot, drawables: number[]): Promis
  * feet_001. Mesmas peças dos corpos de referência enviados, lidas pela mesma conversão das roupas.
  */
 const BASE: Record<Gender, { head: number[]; lowr: number; feet: number; strip: boolean }> = {
-  mp_m_freemode_01: { head: [0], lowr: 14, feet: 1, strip: true },
+  mp_m_freemode_01: { head: [0], lowr: 14, feet: 1, strip: false },
   mp_f_freemode_01: { head: [45, 0], lowr: 10, feet: 1, strip: false },
 }
 

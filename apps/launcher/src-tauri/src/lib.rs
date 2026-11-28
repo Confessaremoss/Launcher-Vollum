@@ -502,6 +502,26 @@ async fn cw_vehicle_edit(app: tauri::AppHandle, request: tauri::ipc::Request<'_>
     blocking(move || cw::vehicle_edit(&cache, &bytes, remove, glass).map(tauri::ipc::Response::new)).await
 }
 
+/// Corpo: [u32 LE tamanho do .ytd][.ytd][RGBA]; cabeçalho x-name = nome da textura.
+#[tauri::command]
+async fn cw_ytd_replace(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<tauri::ipc::Response> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    let name = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    if bytes.len() < 4 || name.is_empty() {
+        return Err(ApiError::local("rage_invalido"));
+    }
+    let n = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
+    if 4 + n > bytes.len() {
+        return Err(ApiError::local("rage_invalido"));
+    }
+    let ytd = bytes[4..4 + n].to_vec();
+    let rgba = bytes[4 + n..].to_vec();
+    let cache = catalog_cache(&app)?;
+    blocking(move || cw::ytd_replace(&cache, &ytd, &name, &rgba).map(tauri::ipc::Response::new)).await
+}
+
 #[tauri::command]
 async fn cw_textures(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<serde_json::Value> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
@@ -669,6 +689,7 @@ pub fn run() {
             cw_model,
             cw_vehicle_info,
             cw_vehicle_edit,
+            cw_ytd_replace,
             cw_textures,
             cw_ymt,
             thumb_get,

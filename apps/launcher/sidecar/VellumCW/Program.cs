@@ -49,6 +49,7 @@ public static class Program
                     "ymt" => Ymt.Build(req),
                     "vinfo" => VehicleEdit.Info((string)req["file"]),
                     "vedit" => VehicleEdit.Edit(req),
+                    "ytdreplace" => YtdEdit.Replace((string)req["file"], (string)req["name"], (string)req["rgba"], (string)req["out"]),
                     _ => new { ok = false, error = "comando desconhecido: " + cmd },
                 };
                 Write(res);

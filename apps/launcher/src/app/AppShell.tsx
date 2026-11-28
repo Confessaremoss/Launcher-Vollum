@@ -14,6 +14,7 @@ import { AssetExplorerModule } from '../modules/asset-explorer/AssetExplorerModu
 import { ClothingModule } from '../modules/clothing/ClothingModule'
 import { VehicleEditor } from '../modules/vehicle/VehicleEditor'
 import { TextureStudio } from '../modules/vehicle/TextureStudio'
+import { HandlingModule } from '../modules/vehicle/HandlingModule'
 import { GunAnimatorModule } from '../modules/gun-animator/GunAnimatorModule'
 import { WeaponsModule, type WeaponsTool } from '../modules/weapons/WeaponsModule'
 import { ACCOUNT_TOOLS, CATEGORIES, type AppRoute, type NavTool } from './moduleRegistry'
@@ -185,6 +186,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
             {route === 'asset-explorer' ? <AssetExplorerModule /> : null}
             {route === 'vehicle' ? <VehicleEditor onOpen={setRoute} /> : null}
             {route === 'livery' ? <TextureStudio onOpen={setRoute} /> : null}
+            {route === 'handling' ? <HandlingModule onOpen={setRoute} /> : null}
             {route === 'vault' ? <VaultModule onOpen={setRoute} /> : null}
             {route === 'account' ? <main className="h-full overflow-y-auto"><Account onSessionLost={onSessionLost} onLogout={onLogout} /></main> : null}
             {route === 'licenses' ? (

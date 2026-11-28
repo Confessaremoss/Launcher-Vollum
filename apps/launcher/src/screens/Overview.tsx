@@ -23,10 +23,12 @@ const TOOLS: QuickTool[] = [
   { route: 'clothing', group: 'Roupas', name: 'Cloth Studio', text: 'Montar coleções de roupa para FiveM.', keys: 'Ctrl 6' },
   { route: 'vehicle', group: 'Carros', name: 'Vehicle Editor', text: 'Abrir .yft/.ytd/.meta ou o .zip do addon e ver a estrutura real.', keys: 'Ctrl 8' },
   { route: 'livery', group: 'Carros', name: 'Texture Studio', text: 'Texturas do .ytd, UV map real por slot e livery no 3D.', keys: 'Ctrl 9' },
+  { route: 'handling', group: 'Carros', name: 'Handling', text: 'handling.meta com presets e pista de testes com o próprio carro.', keys: 'Ctrl 0' },
   { route: 'vault', group: 'Cloud Vault', name: 'Cloud Vault', text: 'Guardar e restaurar projetos, texturas e packs.', keys: 'Ctrl 7' },
 ]
 
 const NEWS = [
+  { version: '0.28.0', notes: ['Manequim masculino usado 100% intacto (sem cortes nem preenchimento)', '.ytd: só as texturas trocadas são regravadas, com mipmaps e DXT1/DXT5/BC7; as outras mantêm os bytes originais', 'Nova aba Handling em Carros: editor + pista de testes com telemetria e testes automáticos'] },
   { version: '0.27.0', notes: ['Manequim masculino oficial (OBJ com cabeça, sem short, quadril liso)', 'Blindagem de 1 a 128 tiros por vidro com script FiveM no pacote', 'Aba Handling: editar handling.meta, presets, km/h, copiar XML e pacote FiveM'] },
   { version: '0.26.0', notes: ['Vehicle Editor grava o .yft: remover logos/peças em todos os LODs e blindar vidros (IDs 120/122/123)', 'Isolar, focar (F) e marcar no 3D; checklist de exportação', 'Texture Studio com UV1 (livery) e UV0, template UV 2048x2048'] },
   { version: '0.25.0', notes: ['Arquivos soltos (.yft, .ydd, .ytd com RSC7) agora são descomprimidos: carros e .ytd importados abrem', 'Vehicle Editor aceita pasta do resource; aviso claro para arquivo criptografado (CFX Escrow)', 'Manequim: short removido mesmo quando é malha separada'] },
