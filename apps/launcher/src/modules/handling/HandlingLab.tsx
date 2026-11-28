@@ -6,7 +6,7 @@ import { zip } from '../../animator/export/zip'
 import { api } from '../../api'
 import { btn } from '../../app/buttons'
 import { Icon } from '../../app/icons'
-import { CostTag, useTokens } from '../../app/plan'
+import { CostTag, ShieldToggle, useTokens } from '../../app/plan'
 import { errorMessage } from '../../messages'
 import { Handling, template } from '../vehicle/handling'
 import { vehicleStore } from '../vehicle/store'
@@ -173,6 +173,7 @@ export function HandlingLab() {
             {tab === 'suspension' ? <li className="px-4 py-3 text-[11px] text-sand/35">Suspensão não entra nas métricas desta tela; confira no servidor.</li> : null}
           </ul>
           <div className="flex flex-col gap-2 border-t border-sand/10 p-4">
+            <ShieldToggle />
             <button type="button" className={`${btn('primary', 'lg')} h-10 w-full text-sm`} disabled={!handling || busy} onClick={() => void download()}>
               {busy ? 'Gerando…' : 'Download resource (.zip)'}<CostTag action="handling" />
             </button>

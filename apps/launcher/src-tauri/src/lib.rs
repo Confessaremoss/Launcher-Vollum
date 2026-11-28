@@ -6,6 +6,7 @@ mod explorer;
 mod catalog;
 mod cw;
 mod export_mark;
+mod shield;
 mod device_key;
 mod guards;
 mod loopback;
@@ -358,6 +359,14 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
     if name.len() < 5 || ![".zip", ".ytd", ".png"].iter().any(|e| lower.ends_with(e)) {
         name = "vellum_export.zip".into();
     }
+    // PRO Shield só com plano pago: confere antes de debitar qualquer token.
+    let shield = header("x-shield") == "1" && action != "raw" && action != "project";
+    if shield {
+        let plan = state.session_call("GET", "/v1/tokens", None).await?;
+        if !plan.get("unlimited").and_then(Value::as_bool).unwrap_or(false) {
+            return Err(ApiError { status: 403, code: "recurso_pro".into(), detail: None });
+        }
+    }
     let grant = state.session_call("POST", "/v1/tokens/spend", Some(json!({ "action": action }))).await?;
     let watermark = grant.get("watermark").and_then(Value::as_bool).unwrap_or(true);
     let mut data = bytes.clone();
@@ -369,6 +378,11 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
             Ok(export_mark::mark_export(&n, &data, &ytd))
         })
         .await?;
+    }
+    if shield && !watermark && export_mark::is_zip(&data) {
+        if let Some((protected, _)) = shield::shield_zip(&data) {
+            data = protected;
+        }
     }
     let home = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))

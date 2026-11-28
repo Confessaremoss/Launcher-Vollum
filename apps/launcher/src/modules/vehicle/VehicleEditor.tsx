@@ -12,7 +12,7 @@ import { GLASS, WHEEL, loadVehicle, vehicleStore, type LoadStep } from './store'
 import type { VehicleInfo } from '../../api'
 import { FULL_ARMOR, buildPack } from './packer'
 import { VehicleViewer, type CamView, type ViewMode } from './viewer'
-import { CostTag, isPro, useTokens } from '../../app/plan'
+import { CostTag, isPro, ShieldToggle, useTokens } from '../../app/plan'
 
 type Tab = 'structure' | 'remove' | 'armor' | 'export'
 // Otimizar fica fora até existir implementação real (sem botão morto).
@@ -412,7 +412,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                 ))}
               </ul>
               {vehicle?.hi ? <p className="mx-3 border-l-2 border-wine bg-wine/[0.18] px-2 py-1.5 text-[11px] text-sand/75">{vehicle.hi.name} recebe as mesmas remoções e vidros (casados por osso, shader e posição).</p> : null}
-              <div className="p-3"><button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={!vehicle || exporting} onClick={() => void exportVehicle()}>{exporting ? 'Gravando…' : 'Exportar pacote FiveM (.zip)'}<CostTag action="vehicle" /></button></div>
+              <div className="flex flex-col gap-2 p-3"><ShieldToggle /><button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={!vehicle || exporting} onClick={() => void exportVehicle()}>{exporting ? 'Gravando…' : 'Exportar pacote FiveM (.zip)'}<CostTag action="vehicle" /></button></div>
             </>
           ) : null}
           </div>

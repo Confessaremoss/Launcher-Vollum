@@ -28,6 +28,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.33.0', notes: ['PRO Shield (exclusivo KEY PRO): pacote só com o que o FiveM usa, fxmanifest pronto para o Cfx Escrow (lua54, escrow_ignore restrito), sem caminhos locais e com SHA256SUMS.txt', 'Recursos .ydr/.ydd/.ytd/.yft não são alterados pela proteção (sem risco de crash)'] },
   { version: '0.32.0', notes: ['Handling Lab no layout da referência: topo com tour, coluna de parâmetros fixa, 4 métricas e grade 2×2 de cartões', 'Mostradores com escala, marchas numeradas no gráfico de força, rótulos sem sobreposição e drag race com raias'] },
   { version: '0.31.0', notes: ['Handling Lab: pista 3D removida; telemetria analítica que recalcula ao arrastar (final, 0–100, 1/4 de milha, volta)', 'Gráficos de força na roda × arrasto e velocidade × distância, arrancada animada e drag race de 1000 m', 'Classes base SPORT/SUPER/MUSCLE/OFFROAD/SEDAN, Stock/Fully upgraded/Reset e importação de handling.meta'] },
   { version: '0.30.0', notes: ['Planos FREE (100 tokens a cada 30 dias, exportações com marca d’água VELLUM) e PRO (ilimitado, sem marca)', 'Blindagem: _hi.yft recebe as mesmas remoções e vidros; script de servidor valida entidade, distância, arma, taxa e dano real', 'Handling: carro não gira sozinho; volante volta ao centro e o escorregão some sem freio de mão', 'Sidecar com teste de round-trip (.ytd/.yft) no CI'] },

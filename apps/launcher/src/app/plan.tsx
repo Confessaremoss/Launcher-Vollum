@@ -1,7 +1,7 @@
 // Plano e tokens na interface: badge, custo nos botões de exportar e aviso de upgrade.
 // Só exibe: quem decide custo, saldo e marca d'água é a API + o núcleo Rust (save_export).
 import { useEffect, useState } from 'react'
-import { onTokens, refreshTokens, TOKEN_COST, tokensNow, type ExportAction, type Tokens } from '../api'
+import { onShield, onTokens, refreshTokens, setShield, shieldEnabled, TOKEN_COST, tokensNow, type ExportAction, type Tokens } from '../api'
 import { MESSAGES } from '../messages'
 import { btn } from './buttons'
 
@@ -66,5 +66,32 @@ export function UpgradeModal({ onLicenses }: { onLicenses: () => void }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Proteção Anti-Dump (PRO Shield): só com KEY PRO. No FREE mostra cadeado + PRO e abre o upgrade.
+ * Ligado, o export vai só com o que o FiveM usa, fxmanifest endurecido para o Cfx Escrow,
+ * sem comentários de caminho local e com SHA256SUMS.txt. Os recursos RSC7 não são alterados.
+ */
+export function ShieldToggle({ compact = false }: { compact?: boolean }) {
+  const t = useTokens()
+  const [on, setOn] = useState(shieldEnabled)
+  useEffect(() => onShield(setOn), [])
+  const pro = !!t?.unlimited
+  const active = pro && on
+  const click = () => {
+    if (!pro) { window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' })); return }
+    setShield(!on)
+  }
+  return (
+    <button type="button" role="switch" aria-checked={active} onClick={click}
+      title={pro ? 'Exporta só o que o FiveM usa, fxmanifest pronto para o Cfx Escrow, sem caminhos locais e com SHA256SUMS.txt. Nenhum export local é 100% à prova de dump de memória.' : 'Exclusivo do plano PRO'}
+      className={`flex h-7 w-full items-center gap-2 rounded-[2px] border px-2.5 text-xs ${active ? 'border-wine bg-wine/[0.18] text-sand' : 'border-sand/20 bg-ink-900 text-sand/75 hover:border-sand/[0.38] hover:text-sand'}`}>
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" aria-hidden="true"><path d={pro ? 'M8 1.5 13.5 3.5v4c0 3.2-2.3 5.8-5.5 7-3.2-1.2-5.5-3.8-5.5-7v-4z' : 'M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v7h-9z'} fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
+      <span className="min-w-0 flex-1 truncate text-left">{compact ? 'PRO Shield' : 'Proteção Anti-Dump (PRO Shield)'}</span>
+      {pro ? <span className={`h-3.5 w-6 shrink-0 rounded-[2px] border ${active ? 'border-wine bg-wine' : 'border-sand/20'} relative`}><span className={`absolute top-[1px] size-2.5 rounded-[1px] bg-sand ${active ? 'right-[1px]' : 'left-[1px]'}`} /></span>
+        : <span className="shrink-0 rounded-[2px] border border-wine px-1 font-mono text-[10px] text-sand">PRO</span>}
+    </button>
   )
 }

@@ -9,7 +9,7 @@ import { Stage } from '../engine'
 import type { Project } from '../types'
 import { buildResource, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
 import { zip } from './zip'
-import { CostTag } from '../../app/plan'
+import { CostTag, ShieldToggle } from '../../app/plan'
 
 async function imageFromUrl(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -126,6 +126,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
           ) : null}
           {error ? <p role="alert" className="text-sm text-sand">{error}</p> : null}
 
+          <ShieldToggle />
           <div className="flex justify-end gap-2">
             <SmallButton onClick={onClose}>Fechar</SmallButton>
             <SmallButton tone="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Gerando…' : 'Exportar addon (.zip)'}<CostTag action="weapon" /></SmallButton>
