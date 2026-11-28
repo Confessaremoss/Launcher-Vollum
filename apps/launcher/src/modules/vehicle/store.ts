@@ -2,6 +2,7 @@
 import { api } from '../../api'
 import { unzipAny } from '../../animator/export/zip'
 import { ytdTextures, type TexInfo } from '../clothing/texture'
+import { initialHandling, type HandlingState } from './handling'
 
 export type VehiclePart = { name: string; bone: string; textures: string[]; tris: number }
 export type VehicleFile = { name: string; data: Uint8Array }
@@ -20,9 +21,14 @@ export type Vehicle = {
 }
 export type LoadStep = 'yft' | 'ytd' | 'preview'
 
+/** Edições do Vehicle Editor que vão para o pacote (remoções e blindagem por vidro). */
+export type Edits = { marked: string[]; armor: Array<{ child: number; level: number; bone: string }> }
+
 let current: Vehicle | null = null
 /** Texturas trocadas pelo usuário (nome do slot → PNG). */
 let replaced = new Map<string, Uint8Array>()
+let edits: Edits = { marked: [], armor: [] }
+let handling: HandlingState | null = null
 const listeners = new Set<() => void>()
 const emit = () => { for (const l of listeners) l() }
 
@@ -30,7 +36,11 @@ export const vehicleStore = {
   get: () => current,
   replaced: () => replaced,
   subscribe: (l: () => void) => { listeners.add(l); return () => listeners.delete(l) },
-  set: (v: Vehicle | null) => { current = v; replaced = new Map(); emit() },
+  edits: () => edits,
+  handling: () => handling,
+  set: (v: Vehicle | null) => { current = v; replaced = new Map(); edits = { marked: [], armor: [] }; handling = v ? initialHandling(v) : null; emit() },
+  setEdits: (e: Edits) => { edits = e; emit() },
+  setHandling: (h: HandlingState) => { handling = h; emit() },
   replace: (slot: string, png: Uint8Array) => { replaced = new Map(replaced).set(slot.toLowerCase(), png); emit() },
 }
 

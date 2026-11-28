@@ -7,7 +7,7 @@ import { Icon } from '../../app/icons'
 import type { AppRoute } from '../../app/moduleRegistry'
 import { errorMessage } from '../../messages'
 import { StepHeader } from '../../ui'
-import { texturePng } from '../clothing/texture'
+import { editedYtd } from './packer'
 import { vehicleStore } from './store'
 import { VehicleViewer, diffuseSlot } from './viewer'
 
@@ -155,22 +155,16 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     try { setMsg(`UV map salvo em ${await api.saveExport(`${slot}_uv.png`, new Uint8Array(await blob.arrayBuffer()))}`) } catch (e) { setMsg(errorMessage(e)) }
   }
 
-  /** .ytd novo com todas as texturas (as trocadas no lugar). */
+  /** .ytd com só as texturas trocadas regravadas (BCn com mipmaps); as outras ficam com os bytes originais. */
   const exportYtd = async () => {
     if (!vehicle) return
+    if (!vehicle.ytd) { setMsg('Este veículo usa texturas embutidas no .yft; não há .ytd para gravar.'); return }
+    if (!replaced.size) { setMsg('Nenhuma textura trocada ainda.'); return }
     setBusy(true)
     setMsg(null)
     try {
-      const list: Array<{ name: string; png: Uint8Array }> = []
-      for (let i = 0; i < textures.length; i++) {
-        const t = textures[i]!
-        const png = vehicleStore.replaced().get(t.name.toLowerCase()) ?? await texturePng(vehicle.ytd?.data ?? vehicle.yft.data, i, textures)
-        if (!png) throw new Error(`Não foi possível ler a textura ${t.name}.`)
-        list.push({ name: t.name, png })
-      }
-      if (list.length > 32) throw new Error(`O .ytd tem ${list.length} texturas; o gravador aceita até 32 por arquivo.`)
-      const ytd = await api.buildYtd(list)
-      setMsg(`.ytd salvo em ${await api.saveExport(`${vehicle.ytd?.name ?? `${vehicle.name}.ytd`}`, ytd)}`)
+      const ytd = await editedYtd(vehicle, replaced)
+      if (ytd) setMsg(`.ytd salvo em ${await api.saveExport(vehicle.ytd.name, ytd)}`)
     } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(false) }
   }
 
@@ -259,7 +253,7 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
           <div className="flex h-7 shrink-0 items-center border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">UVMap & export</div>
           <div className="flex flex-col gap-2 p-3">
             <button type="button" className={`${btn()} w-full`} disabled={busy || !textures.length} onClick={() => void exportYtd()}>Exportar FiveM Safe (.ytd)</button>
-            <p className="text-[11px] leading-snug text-sand/35">Grava um .ytd com todas as texturas do veículo e as trocadas no lugar.</p>
+            <p className="text-[11px] leading-snug text-sand/35">Só as texturas trocadas são regravadas (DXT1/DXT5/BC7 conforme o alfa, com mipmaps). As outras saem com os bytes originais.</p>
           </div>
         </aside>
       </div>

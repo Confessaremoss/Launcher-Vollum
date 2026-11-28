@@ -2,19 +2,7 @@
 // campos principais com slider + número, presets, cópia do XML e pacote FiveM.
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { btn } from '../../app/buttons'
-import { Handling, PRESETS, SECTIONS, handlingNameOf, kmh, mph, template, type Field } from './handling'
-import type { Vehicle } from './store'
-
-export type HandlingState = { xml: string; original: string; name: string; fromPack: boolean }
-
-/** handling.meta do pacote ou modelo novo com o handlingName real do carro. */
-export function initialHandling(v: Vehicle): HandlingState {
-  const meta = v.metas.find((m) => m.name.toLowerCase() === 'handling.meta')
-  const vehicles = v.metas.find((m) => m.name.toLowerCase() === 'vehicles.meta')
-  const name = handlingNameOf(vehicles ? new TextDecoder().decode(vehicles.data) : null, v.name)
-  const xml = meta ? new TextDecoder().decode(meta.data) : template(name)
-  return { xml, original: xml, name, fromPack: !!meta }
-}
+import { Handling, PRESETS, SECTIONS, kmh, mph, type Field, type HandlingState } from './handling'
 
 function Row({ f, value, onChange }: { f: Field; value: number; onChange: (v: number) => void }) {
   const pct = Math.min(100, Math.max(0, ((value - f.min) / (f.max - f.min)) * 100))
