@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { DDSLoader } from 'three/examples/jsm/loaders/DDSLoader.js'
 import { stripShorts } from '../../modules/clothing/bodyMath'
 
@@ -57,6 +58,108 @@ export function isZUp(obj: THREE.Object3D): boolean {
   return size.z > size.y * 1.2
 }
 
+
+/** Manequim próprio (.obj/.glb do usuário) já processado para vestir. */
+export type CustomBody = {
+  data: ArrayBuffer
+  kind: 'obj' | 'glb'
+  arms: 'full' | 'short' | 'hands'
+  /** Partes escondidas porque a roupa cobre (lowr, feet, head...). */
+  hide: Set<string>
+  /** Direção dos dedos das roupas do GTA (sinal em Z); null = não conferir. */
+  toeZ: number | null
+}
+
+/** Parte do corpo de cada triângulo: nome do objeto (g/o) ou do material (usemtl). */
+function partOf(label: string): string {
+  const m = /(head|uppr|lowr|feet|hand|teef)/i.exec(label)
+  return m ? m[1]!.toLowerCase() : ''
+}
+
+/**
+ * Esconde triângulos sem mexer nos outros: com índice, tira do índice; sem índice (OBJ), achata
+ * os 3 vértices num ponto (triângulo degenerado, não desenha).
+ */
+function hideTriangles(mesh: THREE.Mesh, hide: (tri: number, part: string, cx: number) => boolean, partFor: (tri: number) => string) {
+  const geo = mesh.geometry
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute
+  const idx = geo.getIndex()
+  const tris = (idx ? idx.count : pos.count) / 3
+  const v = (t: number, k: number) => (idx ? idx.getX(t * 3 + k) : t * 3 + k)
+  if (idx) {
+    const keep: number[] = []
+    for (let t = 0; t < tris; t++) {
+      const cx = (Math.abs(pos.getX(v(t, 0))) + Math.abs(pos.getX(v(t, 1))) + Math.abs(pos.getX(v(t, 2)))) / 3
+      if (!hide(t, partFor(t), cx)) keep.push(v(t, 0), v(t, 1), v(t, 2))
+    }
+    geo.setIndex(keep)
+  } else {
+    for (let t = 0; t < tris; t++) {
+      const cx = (Math.abs(pos.getX(t * 3)) + Math.abs(pos.getX(t * 3 + 1)) + Math.abs(pos.getX(t * 3 + 2))) / 3
+      if (!hide(t, partFor(t), cx)) continue
+      for (const k of [1, 2]) pos.setXYZ(t * 3 + k, pos.getX(t * 3), pos.getY(t * 3), pos.getZ(t * 3))
+    }
+    pos.needsUpdate = true
+  }
+}
+
+/** Monta o manequim próprio: tira o short, esconde braços pela manga e o que a roupa cobre. */
+async function customBody(c: CustomBody): Promise<THREE.Object3D> {
+  const root = c.kind === 'glb'
+    ? (await new GLTFLoader().parseAsync(c.data, '')).scene
+    : new OBJLoader().parse(new TextDecoder().decode(c.data))
+  root.updateMatrixWorld(true)
+  // Alcance dos braços: maior |x| das malhas de tronco (uppr); sem nome, o corpo todo.
+  let armX = 0
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.getAttribute('position') as THREE.BufferAttribute)
+    armX = Math.max(armX, Math.abs(box.min.x), Math.abs(box.max.x))
+  })
+  // Braço em pose A: ombro ~36% do alcance, cotovelo ~60%, mãos a partir de ~83%.
+  const [from, to] = c.arms === 'hands' ? [0.36, 0.83] : c.arms === 'short' ? [0.36, 0.6] : [2, 2]
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    const groups = mesh.geometry.groups
+    const partFor = (t: number) => {
+      if (groups.length && mats.length > 1) {
+        const g = groups.find((x) => t * 3 >= x.start && t * 3 < x.start + x.count)
+        return partOf(mats[g?.materialIndex ?? 0]?.name ?? mesh.name)
+      }
+      return partOf(mesh.name || mats[0]?.name || '')
+    }
+    // Short do masculino: ilha da cintura da malha de pernas (lowr).
+    if (partOf(mesh.name) === 'lowr' && mesh.geometry.getIndex()) {
+      const pos = mesh.geometry.getAttribute('position')!
+      const keep = stripShorts(pos.array as ArrayLike<number>, mesh.geometry.getIndex()!.array as ArrayLike<number>)
+      mesh.geometry.setIndex(keep)
+    } else if (partOf(mesh.name) === 'lowr') {
+      const n = mesh.geometry.getAttribute('position')!.count
+      mesh.geometry.setIndex(stripShorts(mesh.geometry.getAttribute('position')!.array as ArrayLike<number>, Array.from({ length: n }, (_, i) => i)))
+    }
+    hideTriangles(mesh, (_t, part, cx) => {
+      if (part && c.hide.has(part)) return true
+      return (part === 'uppr' || part === '') && cx >= armX * from && cx <= armX * to
+    }, partFor)
+  })
+  // Dedos para o mesmo lado das roupas do GTA (o export do 3ds Max/Blender pode virar 180°).
+  if (c.toeZ !== null) {
+    let feetZ = 0
+    let feetN = 0
+    const box = new THREE.Box3().setFromObject(root)
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh) return
+      const pos = mesh.geometry.getAttribute('position')!
+      for (let i = 0; i < pos.count; i++) if (pos.getY(i) < box.min.y + 0.08) { feetZ += pos.getZ(i); feetN++ }
+    })
+    if (feetN && Math.sign(feetZ / feetN) !== Math.sign(c.toeZ) && Math.abs(c.toeZ) > 0.005) root.rotation.y = Math.PI
+  }
+  return root
+}
 
 /** Tira o short das malhas da calça base (fica só a ilha das pernas). */
 function removeShorts(root: THREE.Object3D) {
@@ -328,6 +431,7 @@ export class MiniViewer {
     body: Array<{ glb: ArrayBuffer; yUp: boolean; strip?: boolean }>,
     pieces: Array<{ glb: ArrayBuffer; yUp: boolean; anchor: { y: number; h: number } }>,
     bare?: { frame: LegFrame; legs: boolean; feet: boolean; pelvis?: boolean } | null,
+    custom?: CustomBody | null,
   ): Promise<THREE.Object3D[]> {
     this.clear()
     const pivot = new THREE.Group()
@@ -348,7 +452,13 @@ export class MiniViewer {
     }
     const pelvis = bare?.pelvis ?? bare?.legs ?? false
     if (body.length && bare && (bare.legs || bare.feet || pelvis)) bodyGroup.add(bareLegs(bare.frame, bare.legs, bare.feet, pelvis))
-    const usingMannequin = body.length === 0
+    if (custom) {
+      const o = await customBody(custom)
+      studioMaterials(o)
+      bodyGroup.add(o)
+      roots.push(o)
+    }
+    const usingMannequin = body.length === 0 && !custom
     if (usingMannequin) bodyGroup.add(mannequin())
     pivot.add(bodyGroup)
     const objs: THREE.Object3D[] = []

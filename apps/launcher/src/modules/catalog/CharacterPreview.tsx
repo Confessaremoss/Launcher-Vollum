@@ -2,6 +2,7 @@
 // Barra de estúdio: modo, giro, luz, câmeras, cores, respiração e print PNG sem fundo.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { btn, segGroup, segItem } from '../../app/buttons'
+import { clearMannequin, getMannequin, saveMannequin, type CustomMannequin } from '../clothing/customMannequin'
 import type * as THREE from 'three'
 import { api } from '../../api'
 import { errorMessage } from '../../messages'
@@ -58,6 +59,14 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // Manequim próprio do usuário (arquivo do PC dele), por gênero.
+  const [custom, setCustom] = useState<CustomMannequin | null>(null)
+  useEffect(() => { let off = false; void getMannequin(gender).then((m) => { if (!off) setCustom(m) }); return () => { off = true } }, [gender])
+  const pickMannequin = async (f: File | undefined) => {
+    if (!f) return
+    try { setCustom(await saveMannequin(gender, f)); setMsg(`Manequim "${f.name}" carregado neste PC.`) } catch (e) { setMsg(errorMessage(e)) }
+  }
+
   const wornKey = worn.map((w) => `${w.id}:${w.ydd.byteLength}:${w.ytd?.byteLength ?? 0}:${w.png?.byteLength ?? 0}`).join('|')
   useEffect(() => {
     let cancelled = false
@@ -84,22 +93,23 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
           const top = [...models].reverse().find((x) => x.w.slot === 'jbib') ?? [...models].reverse().find((x) => x.w.slot === 'accs' || x.w.slot === 'task')
           const style = arms !== 'auto' ? arms : top ? autoArms(top.m.glb, await fullArmsGlb(gender).catch(() => null)) : 'full'
           setArmsUsed(style)
-          const body = await loadBody(gender, style).catch(() => null)
+          const body = custom ? null : await loadBody(gender, style).catch(() => null)
           if (cancelled) return
-          setNoBody(!body)
+          setNoBody(!body && !custom)
           const hide = new Set(worn.map((w) => coveredBody(w.slot)).filter(Boolean))
           const parts = (body ?? []).filter((b) => !hide.has(b.slot))
           v.bodyTextured = false
           // Manequim cru: pernas e pés lisos somem quando uma calça ou um sapato de verdade é vestido.
-          const frame = body ? await loadLegFrame(gender).catch(() => null) : null
+          const frame = await loadLegFrame(gender).catch(() => null)
           if (cancelled) return
           // Pernas e pés do jogo; o masculino (sem o short) ganha o quadril liso. Sem essas peças: pernas lisas geradas.
           const gameLegs = body ? hasGameLegs(body) : false
-          const bare = frame ? (gameLegs
+          const bare = frame && body ? (gameLegs
             ? { frame, legs: false, feet: false, pelvis: gender === 'mp_m_freemode_01' && !hide.has('lowr') }
             : { frame, legs: !hide.has('lowr'), feet: !hide.has('feet') }) : null
-          roots = await v.loadOnBody(parts.map((b) => ({ glb: b.glb, yUp: b.yUp, strip: b.strip })), models.map((x) => ({ glb: x.m.glb, yUp: x.m.yUp, anchor: SLOT_ANCHOR[x.w.slot] ?? { y: 0.6, h: 0.3 } })), bare)
-          pieceStart = parts.length
+          roots = await v.loadOnBody(parts.map((b) => ({ glb: b.glb, yUp: b.yUp, strip: b.strip })), models.map((x) => ({ glb: x.m.glb, yUp: x.m.yUp, anchor: SLOT_ANCHOR[x.w.slot] ?? { y: 0.6, h: 0.3 } })), bare,
+            custom ? { data: custom.data, kind: custom.kind, arms: style, hide: new Set([...hide].filter((x): x is NonNullable<typeof x> => !!x)), toeZ: frame ? frame.footZ - frame.legZ : null } : null)
+          pieceStart = parts.length + (custom ? 1 : 0)
         } else {
           // Isolado: a última peça escolhida, sozinha.
           const last = models[models.length - 1]!
@@ -121,7 +131,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
       }
     })()
     return () => { cancelled = true }
-  }, [wornKey, onBody, gender, arms]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wornKey, onBody, gender, arms, custom]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const view = (k: 'front' | 'back' | 'side') => {
     const v = viewer.current
@@ -179,6 +189,15 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
             <label className="grid grid-cols-[72px_1fr] items-center gap-2" title="Cor de fundo">Fundo
               <input type="color" value={bg} onChange={(e) => setBg(e.target.value)} className="h-6 w-8 cursor-pointer rounded-[2px] border border-sand/20 bg-ink-800" />
             </label>
+            <div className="grid grid-cols-[72px_1fr] items-center gap-2">Manequim
+              <span className="flex min-w-0 items-center gap-1">
+                <label className={`${btn()} min-w-0 flex-1 cursor-pointer`} title="Seu corpo .obj ou .glb (fica só neste PC)">
+                  <span className="truncate">{custom ? custom.name : 'Carregar .obj/.glb'}</span>
+                  <input type="file" accept=".obj,.glb" className="hidden" onChange={(e) => { void pickMannequin(e.target.files?.[0]); e.target.value = '' }} />
+                </label>
+                {custom ? <button type="button" className={btn('secondary', 'icon')} title="Voltar ao corpo do GTA" aria-label="Voltar ao corpo do GTA" onClick={() => void clearMannequin(gender).then(() => setCustom(null))}>×</button> : null}
+              </span>
+            </div>
             <label className="grid grid-cols-[72px_1fr] items-center gap-2" title="Torso/braços (uppr) do personagem">Braços
               <select value={arms} onChange={(e) => setArms(e.target.value as Arms)} disabled={!onBody} className="h-7 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-xs text-sand disabled:opacity-40">
                 {(Object.keys(ARMS_LABEL) as Arms[]).map((a) => <option key={a} value={a}>{a === 'auto' && armsUsed ? `Auto (${ARMS_LABEL[armsUsed]})` : ARMS_LABEL[a]}</option>)}

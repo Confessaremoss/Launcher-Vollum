@@ -90,3 +90,38 @@ export function unzip(data: Uint8Array): Map<string, Uint8Array> {
   }
   return out
 }
+
+/**
+ * Lê qualquer ZIP comum (store ou deflate), pelo diretório central: serve para addons de carro
+ * baixados da internet. Deflate pelo DecompressionStream do próprio WebView.
+ */
+export async function unzipAny(data: Uint8Array): Promise<Map<string, Uint8Array>> {
+  const out = new Map<string, Uint8Array>()
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  let eocd = -1
+  for (let i = data.length - 22; i >= Math.max(0, data.length - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break }
+  }
+  if (eocd < 0) return unzip(data)
+  const count = view.getUint16(eocd + 10, true)
+  let p = view.getUint32(eocd + 16, true)
+  for (let n = 0; n < count && p + 46 <= data.length && view.getUint32(p, true) === 0x02014b50; n++) {
+    const method = view.getUint16(p + 10, true)
+    const compSize = view.getUint32(p + 20, true)
+    const nameLen = view.getUint16(p + 28, true)
+    const extraLen = view.getUint16(p + 30, true)
+    const commentLen = view.getUint16(p + 32, true)
+    const local = view.getUint32(p + 42, true)
+    const name = new TextDecoder().decode(data.subarray(p + 46, p + 46 + nameLen))
+    p += 46 + nameLen + extraLen + commentLen
+    if (name.endsWith('/') || local + 30 > data.length) continue
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
+    const raw = data.subarray(start, start + compSize)
+    if (method === 0) out.set(name, raw.slice())
+    else if (method === 8) {
+      const stream = new Blob([new Uint8Array(raw)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
+      out.set(name, new Uint8Array(await new Response(stream).arrayBuffer()))
+    }
+  }
+  return out
+}

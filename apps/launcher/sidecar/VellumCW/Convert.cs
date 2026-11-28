@@ -31,6 +31,7 @@ public static class Convert
 
     public static object Model(string file, string outFile)
     {
+        if (file.ToLowerInvariant().EndsWith(".yft")) return Vehicle(file, outFile);
         var glb = new GlbWriter();
         int meshes = 0, skipped = 0;
         foreach (var d in DrawablesOf(file))
@@ -55,6 +56,69 @@ public static class Convert
         return new { ok = true, file = outFile, meshes, skipped };
     }
 
+    /// Matriz absoluta de cada osso (TRS local encadeado até a raiz).
+    static SharpDX.Matrix[] BoneMatrices(Skeleton sk)
+    {
+        var bones = sk?.Bones?.Items;
+        if (bones == null) return Array.Empty<SharpDX.Matrix>();
+        var abs = new SharpDX.Matrix[bones.Length];
+        var done = new bool[bones.Length];
+        SharpDX.Matrix Get(int i, int depth)
+        {
+            if (done[i] || depth > 256) return abs[i];
+            var b = bones[i];
+            var scale = b.Scale == SharpDX.Vector3.Zero ? SharpDX.Vector3.One : b.Scale;
+            var local = SharpDX.Matrix.Scaling(scale) * SharpDX.Matrix.RotationQuaternion(b.Rotation) * SharpDX.Matrix.Translation(b.Translation);
+            abs[i] = b.ParentIndex >= 0 && b.ParentIndex < bones.Length && b.ParentIndex != i ? local * Get(b.ParentIndex, depth + 1) : local;
+            done[i] = true;
+            return abs[i];
+        }
+        for (int i = 0; i < bones.Length; i++) Get(i, 0);
+        return abs;
+    }
+
+    /// Nomes das texturas que o shader da geometria usa (para o mapa UV por slot).
+    static string[] ShaderTextures(DrawableGeometry g)
+    {
+        var ps = g?.Shader?.ParametersList?.Parameters;
+        if (ps == null) return Array.Empty<string>();
+        return ps.Select(p => (p.Data as TextureBase)?.Name).Where(n => !string.IsNullOrEmpty(n)).Select(n => n.ToLowerInvariant()).Distinct().ToArray();
+    }
+
+    /// .yft → .glb: uma malha por geometria do LOD High, no espaço do carro, com nome do osso
+    /// (roda, vidro, porta...) e as texturas do shader nos extras.
+    public static object Vehicle(string file, string outFile)
+    {
+        var yft = RpfFile.GetFile<YftFile>(null, File.ReadAllBytes(file));
+        var d = yft?.Fragment?.Drawable;
+        if (d == null) return new { ok = false, error = $"{Path.GetFileName(file)}: .yft sem drawable" };
+        var bones = d.Skeleton?.Bones?.Items ?? Array.Empty<Bone>();
+        var abs = BoneMatrices(d.Skeleton);
+        var glb = new GlbWriter();
+        int meshes = 0, mi = 0;
+        foreach (var m in d.DrawableModels?.High ?? Array.Empty<DrawableModel>())
+        {
+            mi++;
+            if (m?.Geometries == null) continue;
+            bool skinned = ((m.SkeletonBinding >> 8) & 0xFF) != 0;
+            int bi = m.BoneIndex;
+            string bone = bi < bones.Length ? bones[bi]?.Name ?? $"bone_{bi}" : $"bone_{bi}";
+            SharpDX.Matrix? xf = !skinned && bi < abs.Length ? abs[bi] : null;
+            int gi = 0;
+            foreach (var g in m.Geometries)
+            {
+                gi++;
+                if (g == null) continue;
+                var tex = ShaderTextures(g);
+                if (glb.AddGeometry(g, $"{bone}#{mi}.{gi}", new { bone, textures = tex }, xf)) meshes++;
+            }
+        }
+        if (meshes == 0) return new { ok = false, error = $"{Path.GetFileName(file)}: nenhuma malha legível no LOD High" };
+        Directory.CreateDirectory(Path.GetDirectoryName(outFile));
+        File.WriteAllBytes(outFile, glb.Build());
+        return new { ok = true, file = outFile, meshes, bones = bones.Length };
+    }
+
     /// Texturas do .ytd ou, se o arquivo for .ydd/.ydr, as embutidas no ShaderGroup.TextureDictionary.
     static Texture[] TexturesOf(byte[] data)
     {
@@ -69,6 +133,15 @@ public static class Convert
                 list.AddRange(d?.ShaderGroup?.TextureDictionary?.Textures?.data_items ?? Array.Empty<Texture>());
         }
         catch { }
+        if (list.Count == 0)
+        {
+            try
+            {
+                var yft = RpfFile.GetFile<YftFile>(null, data);
+                list.AddRange(yft?.Fragment?.Drawable?.ShaderGroup?.TextureDictionary?.Textures?.data_items ?? Array.Empty<Texture>());
+            }
+            catch { }
+        }
         if (list.Count == 0)
         {
             try
@@ -256,7 +329,7 @@ public class GlbWriter
         return big > 0 && small <= big * 0.02f;
     }
 
-    public bool AddGeometry(DrawableGeometry g)
+    public bool AddGeometry(DrawableGeometry g, string name = null, object extras = null, SharpDX.Matrix? xf = null)
     {
         var vd = g?.VertexData;
         var info = vd?.Info;
@@ -283,11 +356,14 @@ public class GlbWriter
             };
             // Vértice com NaN/infinito estraga a caixa da malha e o modelo some no viewport.
             if (!float.IsFinite(p.X) || !float.IsFinite(p.Y) || !float.IsFinite(p.Z)) p = SharpDX.Vector3.Zero;
+            // Peça presa a um osso (carros): posição local do osso → espaço do modelo.
+            if (xf.HasValue) p = SharpDX.Vector3.TransformCoordinate(p, xf.Value);
             // GTA: Z para cima, Y para frente. glTF: Y para cima, Z para a câmera.
             pos[v * 3] = p.X; pos[v * 3 + 1] = p.Z; pos[v * 3 + 2] = -p.Y;
             if (nor != null)
             {
                 SharpDX.Vector3 q = norType == VertexComponentType.Float3 ? vd.GetVector3(v, (int)VertexSemantics.Normal) : new SharpDX.Vector3(0, 0, 1);
+                if (xf.HasValue) q = SharpDX.Vector3.Normalize(SharpDX.Vector3.TransformNormal(q, xf.Value));
                 nor[v * 3] = q.X; nor[v * 3 + 1] = q.Z; nor[v * 3 + 2] = -q.Y;
             }
             if (uv != null)
@@ -316,7 +392,8 @@ public class GlbWriter
         var ia = accessors.Count - 1;
 
         meshes.Add(new { primitives = new[] { new { attributes = attrs, indices = ia, mode = 4 } } });
-        nodes.Add(new { mesh = meshes.Count - 1 });
+        if (name != null) nodes.Add(new { mesh = meshes.Count - 1, name, extras = extras ?? new { } });
+        else nodes.Add(new { mesh = meshes.Count - 1 });
         return true;
     }
 
