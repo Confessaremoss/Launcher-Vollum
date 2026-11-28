@@ -28,7 +28,7 @@ function useThumbUrl(thumb?: Uint8Array) {
 function Thumb({ item }: { item: VaultItem }) {
   const url = useThumbUrl(item.thumb)
   return (
-    <div className="relative aspect-[4/3] w-full border border-sand/10 bg-[#0b0b0b]">
+    <div className="relative aspect-[4/3] w-full border border-sand/10 bg-vp">
       {url ? <img src={url} alt="" className="absolute inset-0 h-full w-full object-contain p-2" /> : (
         <span className="absolute inset-0 grid place-items-center font-mono text-[11px] uppercase text-sand/30">.{item.type}</span>
       )}
@@ -78,7 +78,7 @@ function ImportDialog({ file, onClose, onSaved }: { file: File; onClose: () => v
       <div className="flex w-full max-w-lg flex-col gap-3 border border-sand/15 border-t-2 border-t-wine bg-[#070707] p-5 text-xs">
         <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">Importar para Meus arquivos</p>
         <div className="grid grid-cols-[9rem_1fr] gap-3">
-          <div className="relative aspect-square border border-sand/10 bg-[#0b0b0b]">
+          <div className="relative aspect-square border border-sand/10 bg-vp">
             {url ? <img src={url} alt="" className="absolute inset-0 h-full w-full object-contain p-2" /> : (
               <span className="absolute inset-0 grid place-items-center px-2 text-center text-[11px] text-sand/35">{state === 'thumb' ? 'gerando prévia 3D…' : `.${type}`}</span>
             )}
@@ -152,7 +152,7 @@ function Viewer({ item, onClose }: { item: VaultItem; onClose: () => void }) {
         <button type="button" onClick={onClose} className={`${btn} border-wine`}>Fechar <kbd className="font-mono text-sand/40">Esc</kbd></button>
       </header>
       <div className="flex min-h-0 flex-1">
-        <div ref={host} className="relative min-w-0 flex-1 bg-[#0b0b0b]">
+        <div ref={host} className="relative min-w-0 flex-1 bg-vp">
           {error ? <p className="absolute inset-0 grid place-items-center text-sm text-champagne">{error}</p> : null}
         </div>
         <aside className="flex w-[clamp(14rem,22vw,18rem)] shrink-0 flex-col gap-2 overflow-y-auto border-l border-sand/10 bg-[#070707] p-3 text-xs">

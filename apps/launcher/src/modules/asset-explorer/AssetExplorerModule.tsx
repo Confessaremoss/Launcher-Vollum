@@ -163,7 +163,8 @@ export function AssetExplorerModule() {
         </details>
       ) : null}
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-[clamp(18rem,30vw,24rem)] shrink-0 flex-col border-r border-sand/10 bg-[#070707]">
+        <aside className="flex w-[clamp(18rem,30vw,24rem)] shrink-0 flex-col border-r border-sand/10 bg-ink-900">
+          <p className="flex h-7 shrink-0 items-center whitespace-nowrap border-b border-sand/10 px-3 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">1 · Escolher peça</p>
           <Gallery version={version} activeKeys={new Set(worn.map((w) => w.item.ydd.path))} onPick={(i, ctrl) => void pick(i, ctrl)}
             footer={(
               <div className="flex flex-col gap-1.5 border-t border-sand/10 p-2">
@@ -190,7 +191,9 @@ export function AssetExplorerModule() {
 
         <CharacterPreview gender={gender} worn={wornForViewer} setMsg={setMsg} onPieceRoot={(r) => { root.current = r }} />
 
-        <aside className="flex w-[clamp(13rem,20vw,16rem)] shrink-0 flex-col gap-2 overflow-y-auto border-l border-sand/10 bg-[#070707] p-3 text-xs">
+        <aside className="flex w-[clamp(13rem,20vw,16.25rem)] shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-ink-900 text-xs">
+          <p className="flex h-7 shrink-0 items-center whitespace-nowrap border-b border-sand/10 px-3 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">3 · Peça · Variações · Exportar</p>
+          <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
           {current ? (
             <>
               <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/45">Peça</p>
@@ -212,6 +215,7 @@ export function AssetExplorerModule() {
               </div>
             </>
           ) : <p className="text-sand/35">Clique numa roupa da galeria.</p>}
+          </div>
         </aside>
       </div>
     </div>

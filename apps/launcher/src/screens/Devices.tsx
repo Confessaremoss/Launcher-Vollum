@@ -56,7 +56,7 @@ function DeviceRow({ device, onChange, onSessionLost }: { device: Device; onChan
             maxLength={40}
             onChange={(e) => setName(e.target.value)}
             aria-label="Nome do dispositivo"
-            className="rounded-lg border border-silver/15 bg-black px-3 py-2 text-sm text-silver outline-none focus:border-champagne/60"
+            className="rounded-none border border-silver/15 bg-black px-3 py-2 text-sm text-silver outline-none focus:border-champagne/60"
           />
           <Button variant="ghost" disabled={busy || name.trim() === device.name} onClick={() => run(() => api.renameDevice(device.id, name.trim()))}>
             Renomear

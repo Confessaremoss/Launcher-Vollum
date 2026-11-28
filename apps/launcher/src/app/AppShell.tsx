@@ -44,10 +44,27 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
       return next
     })
 
-  // Ctrl+1..6 abre as ferramentas direto.
+  // Até 1240px a barra vira um trilho de 44px (abre no hover); Ctrl+B fixa aberta ou fechada.
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 1240px)').matches)
+  const [pinned, setPinned] = useState<boolean | null>(null)
+  const [hover, setHover] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1240px)')
+    const on = () => setNarrow(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  const collapsed = pinned === null ? narrow : !pinned
+
+  // Ctrl+1..7 abre as ferramentas direto; Ctrl+B recolhe/expande a barra.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.shiftKey || e.altKey) return
+      if (e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        setPinned((p) => !(p === null ? !window.matchMedia('(max-width: 1240px)').matches : p))
+        return
+      }
       const tool = CATEGORIES.flatMap((c) => c.tools).find((t) => t.shortcut === e.key)
       if (tool && !tool.soon) {
         e.preventDefault()
@@ -72,7 +89,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
     >
       <span className="min-w-0 truncate">{t.label}</span>
       {t.soon ? <span className="text-[10px] text-sand/30">em preparação</span> : t.shortcut ? (
-        <kbd className="hidden shrink-0 font-mono text-[10px] text-sand/30 group-hover:text-sand/50 lg:inline">Ctrl {t.shortcut}</kbd>
+        <kbd className="hidden shrink-0 font-mono text-[10px] text-sand/30 group-hover:text-sand/50 min-[1441px]:inline">Ctrl {t.shortcut}</kbd>
       ) : null}
     </button>
   )
@@ -80,7 +97,18 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
   return (
     <div className="flex h-full flex-col">
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-[clamp(10.5rem,15vw,13rem)] shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-[#070707]">
+        <div className={collapsed ? 'relative w-11 shrink-0' : 'contents'} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+        {collapsed && !hover ? (
+          <nav aria-label="Ferramentas" className="flex h-full w-11 flex-col items-center gap-0.5 overflow-y-auto border-r border-sand/10 bg-black py-2">
+            {[{ route: 'overview' as AppRoute, label: 'Início' }, ...CATEGORIES.flatMap((c) => c.tools.filter((t) => !t.soon)), ...ACCOUNT_TOOLS].map((t) => (
+              <button key={`${t.route}:${t.label}`} type="button" onClick={() => setRoute(t.route)} title={t.label} aria-label={t.label}
+                className={`h-7 w-9 shrink-0 whitespace-nowrap font-mono text-[10px] uppercase ${isActive(t.route) ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#800020]' : 'text-sand/55 hover:text-sand'}`}>
+                {t.label.split(/[\s&]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2)}
+              </button>
+            ))}
+          </nav>
+        ) : (
+        <aside className={`flex shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-black ${collapsed ? 'absolute inset-y-0 left-0 z-40 w-52' : 'w-[clamp(10.5rem,15vw,13rem)]'}`}>
           <div className="flex h-11 items-center gap-2 border-b border-sand/10 px-3">
             <Wordmark />
           </div>
@@ -116,6 +144,8 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
             Sair
           </button>
         </aside>
+        )}
+        </div>
         <div className="relative min-w-0 flex-1">
           {weaponsArea ? <WeaponsModule active={weaponsTool} onSelect={setRoute} /> : null}
           <div className={weaponsArea ? 'absolute inset-x-0 bottom-0 top-12' : 'absolute inset-0'}>

@@ -321,6 +321,16 @@ async fn redeem_key(app: tauri::State<'_, App>, key: String) -> CmdResult<()> {
     app.session_call("POST", "/v1/licenses/redeem", Some(json!({ "key": key }))).await.map(|_| ())
 }
 
+/// Abre a pasta de trabalho (Downloads\VELLUM), criando se preciso.
+#[tauri::command]
+fn open_workspace() -> CmdResult<String> {
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(std::path::PathBuf::from).ok_or_else(|| ApiError::local("export_pasta"))?;
+    let dir = home.join("Downloads").join("VELLUM");
+    std::fs::create_dir_all(&dir).map_err(|_| ApiError::local("export_pasta"))?;
+    let _ = open::that_detached(&dir);
+    Ok(dir.display().to_string())
+}
+
 /// Salva o resource exportado (ZIP) em Downloads\VELLUM e abre a pasta. O corpo vem cru (bytes), sem JSON.
 #[tauri::command]
 fn save_export(request: tauri::ipc::Request<'_>) -> CmdResult<String> {
@@ -632,6 +642,7 @@ pub fn run() {
             cw_textures,
             cw_ymt,
             thumb_get,
+            open_workspace,
             thumb_put,
             explorer_catalog_dir,
             ytd_info,

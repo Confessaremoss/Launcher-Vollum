@@ -1,5 +1,6 @@
 // Hub inicial: acesso rápido às ferramentas, projetos recentes e o estado do ambiente.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { vault } from '../modules/vault/vaultStore'
 import { api } from '../api'
 import { Badge, Button, ErrorText, Wordmark } from '../ui'
 import { useLoad } from '../useLoad'
@@ -13,6 +14,7 @@ type QuickTool = { route: AppRoute; group: string; name: string; text: string; k
 
 const TOOLS: QuickTool[] = [
   { route: 'animator', group: 'Armas', name: 'Gun Animator', text: 'Abrir .ydr/.glb, animar peças, efeitos e exportar o add-on.', keys: 'Ctrl 1' },
+  { route: 'weapons', group: 'Armas', name: 'Arma e Export', text: 'Arma, anexos e efeitos; exporta o add-on com as animações.', keys: 'Ctrl 2' },
   { route: 'texture', group: 'Armas', name: 'Texturas', text: 'Trocar e ajustar texturas e materiais da arma.', keys: 'Ctrl 3' },
   { route: 'meta', group: 'Armas', name: 'Meta & Inventory', text: 'Arquivos .meta e item de inventário gerados.', keys: 'Ctrl 4' },
   { route: 'asset-explorer', group: 'Roupas', name: 'VELLUM Explorer', text: 'Navegar no GTA V, .rpf e dumps; catálogo das roupas base.', keys: 'Ctrl 5' },
@@ -21,6 +23,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.17.0', notes: ['Design system aplicado: superfícies, viewport mais claro, cantos secos, sem sombras', 'Início com painel Ambiente (GTA V, catálogo, workspace, Vault) com dados reais', 'Fluxo em 3 passos no Explorer e no Cloth Studio; barra recolhe em janela pequena (Ctrl+B)'] },
   { version: '0.16.0', notes: ['Personagem do GTA completo, da cabeça aos pés, com cor única', 'Braços automáticos pela manga (Só Mãos, Manga Curta, Completo) ou escolha manual', 'Estúdio mais limpo: só o seletor de cor, sem Pele do GTA e Respiração'] },
   { version: '0.15.0', notes: ['Roupa no personagem na mesma origem e escala do corpo, sem encaixe manual', 'Manequim claro com cor que troca de verdade; texturas no Explorer com erro visível', 'Meus arquivos com nome, descrição, prévia 3D e Visualizar; aba Carros em preparação'] },
   { version: '0.14.0', notes: ['Leitor do GTA novo (CodeWalker.Core): catálogo, corpo real, texturas e .ymt do pack', 'Galeria com miniaturas, Ctrl+clique para combinar peças no personagem', 'Cloth Studio com variações A/B/C, Editar PSD, Editar UV e exportações'] },
@@ -46,6 +49,12 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
   const [gta, setGta] = useState(getGtaPath)
   const [editingGta, setEditingGta] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [catalog, setCatalog] = useState<number | null>(null)
+  const [vaultCount, setVaultCount] = useState<number | null>(null)
+  useEffect(() => {
+    void api.explorer.queryCatalog('', null, '', 0, 1).then((r) => setCatalog(r.total)).catch(() => setCatalog(0))
+    void vault.list().then((l) => setVaultCount(l.length)).catch(() => setVaultCount(0))
+  }, [])
 
   const openRecent = (r: RecentProject) => {
     if (!r.body) {
@@ -125,6 +134,29 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
         </section>
 
         <section aria-labelledby="hub-recent" className="flex flex-col gap-2">
+          <h2 className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/50">Ambiente</h2>
+          <dl className="mb-3 flex flex-col border border-sand/10 text-xs">
+            <div className="flex h-[30px] min-w-0 items-center gap-2 border-b border-sand/10 px-3">
+              <dt className="w-32 shrink-0 text-sand/55">Pasta do GTA V</dt>
+              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] text-sand/80" title={gta || undefined}>{gta || 'não configurada'}</dd>
+              <button type="button" onClick={() => void api.explorer.pickFolder('Pasta do GTA V').then((p) => { if (p) saveGta(p) })} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/40">Trocar</button>
+            </div>
+            <div className="flex h-[30px] min-w-0 items-center gap-2 border-b border-sand/10 px-3">
+              <dt className="w-32 shrink-0 text-sand/55">Catálogo de roupas</dt>
+              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-sand/80">{catalog === null ? '…' : catalog ? `${catalog.toLocaleString('pt-BR')} peças` : 'não montado'}</dd>
+              <button type="button" onClick={() => onOpen('asset-explorer')} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/40">Abrir</button>
+            </div>
+            <div className="flex h-[30px] min-w-0 items-center gap-2 border-b border-sand/10 px-3">
+              <dt className="w-32 shrink-0 text-sand/55">Workspace</dt>
+              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] text-sand/80" title={WORKSPACE_DIR}>{WORKSPACE_DIR}</dd>
+              <button type="button" onClick={() => void api.openWorkspace()} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/40">Abrir</button>
+            </div>
+            <div className="flex h-[30px] min-w-0 items-center gap-2 px-3">
+              <dt className="w-32 shrink-0 text-sand/55">Cloud Vault</dt>
+              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-sand/80">{vaultCount === null ? '…' : `${vaultCount} ${vaultCount === 1 ? 'item' : 'itens'} neste PC`}</dd>
+              <button type="button" onClick={() => onOpen('vault')} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/40">Abrir</button>
+            </div>
+          </dl>
           <h2 id="hub-recent" className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/50">Projetos recentes</h2>
           <div className="flex flex-col border border-sand/10">
             {recent.length === 0 ? (

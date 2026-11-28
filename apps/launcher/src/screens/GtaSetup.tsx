@@ -36,12 +36,12 @@ export function GtaSetup({ onDone }: { onDone: () => void }) {
     <div className="relative grid h-full place-items-center overflow-hidden bg-black px-4">
       <StudioBackdrop />
       <div className="relative flex w-full max-w-[34rem] flex-col">
-        <div className="flex items-center gap-5">
+        <div className="flex flex-col items-start gap-4">
           <VellumLogo className="h-14 w-auto" />
           <Wordmark size="lg" sub="Configuração inicial" />
         </div>
         <div className="mt-10 border-t border-sand/10 pt-6">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/45">01 · Pasta do GTA V</p>
+          <h1 className="text-lg font-medium text-sand">Onde está o GTA V?</h1>
           <p className="mt-3 text-sm leading-relaxed text-sand/75">
             O VELLUM Explorer lê as roupas originais do seu GTA V (masculino e feminino) direto da sua instalação, para você pesquisar, ver em 3D e usar no Cloth Studio.
             Nada do jogo é enviado para fora do seu PC.

@@ -110,7 +110,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
               const edited = overrides.some((x) => x.material === m)
               return (
                 <button key={m} type="button" onClick={() => setSelected(m)}
-                  className={`flex items-center justify-between truncate rounded-sm px-2 py-1 text-left text-[11px] ${selected === m ? 'bg-wine/25 text-sand' : 'text-ink/65 hover:bg-sand/5 hover:text-sand'}`}>
+                  className={`flex items-center justify-between truncate rounded-[2px] px-2 py-1 text-left text-[11px] ${selected === m ? 'bg-wine/25 text-sand' : 'text-ink/65 hover:bg-sand/5 hover:text-sand'}`}>
                   <span className="truncate">{m}</span>{edited ? <span className="text-wine brightness-150">●</span> : null}
                 </button>
               )
@@ -121,14 +121,14 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
           <div ref={host} className="absolute inset-0" />
           {!model ? (
             <div className="absolute inset-0 grid place-items-center">
-              <div className="flex flex-col items-center gap-2 rounded-sm border border-dashed border-sand/20 bg-[#070707] px-6 py-5 text-center">
+              <div className="flex flex-col items-center gap-2 rounded-[2px] border border-dashed border-sand/20 bg-[#070707] px-6 py-5 text-center">
                 <p className="text-base font-semibold text-sand">Nenhuma arma aberta</p>
                 <p className="max-w-xs text-sm text-ink/55">O Lab usa a mesma arma aberta no Gun Animator.</p>
                 <SmallButton tone="primary" onClick={onAnimator}>Ir para o Gun Animator</SmallButton>
               </div>
             </div>
           ) : null}
-          {msg ? <div role="status" className="absolute inset-x-3 bottom-3 rounded-md border border-wine bg-black/85 px-3 py-2 text-sm text-sand">{msg} <button type="button" className="ml-2 text-ink/50 underline" onClick={() => setMsg(null)}>fechar</button></div> : null}
+          {msg ? <div role="status" className="absolute inset-x-3 bottom-3 rounded-[2px] border border-wine bg-black/85 px-3 py-2 text-sm text-sand">{msg} <button type="button" className="ml-2 text-ink/50 underline" onClick={() => setMsg(null)}>fechar</button></div> : null}
         </div>
         <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-[#070707]">
           {o && selected ? (
@@ -139,9 +139,9 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
                 </div>
               </Section>
               <Section title="Textura" hint="PNG, JPG ou WEBP. Para .dds, converta antes (o navegador não lê .dds).">
-                {o.map ? <img src={o.map} alt="" className="h-28 w-full rounded-md border border-sand/10 object-contain" /> : <p className="text-xs text-ink/40">Usando a textura original do modelo.</p>}
+                {o.map ? <img src={o.map} alt="" className="h-28 w-full rounded-[2px] border border-sand/10 object-contain" /> : <p className="text-xs text-ink/40">Usando a textura original do modelo.</p>}
                 <div className="flex gap-2">
-                  <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-sand/20 px-3 text-xs text-sand hover:border-sand/50">
+                  <label className="inline-flex h-8 cursor-pointer items-center rounded-[2px] border border-sand/20 px-3 text-xs text-sand hover:border-sand/50">
                     {o.map ? 'Trocar imagem' : 'Escolher imagem'}
                     <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => {
                       const f = e.target.files?.[0]

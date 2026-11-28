@@ -49,7 +49,7 @@ export function Num({ label, value, onChange, step = 1, min, max, hint }: { labe
           const v = Number(e.target.value)
           if (Number.isFinite(v)) onChange(v)
         }}
-        className="h-8 rounded-sm border border-sand/15 bg-black px-2 font-mono text-xs text-sand outline-none focus:border-wine"
+        className="h-8 rounded-[2px] border border-sand/15 bg-black px-2 font-mono text-xs text-sand outline-none focus:border-wine"
       />
       {hint ? <span className="text-[10.5px] text-ink/40">{hint}</span> : null}
     </label>
@@ -62,7 +62,7 @@ export function Text({ label, value, onChange, mono }: { label: string; value: s
       <Label>{label}</Label>
       <input
         value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false}
-        className={`h-8 rounded-sm border border-sand/15 bg-black px-2 text-xs text-sand outline-none focus:border-wine ${mono ? 'font-mono' : ''}`}
+        className={`h-8 rounded-[2px] border border-sand/15 bg-black px-2 text-xs text-sand outline-none focus:border-wine ${mono ? 'font-mono' : ''}`}
       />
     </label>
   )
@@ -74,7 +74,7 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
       <Label>{label}</Label>
       <select
         value={value} onChange={(e) => onChange(e.target.value as T)}
-        className="h-8 rounded-sm border border-sand/15 bg-black px-2 text-xs text-sand outline-none focus:border-wine"
+        className="h-8 rounded-[2px] border border-sand/15 bg-black px-2 text-xs text-sand outline-none focus:border-wine"
       >
         {options.map(([v, l]) => <option key={v} value={v} className="bg-black">{l}</option>)}
       </select>
@@ -97,7 +97,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
       {options.map(([v, l]) => (
         <button
           key={v} type="button" onClick={() => onChange(v)}
-          className={`h-6 min-w-7 rounded-sm px-2 text-[11px] transition ${value === v ? 'bg-wine text-sand' : 'border border-sand/15 text-ink/65 hover:border-sand/40'}`}
+          className={`h-6 min-w-7 rounded-[2px] px-2 text-[11px] transition ${value === v ? 'bg-wine text-sand' : 'border border-sand/15 text-ink/65 hover:border-sand/40'}`}
         >
           {l}
         </button>
@@ -124,7 +124,7 @@ export function Colors({ value, onChange, multi }: { value: string[]; onChange: 
           <button
             key={c} type="button" aria-label={c}
             onClick={() => onChange(multi ? [...value.slice(-1), c] : [c])}
-            className="size-5 rounded-sm border border-sand/20 transition hover:scale-110"
+            className="size-5 rounded-[2px] border border-sand/20 transition hover:scale-110"
             style={{ background: c }}
           />
         ))}
@@ -140,7 +140,7 @@ export function SmallButton({ children, onClick, tone = 'ghost', disabled, title
         : 'border border-sand/20 text-sand hover:border-sand/50 hover:bg-sand/5'
   return (
     <button type="button" onClick={onClick} disabled={disabled} title={title}
-      className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-sm px-2.5 text-[11px] font-medium transition disabled:opacity-40 ${look}`}>
+      className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-[2px] px-2.5 text-[11px] font-medium transition disabled:opacity-40 ${look}`}>
       {children}
     </button>
   )

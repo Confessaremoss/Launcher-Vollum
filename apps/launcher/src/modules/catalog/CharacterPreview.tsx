@@ -134,8 +134,9 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
   const seg = (on: boolean) => `h-7 whitespace-nowrap px-2.5 text-xs ${on ? 'bg-wine text-sand' : 'text-sand/55 hover:text-sand'}`
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col" aria-label="Preview 3D">
-      <div className="flex h-10 shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-sand/10 px-2 text-xs text-sand/60">
+    <section className="flex min-w-[360px] flex-1 flex-col" aria-label="Preview 3D">
+      <div className="flex h-10 shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-sand/10 bg-ink-800 px-2 text-xs text-sand/60">
+        <span className="hidden shrink-0 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55 min-[1441px]:inline">2 · Ver no personagem</span>
         <div className="flex shrink-0 border border-sand/15" role="group" aria-label="Modo">
           <button type="button" aria-pressed={onBody} onClick={() => setOnBody(true)} className={seg(onBody)}>No Personagem</button>
           <button type="button" aria-pressed={!onBody} onClick={() => setOnBody(false)} className={seg(!onBody)}>Peça Isolada</button>
@@ -160,7 +161,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
         <button type="button" disabled={!ready} onClick={() => void print()} className={`${btn} ml-auto border-wine`}>Print PNG</button>
       </div>
       <div className="relative flex min-h-0 flex-1">
-        <div ref={host} className="relative min-w-0 flex-1 bg-[#0b0b0b]" />
+        <div ref={host} className="relative min-w-0 flex-1 bg-vp" />
         {!worn.length ? <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-sand/35">Clique numa peça para vestir · Ctrl + clique para combinar</p> : null}
         {loading ? <span className="absolute right-3 top-3 border border-sand/15 bg-black/80 px-2 py-1 text-[11px] text-sand/70">carregando…</span> : null}
         {noBody && onBody && worn.length ? (

@@ -102,7 +102,7 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.setClearColor(0x050203)
+    this.renderer.setClearColor(0x161616)
     host.appendChild(this.renderer.domElement)
     this.renderer.domElement.className = 'block h-full w-full'
 
