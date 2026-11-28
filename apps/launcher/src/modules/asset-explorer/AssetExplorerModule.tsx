@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import { errorMessage } from '../../messages'
+import { listen } from '@tauri-apps/api/event'
 import { getGtaPath } from '../../app/environment'
+import { loadCatalog, type CatalogItem } from './catalog'
 import { MiniViewer } from '../../core/viewport/MiniViewer'
 import { toObj, uvPng } from '../../core/export/meshExport'
 import { zip, type ZipEntry } from '../../animator/export/zip'
-import { GENDERS, SLOT_LABEL, parseClothName, pad3, type Gender, type Slot } from '../clothing/names'
+import { GENDERS, SLOT_LABEL, pad3, type Gender, type Slot } from '../clothing/names'
 import { clothStore, newId } from '../clothing/store'
 
 type Source = { kind: 'dir'; path: string } | { kind: 'rpf'; path: string; inner: string }
@@ -27,55 +29,62 @@ const CATS: Array<[Slot, string]> = [
   ['p_head', 'Chapéus'], ['p_eyes', 'Óculos'], ['p_ears', 'Brincos'], ['p_lwrist', 'Relógios'], ['p_rwrist', 'Pulseiras'],
 ]
 
-type CatalogItem = { gender: Gender; slot: Slot; drawable: number; ydd: string; ytds: string[] }
+type Progress = { step: string; done: number; total: number; files: number; found: number }
 
-/** VELLUM Explorer: só o catálogo das roupas nativas do GTA V, com prévia 3D ao clicar. */
+/** VELLUM Explorer: só o catálogo das roupas nativas do GTA V (e dumps), com prévia 3D ao clicar. */
 export function AssetExplorerModule() {
-  const [busy, setBusy] = useState<string | null>(null)
+  const [progress, setProgress] = useState<Progress | null>(null)
+  const [errors, setErrors] = useState<string[]>([])
   const [msg, setMsg] = useState<string | null>(null)
   const [selected, setSelected] = useState<Selected | null>(null)
   const [items, setItems] = useState<CatalogItem[]>([])
-  const [dir, setDir] = useState('')
   const [q, setQ] = useState('')
   const [gender, setGender] = useState<Gender>('mp_m_freemode_01')
   const [slot, setSlot] = useState<Slot>('jbib')
   const [loaded, setLoaded] = useState(false)
+  const [running, setRunning] = useState(false)
 
-  const load = async (): Promise<number> => {
-    const root = await api.explorer.catalogDir()
-    setDir(root)
-    const out: CatalogItem[] = []
-    for (const [g] of GENDERS) {
-      const list = await api.explorer.listDir(join(root, g)).catch(() => [])
-      const ytds = list.filter((f) => f.name.endsWith('.ytd'))
-      for (const f of list) {
-        const p = parseClothName(f.name)
-        if (!p || p.kind !== 'ydd') continue
-        out.push({ gender: g, slot: p.slot, drawable: p.drawable, ydd: f.name, ytds: ytds.filter((t) => { const r = parseClothName(t.name); return r?.slot === p.slot && r.drawable === p.drawable }).map((t) => t.name) })
-      }
-    }
-    out.sort((a, b) => a.drawable - b.drawable)
-    setItems(out)
+  const load = async (force = false): Promise<number> => {
+    const list = await loadCatalog(force)
+    setItems(list)
     setLoaded(true)
-    return out.length
+    return list.length
   }
 
   const index = async () => {
     const gta = getGtaPath()
     if (!gta) return setMsg('Configure a pasta do GTA V na barra de status do Início.')
+    setRunning(true)
+    setErrors([])
+    setMsg(null)
+    setProgress({ step: 'Lendo as chaves do GTA5.exe', done: 0, total: 1, files: 0, found: 0 })
+    const stop = await listen<Progress>('catalog-progress', (e) => setProgress(e.payload)).catch(() => () => {})
     try {
-      if (!(await api.explorer.hasKeys())) {
-        setBusy('Lendo as chaves do seu GTA5.exe…')
-        await api.explorer.loadKeys(gta)
-      }
-      setBusy('Montando o catálogo das roupas do GTA V. Só na primeira vez; leva alguns minutos…')
-      await api.explorer.indexCatalog(join(gta, 'x64v.rpf'))
-      const n = await load()
-      setMsg(`${n} roupas no catálogo.`)
-    } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(null) }
+      if (!(await api.explorer.hasKeys())) await api.explorer.loadKeys(gta)
+      const report = await api.explorer.indexCatalog(gta)
+      const n = await load(true)
+      setErrors(report.errors)
+      setMsg(n ? `${n} roupas no catálogo (${report.archives} archives lidos).` : 'Nenhuma roupa freemode encontrada. Veja os erros abaixo.')
+    } catch (e) {
+      setMsg(`Falhou: ${errorMessage(e)}`)
+    } finally {
+      stop()
+      setProgress(null)
+      setRunning(false)
+    }
   }
 
-  // Abre o catálogo; se estiver vazio e o GTA já estiver configurado, monta sozinho.
+  const addDump = async () => {
+    const dir = await api.explorer.pickFolder('Pasta de dump / pack de roupas').catch(() => null)
+    if (!dir) return
+    try {
+      const n = await api.explorer.addDump(dir)
+      await load(true)
+      setMsg(`${n} arquivos de roupa adicionados da pasta.`)
+    } catch (e) { setMsg(errorMessage(e)) }
+  }
+
+  // Cache primeiro (instantâneo). Vazio e GTA configurado: monta sozinho.
   useEffect(() => {
     void (async () => {
       const n = await load().catch(() => 0)
@@ -85,65 +94,87 @@ export function AssetExplorerModule() {
 
   const query = q.trim().toLowerCase()
   const mine = items.filter((i) => i.gender === gender)
-  const shown = mine.filter((i) => (query ? `${i.slot}_${pad3(i.drawable)} ${SLOT_LABEL[i.slot]}`.toLowerCase().includes(query) : i.slot === slot))
-  const src = (i: CatalogItem, f: string): Source => ({ kind: 'dir', path: join(join(dir, i.gender), f) })
-  const pick = (i: CatalogItem) => setSelected({ name: i.ydd, src: src(i, i.ydd), ytdSrc: i.ytds[0] ? src(i, i.ytds[0]) : undefined, extraYtds: i.ytds.map((t) => src(i, t)), gender: i.gender, slot: i.slot, drawable: i.drawable })
+  const shown = mine.filter((i) => (query ? `${i.slot}_${pad3(i.drawable)} ${SLOT_LABEL[i.slot]} ${i.pack}`.toLowerCase().includes(query) : i.slot === slot))
+  const pick = (i: CatalogItem) => setSelected({
+    name: i.ydd.name, src: { kind: 'dir', path: i.ydd.path }, ytdSrc: i.ytds[0] ? { kind: 'dir', path: i.ytds[0].path } : undefined,
+    extraYtds: i.ytds.map((t) => ({ kind: 'dir', path: t.path })), gender: i.gender, slot: i.slot, drawable: i.drawable,
+  })
+  const pct = progress && progress.total ? Math.round((progress.done / progress.total) * 100) : 0
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-w-0 flex-col">
       <header className="flex h-10 shrink-0 items-center gap-3 border-b border-sand/10 px-3">
-        <span className="text-[13px] font-semibold text-sand">VELLUM Explorer</span>
-        <span className="font-mono text-[11px] text-sand/40">roupas nativas do GTA V</span>
+        <span className="whitespace-nowrap text-[13px] font-semibold text-sand">VELLUM Explorer</span>
+        <span className="hidden truncate font-mono text-[11px] text-sand/40 md:inline">roupas nativas do GTA V</span>
+        <span className="ml-auto flex shrink-0 gap-1.5">
+          <button type="button" onClick={() => void addDump()} disabled={running} className="h-7 whitespace-nowrap border border-sand/20 px-2.5 text-xs text-sand hover:border-wine disabled:opacity-30">+ Pasta de dump</button>
+          <button type="button" onClick={() => void index()} disabled={running} className="h-7 whitespace-nowrap border border-sand/20 px-2.5 text-xs text-sand hover:border-wine disabled:opacity-30">{items.length ? 'Reindexar GTA' : 'Montar catálogo'}</button>
+        </span>
       </header>
-      {busy ? <p role="status" className="border-b border-sand/10 bg-wine/15 px-3 py-1.5 text-xs text-sand">{busy}</p> : null}
-      {msg ? <p role="status" className="flex border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75">{msg}<button type="button" className="ml-auto text-sand/40 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
+      {progress ? (
+        <div role="status" className="border-b border-sand/10 px-3 py-2 text-xs text-sand">
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 truncate">Indexando {progress.step} ({Math.min(progress.done + 1, progress.total)}/{progress.total})</span>
+            <span className="shrink-0 font-mono text-sand/50">{progress.files ? `${progress.files.toLocaleString('pt-BR')} arquivos lidos · ` : ''}{progress.found.toLocaleString('pt-BR')} roupas</span>
+          </div>
+          <div className="mt-1.5 h-px w-full bg-sand/10"><div className="h-px bg-wine transition-[width]" style={{ width: `${pct}%` }} /></div>
+        </div>
+      ) : null}
+      {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/40 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
+      {errors.length ? (
+        <details className="border-b border-sand/10 px-3 py-1.5 text-xs text-champagne">
+          <summary className="cursor-pointer">{errors.length} archive(s) com erro</summary>
+          <ul className="mt-1 max-h-32 overflow-y-auto font-mono text-[10.5px] text-sand/60">{errors.map((e) => <li key={e} className="break-all">{e}</li>)}</ul>
+        </details>
+      ) : null}
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-80 shrink-0 flex-col border-r border-sand/10 bg-[#070707]">
+        <aside className="flex w-[clamp(15rem,28vw,20rem)] shrink-0 flex-col border-r border-sand/10 bg-[#070707]">
           <div className="grid grid-cols-2 border-b border-sand/10" role="group" aria-label="Personagem">
             {GENDERS.map(([g, l]) => (
-              <button key={g} type="button" aria-pressed={gender === g} onClick={() => setGender(g)} className={`h-9 text-xs ${gender === g ? 'bg-wine text-sand' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
+              <button key={g} type="button" aria-pressed={gender === g} onClick={() => setGender(g)} className={`h-9 whitespace-nowrap text-xs ${gender === g ? 'bg-wine text-sand' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
             ))}
           </div>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar (ex.: jbib_015, calça)" aria-label="Buscar roupas"
             className="h-9 border-b border-sand/10 bg-black px-3 text-xs text-sand outline-none placeholder:text-sand/30 focus:border-wine" />
           <div className="flex min-h-0 flex-1">
             {!query ? (
-              <ul className="w-36 shrink-0 overflow-y-auto border-r border-sand/10 py-1">
+              <ul className="w-[42%] min-w-[7.5rem] shrink-0 overflow-y-auto border-r border-sand/10 py-1">
                 {CATS.map(([s, l]) => {
                   const n = mine.filter((i) => i.slot === s).length
                   if (!n && loaded) return null
                   return (
                     <li key={s}>
-                      <button type="button" onClick={() => setSlot(s)} className={`flex h-8 w-full flex-col justify-center border-l-2 px-2 text-left ${slot === s ? 'border-wine bg-wine/15 text-sand' : 'border-transparent text-sand/60 hover:text-sand'}`}>
-                        <span className="text-xs">{l}</span>
-                        <span className="font-mono text-[10px] text-sand/35">{s} · {n}</span>
+                      <button type="button" onClick={() => setSlot(s)} className={`flex h-9 w-full flex-col justify-center border-l-2 px-2 text-left ${slot === s ? 'border-wine bg-wine/15 text-sand' : 'border-transparent text-sand/60 hover:text-sand'}`}>
+                        <span className="truncate text-xs">{l}</span>
+                        <span className="whitespace-nowrap font-mono text-[10px] text-sand/35">{s} · {n}</span>
                       </button>
                     </li>
                   )
                 })}
               </ul>
             ) : null}
-            <ul className="min-h-0 flex-1 overflow-y-auto font-mono text-[11px]">
+            <ul className="min-h-0 min-w-0 flex-1 overflow-y-auto font-mono text-[11px]">
               {shown.slice(0, 1500).map((i) => {
-                const active = selected?.name === i.ydd && selected.gender === i.gender
+                const active = selected?.src.kind === 'dir' && selected.src.path === i.ydd.path
                 return (
-                  <li key={`${i.gender}/${i.ydd}`}>
-                    <button type="button" onClick={() => pick(i)} className={`flex h-7 w-full items-center gap-2 px-3 text-left ${active ? 'bg-sand/10 text-sand' : 'text-sand/65 hover:bg-sand/5 hover:text-sand'}`}>
-                      <span>{i.slot}_{pad3(i.drawable)}</span>
-                      <span className="ml-auto text-sand/30">{i.ytds.length} tex.</span>
+                  <li key={i.ydd.path}>
+                    <button type="button" onClick={() => pick(i)} title={`${i.pack}/${i.ydd.name}`} className={`flex h-7 w-full items-center gap-2 px-3 text-left ${active ? 'bg-sand/10 text-sand' : 'text-sand/65 hover:bg-sand/5 hover:text-sand'}`}>
+                      <span className="shrink-0 whitespace-nowrap">{i.slot}_{pad3(i.drawable)}</span>
+                      <span className="min-w-0 flex-1 truncate text-[10px] text-sand/30">{i.pack === i.gender ? 'base' : i.pack.replace(`${i.gender}_`, '')}</span>
+                      <span className="shrink-0 text-sand/30">{i.ytds.length}t</span>
                     </button>
                   </li>
                 )
               })}
-              {loaded && items.length === 0 && !busy ? (
+              {loaded && items.length === 0 && !running ? (
                 <li className="flex flex-col gap-2 px-3 py-4 font-sans text-xs text-sand/45">
                   {getGtaPath() ? 'Catálogo ainda não montado.' : 'Configure a pasta do GTA V no Início para carregar as roupas.'}
-                  {getGtaPath() ? <button type="button" onClick={() => void index()} className="h-7 w-fit border border-wine px-3 text-sand hover:bg-wine/30">Montar catálogo</button> : null}
+                  {getGtaPath() ? <button type="button" onClick={() => void index()} className="h-7 w-fit whitespace-nowrap border border-wine px-3 text-sand hover:bg-wine/30">Montar catálogo</button> : null}
                 </li>
               ) : null}
             </ul>
           </div>
-          <p className="border-t border-sand/10 px-3 py-1 font-mono text-[10.5px] text-sand/35">{mine.length} peças {gender === 'mp_m_freemode_01' ? 'masculinas' : 'femininas'}</p>
+          <p className="truncate border-t border-sand/10 px-3 py-1 font-mono text-[10.5px] text-sand/35">{mine.length} peças {gender === 'mp_m_freemode_01' ? 'masculinas' : 'femininas'}</p>
         </aside>
         <Preview selected={selected} setMsg={setMsg} />
       </div>
@@ -245,13 +276,12 @@ function Preview({ selected, setMsg }: { selected: Selected | null; setMsg: (s: 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex h-9 shrink-0 items-center gap-2 border-b border-sand/10 px-3 text-xs">
-        <span className="truncate font-mono text-sand">{selected?.name ?? 'Selecione um .ydd, .ydr ou .ytd'}</span>
-        {loading ? <span className="text-sand/40">carregando…</span> : null}
-        <span className="ml-auto" />
-        <button type="button" disabled={!data.current.root || !selected?.slot} onClick={() => void sendToStudio()} className="h-7 border border-sand/25 px-3 text-sand hover:border-wine disabled:opacity-30">Enviar para o Cloth Studio</button>
-        <button type="button" disabled={!data.current.root} onClick={() => void exportPiece()} className="h-7 border border-wine bg-wine px-3 text-sand hover:bg-[#99002a] disabled:opacity-30">Exportar (.ydd/.ytd, .obj, UV)</button>
+        <span className="min-w-0 flex-1 truncate font-mono text-sand" title={selected?.name}>{selected?.name ?? 'Clique numa roupa da lista'}</span>
+        {loading ? <span className="shrink-0 text-sand/40">carregando…</span> : null}
+        <button type="button" disabled={!data.current.root || !selected?.slot} onClick={() => void sendToStudio()} className="h-7 shrink-0 whitespace-nowrap border border-sand/25 px-3 text-sand hover:border-wine disabled:opacity-30">Enviar ao Cloth Studio</button>
+        <button type="button" disabled={!data.current.root} onClick={() => void exportPiece()} className="h-7 shrink-0 whitespace-nowrap border border-wine bg-wine px-3 text-sand hover:bg-[#99002a] disabled:opacity-30">Exportar</button>
       </div>
-      <div ref={host} className="relative min-h-0 flex-1 bg-black" />
+      <div ref={host} className="relative min-h-0 flex-1 bg-[#0b0b0b]" />
       {textures.length ? (
         <div className="flex max-h-48 shrink-0 gap-px overflow-x-auto border-t border-sand/10 bg-sand/10">
           {textures.map((t, i) => (

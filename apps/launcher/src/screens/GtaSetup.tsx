@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api } from '../api'
 import { errorMessage } from '../messages'
 import { setGtaPath, skipGtaSetup } from '../app/environment'
-import { Wordmark } from '../ui'
+import { StudioBackdrop, Wordmark } from '../ui'
 
 export function GtaSetup({ onDone }: { onDone: () => void }) {
   const [path, setPath] = useState('')
@@ -33,8 +33,9 @@ export function GtaSetup({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="grid h-full place-items-center bg-black">
-      <div className="flex w-[34rem] flex-col">
+    <div className="relative grid h-full place-items-center overflow-hidden bg-black px-4">
+      <StudioBackdrop />
+      <div className="relative flex w-full max-w-[34rem] flex-col">
         <Wordmark size="lg" sub="Configuração inicial" />
         <div className="mt-10 border-t border-sand/10 pt-6">
           <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/45">01 · Pasta do GTA V</p>
@@ -51,7 +52,7 @@ export function GtaSetup({ onDone }: { onDone: () => void }) {
           </div>
           {error ? <p role="alert" className="mt-2 text-xs text-champagne">{error}</p> : null}
         </div>
-        <div className="mt-8 flex items-center justify-between border-t border-sand/10 pt-4 text-xs">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-sand/10 pt-4 text-xs">
           <span className="text-sand/35">Dá para mudar depois na barra de status do Início.</span>
           <button type="button" onClick={() => { skipGtaSetup(); onDone() }} className="text-sand/45 underline-offset-4 hover:text-sand hover:underline">Configurar depois</button>
         </div>

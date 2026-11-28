@@ -66,13 +66,13 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
       disabled={t.soon}
       onClick={() => setRoute(t.route)}
       aria-current={isActive(t.route) ? 'page' : undefined}
-      className={`group flex h-7 items-center justify-between border-l-2 text-left text-xs transition-colors ${indent ? 'pl-5 pr-2' : 'px-2.5'} ${
+      className={`group flex h-7 min-w-0 items-center justify-between gap-2 whitespace-nowrap border-l-2 text-left text-xs transition-colors ${indent ? 'pl-5 pr-2' : 'px-2.5'} ${
         isActive(t.route) ? 'border-wine bg-wine/20 text-sand' : 'border-transparent text-sand/60 hover:bg-sand/5 hover:text-sand'
       } disabled:cursor-default disabled:text-sand/25 disabled:hover:bg-transparent`}
     >
-      <span>{t.label}</span>
+      <span className="min-w-0 truncate">{t.label}</span>
       {t.soon ? <span className="text-[10px] text-sand/30">em breve</span> : t.shortcut ? (
-        <kbd className="font-mono text-[10px] text-sand/30 group-hover:text-sand/50">Ctrl {t.shortcut}</kbd>
+        <kbd className="hidden shrink-0 font-mono text-[10px] text-sand/30 group-hover:text-sand/50 lg:inline">Ctrl {t.shortcut}</kbd>
       ) : null}
     </button>
   )
@@ -80,7 +80,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
   return (
     <div className="flex h-full flex-col">
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-[#070707]">
+        <aside className="flex w-[clamp(10.5rem,15vw,13rem)] shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-[#070707]">
           <div className="flex h-11 items-center gap-2 border-b border-sand/10 px-3">
             <Wordmark />
           </div>

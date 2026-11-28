@@ -259,7 +259,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
             </p>
           ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap">
           <FileButton label="Abrir arma" accept=".glb,.gltf,.fbx,.obj,.ydr,.ytd" onFile={openGun} />
           <FileButton label="Abrir projeto" accept=".vellum,.json" onFile={openProject} />
           <SmallButton onClick={() => saveProject(project)}>Salvar · Ctrl+S</SmallButton>
@@ -273,7 +273,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
       {exporting ? <ExportDialog project={project} onClose={() => setExporting(false)} /> : null}
       <div className="flex min-h-0 flex-1">
         {/* Peças */}
-        <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-[#070707]">
+        <aside className="flex w-[clamp(10.5rem,15vw,13rem)] shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-[#070707]">
           <Section title="Peças animadas" hint="Escolha uma peça no modelo e clique em Animar peça.">
             {project.parts.length === 0 ? <p className="text-xs text-ink/35">Nenhuma ainda.</p> : null}
             {project.parts.map((p) => (
@@ -389,7 +389,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
         </div>
 
         {/* Painel */}
-        <aside className="flex w-72 shrink-0 flex-col border-l border-sand/10 bg-[#070707]">
+        <aside className="flex w-[clamp(15rem,24vw,18rem)] shrink-0 flex-col border-l border-sand/10 bg-[#070707]">
           <nav className="flex border-b border-sand/10">
             {(focus === 'weapon' ? WEAPON_TABS : ANIMATOR_TABS).map(([t, l]) => (
               <button key={t} type="button" onClick={() => setTab(t)}

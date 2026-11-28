@@ -9,7 +9,8 @@ import { unzip, zip, type ZipEntry } from '../../animator/export/zip'
 import { GENDERS, SLOT_LABEL, letter, pad3, parseClothName, validCollection, type Gender, type Slot } from './names'
 import { clothStore, drawableNumbers, duplicatePiece, newId, type ClothPiece, type ClothProject } from './store'
 import { buildClothResource } from './resource'
-import { coveredBody, loadBody } from './body'
+import { SLOT_ANCHOR, coveredBody, loadBody } from './body'
+import { diffusePng } from './texture'
 
 // Rótulos diretos, na ordem que mais se usa.
 const CATEGORIES: Array<[Slot, string]> = [
@@ -18,7 +19,7 @@ const CATEGORIES: Array<[Slot, string]> = [
   ['decl', 'Decalques'], ['uppr', 'Braços'],
   ['p_head', 'Chapéus'], ['p_eyes', 'Óculos'], ['p_ears', 'Brincos'], ['p_lwrist', 'Relógios'], ['p_rwrist', 'Pulseiras'],
 ]
-const btn = 'h-7 border border-sand/20 px-2.5 text-xs text-sand hover:border-wine disabled:opacity-30'
+const btn = 'h-7 shrink-0 whitespace-nowrap border border-sand/20 px-2.5 text-xs text-sand hover:border-wine disabled:opacity-30'
 
 export function ClothingModule() {
   const project = useSyncExternalStore(clothStore.subscribe, clothStore.get)
@@ -164,7 +165,7 @@ export function ClothingModule() {
       <div className="flex min-h-0 flex-1">
         {/* 1. Peças e slots */}
         <aside onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addFiles(e.dataTransfer.files) }}
-          className="flex w-64 shrink-0 flex-col border-r border-sand/10 bg-[#070707]">
+          className="flex w-[clamp(13rem,20vw,16rem)] shrink-0 flex-col border-r border-sand/10 bg-[#070707]">
           <h2 className="px-3 pt-3 font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">1. Peças e slots</h2>
           <div className="m-3 mb-2 grid grid-cols-2 border border-sand/15" role="group" aria-label="Personagem">
             {GENDERS.map(([g, l]) => (
@@ -184,8 +185,8 @@ export function ClothingModule() {
                 <li key={s}>
                   <button type="button" onClick={() => { setSlot(s); const first = inGender.find((p) => p.slot === s); if (first) { setSelId(first.id); setTexIndex(0) } }} aria-expanded={open}
                     className={`flex h-8 w-full items-center gap-2 border-l-2 px-3 text-left text-xs ${open ? 'border-wine bg-wine/15 text-sand' : 'border-transparent text-sand/65 hover:bg-sand/5 hover:text-sand'}`}>
-                    {label} <span className="font-mono text-[10.5px] text-sand/35">[{s}]</span>
-                    <span className="ml-auto font-mono text-[10.5px] text-sand/40">{count || ''}</span>
+                    <span className="min-w-0 truncate">{label}</span> <span className="shrink-0 font-mono text-[10.5px] text-sand/35">[{s}]</span>
+                    <span className="ml-auto shrink-0 font-mono text-[10.5px] text-sand/40">{count || ''}</span>
                   </button>
                   {open ? (
                     <ul className="border-b border-sand/10 pb-1">
@@ -216,7 +217,7 @@ export function ClothingModule() {
           onTexturePng={(png) => sel && setPiece(sel.id, (p) => ({ ...p, textures: p.textures.map((t, i) => (i === texIndex ? { ...t, png } : t)) }))} />
 
         {/* 3. Texturas e exportar */}
-        <aside className="flex w-72 shrink-0 flex-col border-l border-sand/10 bg-[#070707] text-xs">
+        <aside className="flex w-[clamp(14rem,22vw,18rem)] shrink-0 flex-col border-l border-sand/10 bg-[#070707] text-xs">
           <h2 className="px-3 pt-3 font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">3. Texturas e exportar</h2>
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
             {sel ? (
@@ -224,18 +225,21 @@ export function ClothingModule() {
                 <input value={sel.name} onChange={(e) => setPiece(sel.id, (p) => ({ ...p, name: e.target.value }))} aria-label="Nome da peça"
                   className="h-8 border border-sand/15 bg-black px-2 text-sm text-sand outline-none focus:border-wine" />
                 <p className="font-mono text-[11px] text-sand/45">{SLOT_LABEL[sel.slot]} · {sel.slot}_{pad3(numbers.get(sel.id) ?? 0)}</p>
-                <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">Texturas ({sel.textures.length}) · a ordem vira a, b, c no pack</p>
+                <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.14em] text-sand/45">Texturas ({sel.textures.length})</p>
+                <p className="-mt-1 text-[10.5px] text-sand/35">A ordem vira a, b, c no pack.</p>
                 <ul className="flex flex-col border border-sand/10">
                   {sel.textures.map((t, i) => (
-                    <li key={t.id} className={`group flex h-8 items-center gap-1.5 border-b border-sand/5 pl-2 pr-1 last:border-0 ${i === texIndex ? 'bg-wine/20' : 'hover:bg-sand/5'}`}>
+                    <li key={t.id} className={`flex h-8 min-w-0 items-center justify-between gap-2 border-b border-sand/5 pl-2 pr-1 last:border-0 ${i === texIndex ? 'bg-wine/20' : 'hover:bg-sand/5'}`}>
                       <button type="button" onClick={() => setTexIndex(i)} title={t.name} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sand">
-                        <span className="font-mono">{String(i).padStart(2, '0')} - _{letter(i)}_</span>
-                        <span className="truncate text-[10.5px] text-sand/35">{t.name}</span>
-                        {t.png ? <span className="text-[10px] text-champagne">editada</span> : null}
+                        <span className="shrink-0 whitespace-nowrap font-mono">{String(i).padStart(2, '0')} - _{letter(i)}_</span>
+                        <span className="min-w-0 flex-1 truncate text-[10.5px] text-sand/35">{t.name}</span>
+                        {t.png ? <span className="shrink-0 whitespace-nowrap text-[10px] text-champagne">editada</span> : null}
                       </button>
-                      <button type="button" aria-label="Subir" disabled={i === 0} onClick={() => moveTexture(i, -1)} className="h-6 w-5 text-sand/45 hover:text-sand disabled:opacity-20">↑</button>
-                      <button type="button" aria-label="Descer" disabled={i === sel.textures.length - 1} onClick={() => moveTexture(i, 1)} className="h-6 w-5 text-sand/45 hover:text-sand disabled:opacity-20">↓</button>
-                      <button type="button" aria-label="Excluir textura" onClick={() => { setPiece(sel.id, (p) => ({ ...p, textures: p.textures.filter((x) => x.id !== t.id) })); setTexIndex((k) => Math.max(0, k >= i ? k - 1 : k)) }} className="h-6 w-5 text-sand/35 hover:text-sand">×</button>
+                      <span className="flex shrink-0 items-center gap-1">
+                        <button type="button" aria-label="Subir" disabled={i === 0} onClick={() => moveTexture(i, -1)} className="h-6 w-5 text-sand/45 hover:text-sand disabled:opacity-20">↑</button>
+                        <button type="button" aria-label="Descer" disabled={i === sel.textures.length - 1} onClick={() => moveTexture(i, 1)} className="h-6 w-5 text-sand/45 hover:text-sand disabled:opacity-20">↓</button>
+                        <button type="button" aria-label="Excluir textura" onClick={() => { setPiece(sel.id, (p) => ({ ...p, textures: p.textures.filter((x) => x.id !== t.id) })); setTexIndex((k) => Math.max(0, k >= i ? k - 1 : k)) }} className="h-6 w-5 text-sand/35 hover:text-sand">×</button>
+                      </span>
                     </li>
                   ))}
                   {sel.textures.length === 0 ? <li className="px-2 py-2 text-sand/35">Sem textura ainda.</li> : null}
@@ -322,17 +326,17 @@ function Preview({ piece, texIndex, setMsg, onTexturePng, editRef }: {
       try {
         const glb = await api.ydrToGlb(piece.ydd.data, tex?.data)
         const buf = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer
-        const png = tex ? tex.png ?? await api.explorer.ytdTexture(tex.data, 0, 'png').catch(() => null) : null
+        const png = tex ? tex.png ?? await diffusePng(tex.data) : null
         const body = onBody ? await loadBody(piece.gender).catch(() => null) : null
         const v = viewer.current
         if (cancelled || !v) return
         setNoBody(onBody && !body)
         let root: import('three').Object3D | undefined
-        if (body) {
-          // Mesmo espaço do ped: a peça cai no lugar do slot. A parte do corpo coberta sai.
+        if (onBody) {
+          // Corpo do jogo (ou manequim) + peça no lugar do slot. A parte do corpo coberta sai.
           const hide = coveredBody(piece.slot)
-          const parts = body.filter((b) => b.slot !== hide)
-          const roots = await v.loadParts([...parts.map((b) => b.glb), buf])
+          const parts = (body ?? []).filter((b) => b.slot !== hide)
+          const roots = await v.loadOnBody(parts.map((b) => b.glb), buf, SLOT_ANCHOR[piece.slot] ?? { y: 0.6, h: 0.3 })
           parts.forEach((b, i) => { const r = roots[i]; if (b.png && r) v.setTexture(b.png, r) })
           root = roots[roots.length - 1]
         } else {
@@ -378,7 +382,8 @@ function Preview({ piece, texIndex, setMsg, onTexturePng, editRef }: {
     void (async () => {
       try {
         const base = `${piece.slot}_${piece.id}_${texIndex + 1}`
-        const png = tex.png ?? await api.explorer.ytdTexture(tex.data, 0, 'png')
+        const png = tex.png ?? await diffusePng(tex.data)
+        if (!png) throw new Error('textura')
         await api.explorer.openForEdit(`${base}_uv`, await uvPng(root, 2048))
         const path = await api.explorer.openForEdit(base, png)
         setWatching(path)
@@ -402,8 +407,8 @@ function Preview({ piece, texIndex, setMsg, onTexturePng, editRef }: {
   const seg = (on: boolean) => `h-7 px-3 text-xs ${on ? 'bg-wine text-sand' : 'text-sand/55 hover:text-sand'}`
   return (
     <section className="flex min-w-0 flex-1 flex-col" aria-label="2. Preview 3D">
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-sand/10 px-3 text-xs text-sand/60">
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">2. Preview 3D</span>
+      <div className="flex h-10 shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-sand/10 px-3 text-xs text-sand/60">
+        <span className="hidden font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45 xl:inline">2. Preview 3D</span>
         <div className="ml-2 flex border border-sand/15" role="group" aria-label="Modo">
           <button type="button" aria-pressed={onBody} onClick={() => setOnBody(true)} className={seg(onBody)}>No Personagem</button>
           <button type="button" aria-pressed={!onBody} onClick={() => setOnBody(false)} className={seg(!onBody)}>Isolado</button>
@@ -414,7 +419,7 @@ function Preview({ piece, texIndex, setMsg, onTexturePng, editRef }: {
         </label>
         <span className="ml-auto flex items-center gap-1">
           <button type="button" aria-pressed={showUv} onClick={() => setShowUv((s) => !s)} className={btn}>UV</button>
-          <span className="ml-2">Tirar Print PNG</span>
+          <span className="ml-2 hidden lg:inline">Tirar Print PNG</span>
           {(['front', 'back', 'current'] as const).map((v) => (
             <button key={v} type="button" disabled={!loaded} onClick={() => void capture(v)} className={btn}>{v === 'front' ? 'Frente' : v === 'back' ? 'Costas' : 'Atual'}</button>
           ))}
@@ -425,7 +430,7 @@ function Preview({ piece, texIndex, setMsg, onTexturePng, editRef }: {
         {!piece ? <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-sand/35">Escolha ou adicione uma peça na coluna 1.</p> : null}
         {noBody && onBody && piece ? (
           <p className="absolute left-3 top-3 max-w-sm border border-sand/15 bg-black/85 px-3 py-2 text-[11px] text-sand/70">
-            Para ver no personagem, indexe as roupas base em VELLUM Explorer › Catálogo (uma vez). Por enquanto a peça aparece isolada.
+            Manequim provisório. Para usar o corpo original do GTA, monte o catálogo no VELLUM Explorer (uma vez).
           </p>
         ) : null}
         {watching ? <span className="absolute right-3 top-3 flex items-center gap-1.5 border border-wine bg-black/85 px-2 py-1 text-[11px] text-sand"><span aria-hidden="true" className="size-1.5 bg-wine" />live-sync com o editor</span> : null}

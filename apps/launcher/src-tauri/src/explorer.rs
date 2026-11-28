@@ -144,38 +144,192 @@ pub fn rpf_read(path: &str, inner: &str) -> Result<Vec<u8>, ApiError> {
     open.files.get(inner).cloned().ok_or_else(|| err("explorer_arquivo"))
 }
 
-/// Indexa as roupas base (mp_m/mp_f_freemode_01) de um archive grande gravando .ydd/.ytd no cache.
-/// Devolve quantos arquivos foram gravados.
-pub fn index_catalog(rpf_path: &str, out_dir: &Path) -> Result<u32, ApiError> {
+/// Uma peça de roupa no catálogo: arquivo já gravado no cache (jogo) ou na pasta de dump.
+#[derive(Serialize, serde::Deserialize, Clone)]
+pub struct CatalogFile {
+    /// "mp_m_freemode_01", "mp_f_freemode_01" ou "" (o front decide pelo nome).
+    gender: String,
+    /// Pasta de origem dentro do archive (ex.: mp_m_freemode_01_mp_m_beach) ou nome do dump.
+    pack: String,
+    name: String,
+    path: String,
+    source: String,
+}
+
+#[derive(Serialize, Clone)]
+pub struct CatalogProgress {
+    pub step: String,
+    pub done: u32,
+    pub total: u32,
+    pub files: u32,
+    pub found: u32,
+}
+
+#[derive(Serialize)]
+pub struct CatalogReport {
+    found: u32,
+    archives: u32,
+    errors: Vec<String>,
+}
+
+fn gender_of(path_lower: &str) -> &'static str {
+    if path_lower.contains("mp_m_freemode_01") {
+        "mp_m_freemode_01"
+    } else if path_lower.contains("mp_f_freemode_01") {
+        "mp_f_freemode_01"
+    } else {
+        ""
+    }
+}
+
+fn is_cloth(name_lower: &str) -> bool {
+    name_lower.ends_with(".ydd") || name_lower.ends_with(".ytd")
+}
+
+fn clean_dir_name(s: &str) -> String {
+    let c: String = s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' }).take(80).collect();
+    if c.is_empty() { "_".into() } else { c }
+}
+
+/// Archives do jogo que têm roupa freemode: x64v/x64w, update.rpf e cada dlcpacks/*/dlc.rpf.
+pub fn clothing_archives(gta_dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for n in ["x64v.rpf", "x64w.rpf", "update/update.rpf"] {
+        let p = gta_dir.join(n);
+        if p.is_file() {
+            out.push(p);
+        }
+    }
+    for base in ["update/x64/dlcpacks", "x64/dlcpacks"] {
+        if let Ok(read) = std::fs::read_dir(gta_dir.join(base)) {
+            let mut packs: Vec<PathBuf> = read.filter_map(Result::ok).map(|e| e.path().join("dlc.rpf")).filter(|p| p.is_file()).collect();
+            packs.sort();
+            out.extend(packs);
+        }
+    }
+    out
+}
+
+fn files_json(out_dir: &Path) -> PathBuf {
+    out_dir.join("arquivos.json")
+}
+
+pub fn catalog_files(out_dir: &Path) -> Vec<CatalogFile> {
+    std::fs::read(files_json(out_dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+fn save_files(out_dir: &Path, files: &[CatalogFile]) -> Result<(), ApiError> {
+    std::fs::create_dir_all(out_dir).map_err(|_| err("explorer_pasta"))?;
+    let body = serde_json::to_vec(files).map_err(|_| err("explorer_pasta"))?;
+    std::fs::write(files_json(out_dir), body).map_err(|_| err("explorer_pasta"))
+}
+
+/// Lê os .rpf de roupa do GTA V do usuário e grava cada .ydd/.ytd freemode no cache local,
+/// separado por gênero e pack (para o DLC não sobrescrever a base). Informa o progresso por `progress`.
+pub fn index_catalog(gta_dir: &str, out_dir: &Path, progress: &dyn Fn(CatalogProgress)) -> Result<CatalogReport, ApiError> {
+    let gta = PathBuf::from(gta_dir);
+    let archives = clothing_archives(&gta);
+    if archives.is_empty() {
+        return Err(err("explorer_sem_gta"));
+    }
     let k = keys();
-    let file = RpfFile::open(Path::new(rpf_path), k.as_deref()).map_err(|_| if k.is_some() { err("explorer_rpf") } else { err("explorer_rpf_chaves") })?;
+    let total = archives.len() as u32;
+    // Chave = caminho no cache: arquivo repetido (patch do update.rpf) fica com o último lido.
+    let mut found: HashMap<String, CatalogFile> = catalog_files(out_dir).into_iter().filter(|f| f.source != "gta").map(|f| (f.path.clone(), f)).collect();
+    let mut errors = Vec::new();
     let mut count = 0u32;
-    let mut failed = false;
-    file.walk(k.as_deref(), &mut |name: &str, data: Vec<u8>| {
-        let lower = name.replace('\\', "/").to_ascii_lowercase();
-        let gender = if lower.contains("mp_m_freemode_01") {
-            "mp_m_freemode_01"
-        } else if lower.contains("mp_f_freemode_01") {
-            "mp_f_freemode_01"
-        } else {
-            return;
+    for (i, archive) in archives.iter().enumerate() {
+        let label = archive.strip_prefix(&gta).unwrap_or(archive).display().to_string();
+        progress(CatalogProgress { step: label.clone(), done: i as u32, total, files: 0, found: count });
+        let file = match RpfFile::open(archive, k.as_deref()) {
+            Ok(f) => f,
+            Err(e) => {
+                errors.push(format!("{label}: {e}"));
+                continue;
+            }
         };
-        if !(lower.ends_with(".ydd") || lower.ends_with(".ytd")) {
-            return;
+        let mut seen = 0u32;
+        let mut write_failed = false;
+        let walked = file.walk(k.as_deref(), &mut |name: &str, data: Vec<u8>| {
+            seen += 1;
+            if seen % 2000 == 0 {
+                progress(CatalogProgress { step: label.clone(), done: i as u32, total, files: seen, found: count });
+            }
+            let path = name.replace('\\', "/");
+            let lower = path.to_ascii_lowercase();
+            if !is_cloth(&lower) {
+                return;
+            }
+            let gender = gender_of(&lower);
+            if gender.is_empty() {
+                return;
+            }
+            let mut parts = lower.rsplit('/');
+            let Some(base) = parts.next() else { return };
+            let pack = clean_dir_name(parts.next().unwrap_or(gender));
+            let dir = out_dir.join(gender).join(&pack);
+            let target = dir.join(base);
+            if std::fs::create_dir_all(&dir).is_err() || std::fs::write(&target, &data).is_err() {
+                write_failed = true;
+                return;
+            }
+            let key = target.display().to_string();
+            found.insert(key.clone(), CatalogFile { gender: gender.into(), pack, name: base.to_string(), path: key, source: "gta".into() });
+            count += 1;
+        });
+        if let Err(e) = walked {
+            errors.push(format!("{label}: {e}"));
         }
-        let Some(base) = lower.rsplit('/').next() else { return };
-        let dir = out_dir.join(gender);
-        if std::fs::create_dir_all(&dir).is_err() || std::fs::write(dir.join(base), &data).is_err() {
-            failed = true;
-            return;
+        if write_failed {
+            errors.push(format!("{label}: não foi possível gravar no cache"));
         }
-        count += 1;
-    })
-    .map_err(|_| err("explorer_rpf"))?;
-    if failed && count == 0 {
+    }
+    let mut list: Vec<CatalogFile> = found.into_values().collect();
+    list.sort_by(|a, b| a.path.cmp(&b.path));
+    save_files(out_dir, &list)?;
+    progress(CatalogProgress { step: "pronto".into(), done: total, total, files: 0, found: count });
+    Ok(CatalogReport { found: count, archives: total, errors })
+}
+
+/// Adiciona uma pasta de dump/pack (FiveM ou extraída do OpenIV) ao catálogo, sem copiar os arquivos.
+pub fn add_dump(dir: &str, out_dir: &Path) -> Result<u32, ApiError> {
+    let root = PathBuf::from(dir);
+    if !root.is_dir() {
         return Err(err("explorer_pasta"));
     }
+    let pack = clean_dir_name(root.file_name().and_then(|n| n.to_str()).unwrap_or("dump"));
+    let mut files: Vec<CatalogFile> = catalog_files(out_dir).into_iter().filter(|f| !(f.source == "dump" && f.pack == pack)).collect();
+    let mut stack = vec![(root, 0usize)];
+    let mut count = 0u32;
+    while let Some((d, depth)) = stack.pop() {
+        let Ok(read) = std::fs::read_dir(&d) else { continue };
+        for e in read.filter_map(Result::ok) {
+            let p = e.path();
+            if p.is_dir() {
+                if depth < 8 {
+                    stack.push((p, depth + 1));
+                }
+                continue;
+            }
+            let lower = p.display().to_string().replace('\\', "/").to_ascii_lowercase();
+            if !is_cloth(&lower) {
+                continue;
+            }
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
+            files.push(CatalogFile { gender: gender_of(&lower).into(), pack: pack.clone(), name, path: p.display().to_string(), source: "dump".into() });
+            count += 1;
+            if count > 50_000 {
+                break;
+            }
+        }
+    }
+    save_files(out_dir, &files)?;
     Ok(count)
+}
+
+pub fn remove_dump(pack: &str, out_dir: &Path) -> Result<(), ApiError> {
+    let files: Vec<CatalogFile> = catalog_files(out_dir).into_iter().filter(|f| !(f.source == "dump" && f.pack == pack)).collect();
+    save_files(out_dir, &files)
 }
 
 pub fn ytd_info(ytd: &[u8]) -> Result<Vec<TextureInfo>, ApiError> {

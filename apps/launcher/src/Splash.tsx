@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { StudioBackdrop, VellumMark } from './ui'
 
 const NAME = 'VELLUM'
 
@@ -12,18 +13,17 @@ export function Splash({ onDone }: { onDone: () => void }) {
     return () => { clearTimeout(a); clearTimeout(b) }
   }, [onDone])
   return (
-    <div className={`vl-splash fixed inset-0 z-[100] grid place-items-center bg-black ${leaving ? 'vl-splash-out' : ''}`}>
-      <div className="vl-splash-sub flex flex-col items-start">
-        <p aria-label="VELLUM" className="flex items-stretch gap-4">
-          <span aria-hidden="true" className="vl-splash-line w-px origin-top bg-wine" />
-          <span className="text-[34px] font-medium uppercase tracking-[0.5em] text-sand">
-            {NAME.split('').map((ch, i) => (
-              <span key={i} aria-hidden="true" className="vl-splash-letter" style={{ animationDelay: `${200 + i * 70}ms` }}>{ch}</span>
-            ))}
-          </span>
+    <div className={`vl-splash fixed inset-0 z-[100] grid place-items-center overflow-hidden bg-black ${leaving ? 'vl-splash-out' : ''}`}>
+      <StudioBackdrop />
+      <div className="vl-splash-sub relative flex flex-col items-center px-6">
+        <VellumMark size={72} className="vl-splash-logo" />
+        <p aria-label="VELLUM" className="mt-7 whitespace-nowrap text-[clamp(22px,4vw,34px)] font-medium uppercase tracking-[0.5em] text-sand">
+          {NAME.split('').map((ch, i) => (
+            <span key={i} aria-hidden="true" className="vl-splash-letter" style={{ animationDelay: `${250 + i * 70}ms` }}>{ch}</span>
+          ))}
         </p>
-        <span aria-hidden="true" className="mt-5 h-px w-full bg-sand/10" />
-        <p className="mt-3 font-mono text-[10.5px] uppercase tracking-[0.3em] text-sand/40">Ferramentas para criadores de FiveM</p>
+        <span aria-hidden="true" className="vl-splash-line mt-5 h-px w-40 origin-left bg-wine" />
+        <p className="mt-4 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.34em] text-sand/45">FiveM 3D &amp; Asset Suite</p>
       </div>
     </div>
   )
