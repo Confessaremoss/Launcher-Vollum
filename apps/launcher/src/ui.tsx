@@ -37,3 +37,17 @@ export function Badge({ children, tone = 'wine' }: { children: ReactNode; tone?:
   const look = tone === 'wine' ? 'border-wine bg-wine text-sand' : tone === 'beige' ? 'border-sand/30 bg-sand/10 text-sand' : 'border-sand/15 text-sand/50'
   return <span className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] ${look}`}>{children}</span>
 }
+
+/** Assinatura VELLUM: tipografia espaçada em bege e um filete bordô. Sem imagem, sem brilho. */
+export function Wordmark({ size = 'sm', sub }: { size?: 'sm' | 'lg'; sub?: string }) {
+  const big = size === 'lg'
+  return (
+    <span className="inline-flex items-stretch gap-3">
+      <span aria-hidden="true" className={`w-px bg-wine ${big ? 'my-1' : ''}`} />
+      <span className="flex flex-col justify-center">
+        <span className={`font-medium uppercase text-sand ${big ? 'text-[28px] tracking-[0.5em]' : 'text-[12px] tracking-[0.42em]'}`}>Vellum</span>
+        {sub ? <span className={`font-mono uppercase text-sand/40 ${big ? 'mt-1.5 text-[10.5px] tracking-[0.3em]' : 'text-[9px] tracking-[0.24em]'}`}>{sub}</span> : null}
+      </span>
+    </span>
+  )
+}

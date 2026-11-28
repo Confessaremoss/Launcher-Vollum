@@ -222,3 +222,14 @@ pub fn modified_ms(path: &str) -> Result<u64, ApiError> {
     let t = meta.modified().map_err(|_| err("explorer_arquivo"))?;
     Ok(t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0))
 }
+
+/// Janela nativa para escolher a pasta (sem abrir permissão de arquivo para o WebView).
+pub fn pick_folder(title: &str) -> Option<String> {
+    rfd::FileDialog::new().set_title(title).pick_folder().map(|p| p.display().to_string())
+}
+
+/// A pasta é a raiz do GTA V (tem GTA5.exe e x64v.rpf)?
+pub fn is_gta_dir(path: &str) -> bool {
+    let p = PathBuf::from(path);
+    p.join("GTA5.exe").is_file() && p.join("x64v.rpf").is_file()
+}

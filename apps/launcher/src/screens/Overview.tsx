@@ -1,7 +1,7 @@
 // Hub inicial: acesso rápido às ferramentas, projetos recentes e o estado do ambiente.
 import { useState } from 'react'
 import { api } from '../api'
-import { Badge, Button, ErrorText } from '../ui'
+import { Badge, Button, ErrorText, Wordmark } from '../ui'
 import { useLoad } from '../useLoad'
 import { projectStore } from '../animator/store'
 import type { Project } from '../animator/types'
@@ -21,6 +21,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.11.0', notes: ['Setup do GTA V na primeira abertura e assinatura VELLUM nova', 'Explorer só com as roupas nativas do GTA V, por categoria, com prévia 3D ao clicar', 'Cloth Studio: categorias aparecem conforme importa, arrastar e soltar, ordem das texturas (a, b, c)'] },
   { version: '0.10.0', notes: ['Gun Animator só para animar; Arma e Export com Arma, Anexos, Efeitos e Brilhos, exportando junto as animações', 'Efeitos > Imagens aceitam objeto 3D girando (.glb/.gltf/.obj/.fbx/.ydr)', 'Cloth Studio em 3 colunas, peça no personagem por slot e luz de estúdio clara'] },
   { version: '0.9.0', notes: ['VELLUM Explorer: pastas, .rpf com as chaves do seu GTA5.exe, prévia 3D de .ydd/.ydr, texturas do .ytd, catálogo das roupas base, export .ydd/.ytd + .obj + UV', 'Cloth Studio: peças por gênero e slot, variações, Ctrl+J, print PNG, UV, edição de textura com live-sync, projeto e export add-on', 'Cloud Vault local: upload, busca, filtros, baixar, restaurar e excluir'] },
   { version: '0.8.0', notes: ['Timeline exportada: anexos animados viram objetos presos à arma no client.lua', 'Gizmo G/R/S nos anexos, gravando chave ao soltar', 'Outliner: arma, ossos, peças e anexos (renomear, ocultar, vincular ao osso)'] },
@@ -68,8 +69,8 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
     <div className="flex min-h-full flex-col">
       <header className="flex items-end justify-between gap-6 border-b border-sand/10 pb-4">
         <div className="flex flex-col gap-1">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.28em] text-sand/45">VELLUM · Hub</p>
-          <h1 className="text-xl font-semibold tracking-tight text-sand">{me ? me.email : 'Carregando…'}</h1>
+          <Wordmark size="lg" sub="Início" />
+          <p className="mt-3 font-mono text-[11px] text-sand/50">{me ? me.email : 'Carregando…'}</p>
         </div>
         <div className="flex items-center gap-2">
           {me ? <Badge tone={me.plan === 'free' ? 'muted' : 'wine'}>{me.plan}</Badge> : null}
@@ -163,7 +164,7 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
               <button type="button" onClick={() => setEditingGta(false)} className="text-sand/40 hover:text-sand">cancelar</button>
             </form>
           ) : (
-            <button type="button" onClick={() => setEditingGta(true)} className="text-sand/80 underline-offset-2 hover:underline">
+            <button type="button" onClick={() => void api.explorer.pickFolder('Pasta do GTA V').then((p) => { if (p) saveGta(p) }).catch(() => setEditingGta(true))} className="text-sand/80 underline-offset-2 hover:underline">
               {gta ? gta : 'não configurado'}
             </button>
           )}

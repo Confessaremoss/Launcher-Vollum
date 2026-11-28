@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Wordmark } from '../ui'
 import { Account } from '../screens/Account'
 import { Devices } from '../screens/Devices'
 import { Licenses } from '../screens/Licenses'
@@ -81,8 +82,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-[#070707]">
           <div className="flex h-11 items-center gap-2 border-b border-sand/10 px-3">
-            <img src="/brand/vellum-logo.png" alt="" aria-hidden="true" className="h-5 w-auto" />
-            <span className="text-[13px] font-bold tracking-[0.24em] text-sand">VELLUM</span>
+            <Wordmark />
           </div>
           <nav aria-label="Ferramentas" className="flex flex-col py-2">
             {toolButton({ route: 'overview', label: 'Início' }, false)}

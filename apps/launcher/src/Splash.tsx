@@ -2,26 +2,28 @@ import { useEffect, useState } from 'react'
 
 const NAME = 'VELLUM'
 
-/** Abertura: o logo acende e o nome VELLUM aparece letra por letra. Some sozinho depois de ~2,6 s. */
+/** Abertura sóbria: o nome VELLUM entra letra por letra ao lado de um filete bordô. Some em ~1,8 s. */
 export function Splash({ onDone }: { onDone: () => void }) {
   const [leaving, setLeaving] = useState(false)
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const a = setTimeout(() => setLeaving(true), reduce ? 300 : 2300)
-    const b = setTimeout(onDone, reduce ? 500 : 2900)
+    const a = setTimeout(() => setLeaving(true), reduce ? 300 : 1500)
+    const b = setTimeout(onDone, reduce ? 500 : 1900)
     return () => { clearTimeout(a); clearTimeout(b) }
   }, [onDone])
   return (
-    <div className={`vl-splash fixed inset-0 z-[100] grid place-items-center overflow-hidden bg-black ${leaving ? 'vl-splash-out' : ''}`}>
-      <div className="relative flex flex-col items-center gap-7">
-        <img src="/brand/vellum-logo.png" alt="" aria-hidden="true" className="vl-splash-logo h-24 w-auto" />
-        <p aria-label="VELLUM" className="flex gap-[0.42em] pl-[0.42em] text-4xl font-black text-sand">
-          {NAME.split('').map((ch, i) => (
-            <span key={i} aria-hidden="true" className="vl-splash-letter" style={{ animationDelay: `${600 + i * 140}ms` }}>{ch}</span>
-          ))}
+    <div className={`vl-splash fixed inset-0 z-[100] grid place-items-center bg-black ${leaving ? 'vl-splash-out' : ''}`}>
+      <div className="vl-splash-sub flex flex-col items-start">
+        <p aria-label="VELLUM" className="flex items-stretch gap-4">
+          <span aria-hidden="true" className="vl-splash-line w-px origin-top bg-wine" />
+          <span className="text-[34px] font-medium uppercase tracking-[0.5em] text-sand">
+            {NAME.split('').map((ch, i) => (
+              <span key={i} aria-hidden="true" className="vl-splash-letter" style={{ animationDelay: `${200 + i * 70}ms` }}>{ch}</span>
+            ))}
+          </span>
         </p>
-        <span aria-hidden="true" className="vl-splash-line h-px w-48 bg-wine" />
-        <p className="vl-splash-sub text-sm tracking-[0.12em] text-ink/50">Ferramentas para criadores de FiveM</p>
+        <span aria-hidden="true" className="mt-5 h-px w-full bg-sand/10" />
+        <p className="mt-3 font-mono text-[10.5px] uppercase tracking-[0.3em] text-sand/40">Ferramentas para criadores de FiveM</p>
       </div>
     </div>
   )

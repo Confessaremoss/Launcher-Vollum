@@ -395,6 +395,16 @@ async fn explorer_load_keys(app: tauri::AppHandle, gta_dir: String) -> CmdResult
 }
 
 #[tauri::command]
+async fn pick_folder(title: String) -> CmdResult<Option<String>> {
+    blocking(move || Ok(explorer::pick_folder(&title))).await
+}
+
+#[tauri::command]
+fn gta_check(path: String) -> bool {
+    explorer::is_gta_dir(&path)
+}
+
+#[tauri::command]
 fn explorer_has_keys() -> bool {
     explorer::has_keys()
 }
@@ -514,6 +524,8 @@ pub fn run() {
             explorer_read_file,
             explorer_load_keys,
             explorer_has_keys,
+            pick_folder,
+            gta_check,
             explorer_rpf_open,
             explorer_rpf_read,
             explorer_index_catalog,
