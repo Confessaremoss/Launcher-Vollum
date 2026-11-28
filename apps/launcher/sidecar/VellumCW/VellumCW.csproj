@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Sidecar do VELLUM: lê .rpf/.ydd/.ytd e gera .ymt com o CodeWalker.Core (MIT, dexyfex).
+       O CodeWalker é clonado no CI em ../../../../.codewalker num commit fixo. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AssemblyName>vellum-cw</AssemblyName>
+    <RootNamespace>VellumCW</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../.codewalker/CodeWalker.Core/CodeWalker.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -4,6 +4,7 @@ mod api;
 mod rage;
 mod explorer;
 mod catalog;
+mod cw;
 mod device_key;
 mod guards;
 mod loopback;
@@ -148,7 +149,7 @@ impl App {
                 let st = self.state.lock().await;
                 match (&st.access, &st.session_key) {
                     (Some(access), Some(key)) => self.api.call(method, path, body.as_ref(), Signer::Session { access, key }).await,
-                    _ => Err(ApiError { status: 401, code: "sessao_expirada".into() }),
+                    _ => Err(ApiError { status: 401, code: "sessao_expirada".into(), detail: None }),
                 }
             };
             match result {
@@ -386,19 +387,19 @@ async fn explorer_list_dir(path: String) -> CmdResult<Vec<explorer::DirEntry>> {
 
 #[tauri::command]
 async fn explorer_read_file(app: tauri::AppHandle, path: String) -> CmdResult<tauri::ipc::Response> {
-    // rpf://: peça do catálogo, extraída do .rpf só agora (o pack dela vai para o cache).
+    // cw://: peça do catálogo, extraída do .rpf pelo sidecar só agora (e guardada no cache).
     let cache = catalog_cache(&app)?;
     blocking(move || {
-        let bytes = if path.starts_with("rpf://") { catalog::read(&cache, &path) } else { explorer::read_file(&path) };
+        let bytes = if path.starts_with("cw://") { catalog::read(&cache, &path) } else { explorer::read_file(&path) };
         bytes.map(tauri::ipc::Response::new)
     })
     .await
 }
 
 #[tauri::command]
-async fn explorer_load_keys(app: tauri::AppHandle, gta_dir: String) -> CmdResult<bool> {
-    let cache = keys_cache(&app)?;
-    blocking(move || explorer::load_keys(&gta_dir, &cache)).await
+async fn explorer_load_keys(gta_dir: String) -> CmdResult<bool> {
+    // Chaves tiradas do executável do próprio usuário pelo sidecar (CodeWalker), na memória dele.
+    blocking(move || cw::request(serde_json::json!({ "cmd": "init", "gta": gta_dir }), &|_| {}).map(|_| true)).await
 }
 
 #[tauri::command]
@@ -413,7 +414,8 @@ fn gta_check(path: String) -> bool {
 
 #[tauri::command]
 fn explorer_has_keys() -> bool {
-    explorer::has_keys()
+    // O sidecar carrega as chaves sozinho quando precisa (scan/extração).
+    false
 }
 
 #[tauri::command]
@@ -448,6 +450,70 @@ async fn catalog_scan(app: tauri::AppHandle, gta_dir: String) -> CmdResult<catal
 async fn catalog_query(app: tauri::AppHandle, gender: String, slot: Option<String>, q: String, offset: usize, limit: usize) -> CmdResult<catalog::CatalogPage> {
     let cache = catalog_cache(&app)?;
     blocking(move || catalog::query(&cache, &gender, slot.as_deref(), &q, offset, limit)).await
+}
+
+#[tauri::command]
+async fn cw_model(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<tauri::ipc::Response> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    let ext = request.headers().get("x-ext").and_then(|v| v.to_str().ok()).unwrap_or("ydd");
+    let ext = if ext == "ydr" { "ydr" } else { "ydd" }.to_string();
+    let bytes = bytes.clone();
+    let cache = catalog_cache(&app)?;
+    blocking(move || cw::model(&cache, &bytes, &ext).map(tauri::ipc::Response::new)).await
+}
+
+#[tauri::command]
+async fn cw_textures(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<serde_json::Value> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    let bytes = bytes.clone();
+    let cache = catalog_cache(&app)?;
+    blocking(move || cw::textures(&cache, &bytes)).await
+}
+
+#[tauri::command]
+async fn cw_ymt(app: tauri::AppHandle, dlc: String, components: serde_json::Value) -> CmdResult<tauri::ipc::Response> {
+    let cache = catalog_cache(&app)?;
+    blocking(move || {
+        let out = cache.join("ymt").join(format!("{}.ymt", cw::digest(format!("{dlc}{components}").as_bytes())));
+        cw::request(serde_json::json!({ "cmd": "ymt", "dlc": dlc, "components": components, "out": out }), &|_| {})?;
+        std::fs::read(&out).map(tauri::ipc::Response::new).map_err(|_| ApiError::local("explorer_arquivo"))
+    })
+    .await
+}
+
+/// Miniaturas do catálogo em disco (PNG), por chave do arquivo.
+fn thumb_file(app: &tauri::AppHandle, key: &str) -> CmdResult<std::path::PathBuf> {
+    let clean: String = key.chars().filter(|c| c.is_ascii_alphanumeric()).take(64).collect();
+    if clean.is_empty() {
+        return Err(ApiError::local("explorer_arquivo"));
+    }
+    Ok(catalog_cache(app)?.join("thumbs").join(format!("{clean}.png")))
+}
+
+#[tauri::command]
+fn thumb_get(app: tauri::AppHandle, key: String) -> CmdResult<tauri::ipc::Response> {
+    let p = thumb_file(&app, &key)?;
+    std::fs::read(p).map(tauri::ipc::Response::new).map_err(|_| ApiError::local("explorer_arquivo"))
+}
+
+#[tauri::command]
+fn thumb_put(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<()> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    if bytes.len() > 2 * 1024 * 1024 {
+        return Err(ApiError::local("explorer_grande"));
+    }
+    let key = request.headers().get("x-key").and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+    let p = thumb_file(&app, &key)?;
+    if let Some(dir) = p.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    std::fs::write(p, bytes).map_err(|_| ApiError::local("explorer_pasta"))
 }
 
 #[tauri::command]
@@ -562,6 +628,11 @@ pub fn run() {
             catalog_scan,
             catalog_query,
             catalog_add_dump,
+            cw_model,
+            cw_textures,
+            cw_ymt,
+            thumb_get,
+            thumb_put,
             explorer_catalog_dir,
             ytd_info,
             ytd_texture,

@@ -3,10 +3,10 @@
 // Sem catálogo, o viewport usa um manequim simples e posiciona a peça pelo slot.
 import { api } from '../../api'
 import { queryCatalog } from '../asset-explorer/catalog'
-import { diffusePng } from './texture'
+import { diffusePng, modelGlb } from './texture'
 import type { Gender, Slot } from './names'
 
-export type BodyPart = { slot: Slot; glb: ArrayBuffer; png: Uint8Array | null }
+export type BodyPart = { slot: Slot; glb: ArrayBuffer; png: Uint8Array | null; yUp: boolean }
 
 /** Partes do corpo pelado que formam o manequim. */
 export const BODY_SLOTS: Slot[] = ['head', 'uppr', 'lowr', 'hand', 'feet']
@@ -23,9 +23,9 @@ export async function loadBody(gender: Gender): Promise<BodyPart[] | null> {
     try {
       const ydd = await api.explorer.readFile(item.ydd.path)
       const ytd = item.ytds[0] ? await api.explorer.readFile(item.ytds[0].path) : undefined
-      const glb = await api.ydrToGlb(ydd, ytd)
+      const { glb, yUp } = await modelGlb(ydd, ytd)
       const png = ytd ? await diffusePng(ytd) : null
-      parts.push({ slot, glb: glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer, png })
+      parts.push({ slot, glb, png, yUp })
     } catch { /* parte do corpo que não abriu: segue sem ela */ }
   }
   const result = parts.length ? parts : null

@@ -23,3 +23,15 @@ test('numera 000, 001 por gênero e slot e nomeia texturas a, b', () => {
   assert.ok(paths.includes('loja/stream/mp_f_freemode_01_loja^jbib_000_u.ydd'))
   assert.ok(paths.includes('loja/mp_f_freemode_01_loja.meta'))
 })
+
+test('ymtSpec agrupa por componente na ordem dos drawables e ignora props', async () => {
+  const { ymtSpec } = await import('../src/modules/clothing/resource.ts')
+  const spec = ymtSpec([piece('a', 'mp_m_freemode_01', 'jbib', 3), piece('b', 'mp_m_freemode_01', 'lowr'), piece('c', 'mp_m_freemode_01', 'jbib', 2), piece('d', 'mp_m_freemode_01', 'p_head'), piece('e', 'mp_f_freemode_01', 'jbib')], 'mp_m_freemode_01')
+  assert.deepEqual(spec, [{ comp: 4, drawables: [{ textures: 1 }] }, { comp: 11, drawables: [{ textures: 3 }, { textures: 2 }] }])
+})
+
+test('com .ymt o pack leva o arquivo no stream e o LEIA-ME não reclama', () => {
+  const files = buildClothResource([piece('a', 'mp_m_freemode_01', 'jbib')], 'loja', (p, i) => p.textures[i]!.data, new Map([['mp_m_freemode_01', new Uint8Array([7])]]))
+  assert.ok(files.some((f) => f.path === 'loja/stream/mp_m_freemode_01_loja.ymt'))
+  assert.doesNotMatch(String(files.find((f) => f.path.endsWith('LEIA-ME.txt'))!.data), /falta o arquivo/)
+})
