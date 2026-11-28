@@ -8,6 +8,8 @@ export type VehicleFile = { name: string; data: Uint8Array }
 export type Vehicle = {
   name: string
   yft: VehicleFile
+  /** Versão de alta definição (nome_hi.yft / nome+hi.yft), se veio no pacote. */
+  hi: VehicleFile | null
   ytd: VehicleFile | null
   metas: VehicleFile[]
   glb: ArrayBuffer
@@ -91,7 +93,8 @@ export async function loadVehicle(files: File[], onStep: (s: LoadStep) => void):
   const glb = (await api.cw.model(yft.data, 'yft')).buffer as ArrayBuffer
   const parts = glbParts(glb)
   if (!parts.length) throw new Error('O .yft não tem malha legível no LOD principal.')
-  const v: Vehicle = { name, yft, ytd, metas, glb, parts, textures, size: all.reduce((s, f) => s + f.data.byteLength, 0) }
+  const hi = yfts.find((f) => f !== yft && isHi(f.name)) ?? null
+  const v: Vehicle = { name, yft, hi, ytd, metas, glb, parts, textures, size: all.reduce((s, f) => s + f.data.byteLength, 0) }
   vehicleStore.set(v)
   return v
 }

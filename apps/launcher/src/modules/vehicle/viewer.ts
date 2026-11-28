@@ -25,6 +25,7 @@ export class VehicleViewer {
   private mode: ViewMode = 'texture'
   private selected: string | null = null
   private hidden = new Set<string>()
+  private marked = new Set<string>()
   private size = 5
   private raf = 0
   private dirty = true
@@ -96,6 +97,7 @@ export class VehicleViewer {
       mesh.name = name
       const extras = (node?.userData ?? {}) as { textures?: string[] }
       mesh.userData.slot = diffuseSlot(extras.textures ?? [])
+      mesh.userData.textures = (extras.textures ?? []).map((t) => t.toLowerCase())
       if (!mesh.geometry.getAttribute('normal')) mesh.geometry.computeVertexNormals()
       mesh.material = new THREE.MeshStandardMaterial({ color: 0xb8b8b8, metalness: 0, roughness: 0.85, side: THREE.DoubleSide })
       this.meshes.set(name, mesh)
@@ -158,7 +160,8 @@ export class VehicleViewer {
       m.transparent = this.mode === 'xray'
       m.opacity = this.mode === 'xray' ? 0.28 : 1
       m.depthWrite = this.mode !== 'xray'
-      m.emissive.set(name === this.selected ? 0x800020 : 0x000000)
+      m.emissive.set(name === this.selected || this.marked.has(name) ? 0x800020 : 0x000000)
+      m.emissiveIntensity = this.marked.has(name) && name !== this.selected ? 0.5 : 1
       m.needsUpdate = true
       mesh.visible = !this.hidden.has(name)
     }
@@ -167,6 +170,8 @@ export class VehicleViewer {
 
   select(name: string | null) { this.selected = name; this.applyMode() }
   setHidden(names: Set<string>) { this.hidden = new Set(names); this.applyMode() }
+  /** Marcadas para remoção (realce bordô). */
+  setMarked(names: Set<string>) { this.marked = new Set(names); this.applyMode() }
 
   setHelpers(opts: { grid: boolean; bounds: boolean; pivots: boolean }) {
     this.grid.visible = opts.grid
@@ -181,6 +186,25 @@ export class VehicleViewer {
         this.helpers.add(a)
       }
     }
+    this.dirty = true
+  }
+
+  /** Tem UV1 (canal de livery) em alguma malha do slot? */
+  hasUv1(slot: string): boolean {
+    return [...this.meshes.values()].some((m) => this.usesSlot(m, slot) && !!m.geometry.getAttribute('uv1'))
+  }
+
+  /** Foca a câmera na peça (tecla F). */
+  focus(name: string) {
+    const mesh = this.meshes.get(name)
+    if (!mesh) return
+    const box = new THREE.Box3().setFromObject(mesh)
+    const c = box.getCenter(new THREE.Vector3())
+    const r = Math.max(box.getSize(new THREE.Vector3()).length(), this.size * 0.05)
+    const dir = this.camera.position.clone().sub(this.controls.target).normalize()
+    this.controls.target.copy(c)
+    this.camera.position.copy(c).addScaledVector(dir, r * 1.8)
+    this.controls.update()
     this.dirty = true
   }
 
@@ -200,12 +224,18 @@ export class VehicleViewer {
     this.dirty = true
   }
 
-  /** Triângulos UV (u0,v0,u1,v1,u2,v2...) das malhas que usam o slot. */
-  uvTriangles(slot: string): Float32Array {
+  /** Malhas que usam o slot (como difusa ou em qualquer parâmetro do shader). */
+  private usesSlot(mesh: THREE.Mesh, slot: string): boolean {
+    const s = slot.toLowerCase()
+    return String(mesh.userData.slot ?? '') === s || ((mesh.userData.textures as string[] | undefined) ?? []).includes(s)
+  }
+
+  /** Triângulos UV (u0,v0,u1,v1,u2,v2...) das malhas que usam o slot; canal 1 = UV de livery. */
+  uvTriangles(slot: string, channel: 0 | 1 = 0): Float32Array {
     const out: number[] = []
     for (const mesh of this.meshes.values()) {
-      if (String(mesh.userData.slot ?? '') !== slot.toLowerCase()) continue
-      const uv = mesh.geometry.getAttribute('uv')
+      if (!this.usesSlot(mesh, slot)) continue
+      const uv = mesh.geometry.getAttribute(channel === 1 ? 'uv1' : 'uv')
       if (!uv) continue
       const idx = mesh.geometry.getIndex()
       const n = idx ? idx.count : uv.count

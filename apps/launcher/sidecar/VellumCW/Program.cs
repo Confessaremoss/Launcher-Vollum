@@ -47,6 +47,8 @@ public static class Program
                     "model" => Convert.Model((string)req["file"], (string)req["out"]),
                     "textures" => Convert.Textures((string)req["file"], (string)req["out"]),
                     "ymt" => Ymt.Build(req),
+                    "vinfo" => VehicleEdit.Info((string)req["file"]),
+                    "vedit" => VehicleEdit.Edit(req),
                     _ => new { ok = false, error = "comando desconhecido: " + cmd },
                 };
                 Write(res);
