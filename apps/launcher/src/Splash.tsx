@@ -23,7 +23,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
           ))}
         </p>
         <span aria-hidden="true" className="vl-splash-line mt-5 h-px w-40 origin-left bg-wine" />
-        <p className="mt-4 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.34em] text-sand/45">FiveM 3D &amp; Asset Suite</p>
+        <p className="mt-4 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.34em] text-sand/55">FiveM 3D &amp; Asset Suite</p>
       </div>
     </div>
   )

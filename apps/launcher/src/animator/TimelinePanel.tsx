@@ -140,30 +140,30 @@ export function TimelinePanel({ project, update, stage, parts, selected, selecte
   const ticks = Array.from({ length: Math.floor(tl.frames / 10) + 1 }, (_, i) => i * 10)
 
   return (
-    <section aria-label="Timeline" className="flex h-44 shrink-0 flex-col border-t border-sand/10 bg-[#070707] text-xs text-sand/70">
+    <section aria-label="Timeline" className="flex h-44 shrink-0 flex-col border-t border-sand/10 bg-ink-900 text-xs text-sand/75">
       <div className="flex h-8 shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-sand/10 px-2">
-        <button type="button" onClick={() => go(0)} title="Início" className="h-6 border border-sand/15 px-2 hover:border-sand/40">|◂</button>
-        <button type="button" onClick={() => setPlaying((p) => !p)} aria-pressed={playing} title="Play/Pause (Espaço)" className={`h-6 w-16 border px-2 ${playing ? 'border-wine bg-wine text-sand' : 'border-sand/15 hover:border-sand/40'}`}>
+        <button type="button" onClick={() => go(0)} title="Início" className="h-6 border border-sand/10 px-2 hover:border-sand/[0.38]">|◂</button>
+        <button type="button" onClick={() => setPlaying((p) => !p)} aria-pressed={playing} title="Play/Pause (Espaço)" className={`h-6 w-16 border px-2 ${playing ? 'border-wine bg-wine text-sand' : 'border-sand/10 hover:border-sand/[0.38]'}`}>
           {playing ? 'Pausar' : 'Play'}
         </button>
         <label className="flex items-center gap-1"><input type="checkbox" checked={tl.loop} onChange={(e) => setTl((t) => ({ ...t, loop: e.target.checked }))} className="size-3 accent-wine" />Loop</label>
         <span className="mx-1 h-4 w-px bg-sand/15" />
         <label className="flex items-center gap-1">FPS
-          <input type="number" min={1} max={120} value={tl.fps} onChange={(e) => setTl((t) => ({ ...t, fps: Math.max(1, Math.min(120, Number(e.target.value) || 30)) }))} className="h-6 w-12 border border-sand/15 bg-black px-1 font-mono text-sand" />
+          <input type="number" min={1} max={120} value={tl.fps} onChange={(e) => setTl((t) => ({ ...t, fps: Math.max(1, Math.min(120, Number(e.target.value) || 30)) }))} className="h-6 w-12 border border-sand/10 bg-black px-1 font-mono text-sand" />
         </label>
         <label className="flex items-center gap-1">Quadros
-          <input type="number" min={1} max={3600} value={tl.frames} onChange={(e) => setTl((t) => ({ ...t, frames: Math.max(1, Math.min(3600, Number(e.target.value) || 90)) }))} className="h-6 w-14 border border-sand/15 bg-black px-1 font-mono text-sand" />
+          <input type="number" min={1} max={3600} value={tl.frames} onChange={(e) => setTl((t) => ({ ...t, frames: Math.max(1, Math.min(3600, Number(e.target.value) || 90)) }))} className="h-6 w-14 border border-sand/10 bg-black px-1 font-mono text-sand" />
         </label>
         <span className="font-mono text-sand">{String(at).padStart(4, '0')}</span>
         <span className="font-mono text-sand/35">{(frame / tl.fps).toFixed(2)}s</span>
         <span className="ml-auto flex items-center gap-1.5">
-          <select value={current} onChange={(e) => setTarget(e.target.value)} aria-label="Objeto da trilha" className="h-6 max-w-48 border border-sand/15 bg-black px-1 font-mono text-[11px] text-sand">
+          <select value={current} onChange={(e) => setTarget(e.target.value)} aria-label="Objeto da trilha" className="h-6 max-w-48 border border-sand/10 bg-black px-1 font-mono text-[11px] text-sand">
             {targets.length === 0 ? <option value="">abra uma arma</option> : null}
             {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
-          <button type="button" disabled={!current} onClick={() => writeKey(pose)} title="Inserir chave (I)" className="h-6 border border-sand/15 px-2 hover:border-wine disabled:opacity-30">+ Chave <kbd className="font-mono text-sand/40">I</kbd></button>
-          <button type="button" disabled={!keyHere} onClick={() => setTrackKeys(current, (k) => removeKey(k, at))} className="h-6 border border-sand/15 px-2 hover:border-wine disabled:opacity-30">Apagar</button>
-          <button type="button" disabled={!keyHere} onClick={() => writeKey(pose, keyHere?.ease === 'ease' ? 'linear' : 'ease')} title="Como chega na próxima chave" className="h-6 w-28 border border-sand/15 px-2 hover:border-wine disabled:opacity-30">
+          <button type="button" disabled={!current} onClick={() => writeKey(pose)} title="Inserir chave (I)" className="h-6 border border-sand/10 px-2 hover:border-wine disabled:opacity-30">+ Chave <kbd className="font-mono text-sand/35">I</kbd></button>
+          <button type="button" disabled={!keyHere} onClick={() => setTrackKeys(current, (k) => removeKey(k, at))} className="h-6 border border-sand/10 px-2 hover:border-wine disabled:opacity-30">Apagar</button>
+          <button type="button" disabled={!keyHere} onClick={() => writeKey(pose, keyHere?.ease === 'ease' ? 'linear' : 'ease')} title="Como chega na próxima chave" className="h-6 w-28 border border-sand/10 px-2 hover:border-wine disabled:opacity-30">
             {keyHere?.ease === 'linear' ? 'Linear' : 'Ease-in-out'}
           </button>
         </span>
@@ -173,7 +173,7 @@ export function TimelinePanel({ project, update, stage, parts, selected, selecte
         <div className="flex w-[clamp(16rem,28vw,22rem)] shrink-0 flex-col gap-1 border-r border-sand/10 p-2">
           {(['pos', 'rot', 'scale'] as const).map((k) => (
             <div key={k} className="flex items-center gap-1">
-              <span className="w-16 text-[11px] text-sand/50">{k === 'pos' ? 'Posição' : k === 'rot' ? 'Rotação °' : 'Escala'}</span>
+              <span className="w-16 text-[11px] text-sand/55">{k === 'pos' ? 'Posição' : k === 'rot' ? 'Rotação °' : 'Escala'}</span>
               {([0, 1, 2] as const).map((i) => (
                 <input
                   key={i}
@@ -183,7 +183,7 @@ export function TimelinePanel({ project, update, stage, parts, selected, selecte
                   disabled={!current}
                   value={Number(pose[k][i].toFixed(4))}
                   onChange={(e) => field(k, i, Number(e.target.value) || 0)}
-                  className={`h-6 w-0 flex-1 border bg-black px-1 font-mono text-[11px] text-sand disabled:opacity-30 ${keyHere ? 'border-wine/70' : 'border-sand/15'}`}
+                  className={`h-6 w-0 flex-1 border bg-black px-1 font-mono text-[11px] text-sand disabled:opacity-30 ${keyHere ? 'border-wine/70' : 'border-sand/10'}`}
                 />
               ))}
             </div>
@@ -201,7 +201,7 @@ export function TimelinePanel({ project, update, stage, parts, selected, selecte
           {tl.tracks.length === 0 ? <p className="px-3 py-3 text-[11px] text-sand/35">Sem chaves. Escolha uma peça ou anexo, vá a um quadro e aperte I.</p> : null}
           {tl.tracks.map((t) => (
             <div key={t.target} onClick={() => setTarget(t.target)} className={`relative flex h-6 cursor-pointer items-center border-b border-sand/5 ${t.target === current ? 'bg-wine/10' : 'hover:bg-sand/[0.03]'}`}>
-              <span className="pointer-events-none absolute left-1 truncate font-mono text-[10px] text-sand/40">{targets.find((x) => x.id === t.target)?.label ?? t.target}</span>
+              <span className="pointer-events-none absolute left-1 truncate font-mono text-[10px] text-sand/35">{targets.find((x) => x.id === t.target)?.label ?? t.target}</span>
               {t.keys.map((k) => (
                 <button
                   key={k.frame}

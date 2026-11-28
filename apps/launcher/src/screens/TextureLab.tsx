@@ -51,6 +51,17 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
     })
   }, [model])
   useEffect(() => stage.current?.applyProject(project), [project])
+  // Ctrl+S salva as texturas (só com esta tela aberta).
+  const saveRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!active || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return
+      e.preventDefault()
+      saveRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [active])
 
   const overrides = project.materials ?? []
   const current = selected ? overrides.find((o) => o.material === selected) : undefined
@@ -93,24 +104,26 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
     }
   }
 
+  saveRef.current = () => void exportTextures()
+
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-sand/10 bg-[#070707] px-3">
+      <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-sand/10 bg-ink-900 px-3">
         <div className="flex items-center gap-3">
           <p className="text-sm font-semibold text-sand">Texture & Shader Lab</p>
-          {model ? <p className="truncate text-xs text-ink/45">{model.name} · {materials.length} materiais · {overrides.length} editados</p> : null}
+          {model ? <p className="truncate text-xs text-sand/55">{model.name} · {materials.length} materiais · {overrides.length} editados</p> : null}
         </div>
-        <SmallButton tone="primary" onClick={() => void exportTextures()} disabled={!overrides.some((x) => x.map)}>Exportar texturas</SmallButton>
+        <SmallButton tone="primary" onClick={() => void exportTextures()} disabled={!overrides.some((x) => x.map)} title="Salva as texturas trocadas num .zip em Downloads\VELLUM">Salvar <kbd className="font-mono text-[10px] text-sand/75">Ctrl S</kbd></SmallButton>
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-[#070707]">
+        <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-ink-900">
           <Section title="Materiais" hint="Escolha o material que você quer mudar.">
-            {!model ? <p className="text-xs text-ink/40">Abra uma arma no Gun Animator.</p> : null}
+            {!model ? <p className="text-xs text-sand/35">Abra uma arma no Gun Animator.</p> : null}
             {materials.map((m) => {
               const edited = overrides.some((x) => x.material === m)
               return (
                 <button key={m} type="button" onClick={() => setSelected(m)}
-                  className={`flex items-center justify-between truncate rounded-[2px] px-2 py-1 text-left text-[11px] ${selected === m ? 'bg-wine/25 text-sand' : 'text-ink/65 hover:bg-sand/5 hover:text-sand'}`}>
+                  className={`flex items-center justify-between truncate rounded-[2px] px-2 py-1 text-left text-[11px] ${selected === m ? 'bg-wine/[0.18] text-sand' : 'text-sand/75 hover:bg-sand/5 hover:text-sand'}`}>
                   <span className="truncate">{m}</span>{edited ? <span className="text-wine brightness-150">●</span> : null}
                 </button>
               )
@@ -121,27 +134,27 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
           <div ref={host} className="absolute inset-0" />
           {!model ? (
             <div className="absolute inset-0 grid place-items-center">
-              <div className="flex flex-col items-center gap-2 rounded-[2px] border border-dashed border-sand/20 bg-[#070707] px-6 py-5 text-center">
+              <div className="flex flex-col items-center gap-2 rounded-[2px] border border-dashed border-sand/20 bg-ink-900 px-6 py-5 text-center">
                 <p className="text-base font-semibold text-sand">Nenhuma arma aberta</p>
-                <p className="max-w-xs text-sm text-ink/55">O Lab usa a mesma arma aberta no Gun Animator.</p>
+                <p className="max-w-xs text-sm text-sand/55">O Lab usa a mesma arma aberta no Gun Animator.</p>
                 <SmallButton tone="primary" onClick={onAnimator}>Ir para o Gun Animator</SmallButton>
               </div>
             </div>
           ) : null}
-          {msg ? <div role="status" className="absolute inset-x-3 bottom-3 rounded-[2px] border border-wine bg-black/85 px-3 py-2 text-sm text-sand">{msg} <button type="button" className="ml-2 text-ink/50 underline" onClick={() => setMsg(null)}>fechar</button></div> : null}
+          {msg ? <div role="status" className="absolute inset-x-3 bottom-3 rounded-[2px] border border-wine bg-black/85 px-3 py-2 text-sm text-sand">{msg} <button type="button" className="ml-2 text-sand/55 underline" onClick={() => setMsg(null)}>fechar</button></div> : null}
         </div>
-        <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-[#070707]">
+        <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-ink-900">
           {o && selected ? (
             <>
-              <Section title={selected} right={current ? <button type="button" onClick={reset} className="text-xs text-ink/45 hover:text-sand">desfazer tudo</button> : null}>
+              <Section title={selected} right={current ? <button type="button" onClick={reset} className="text-xs text-sand/55 hover:text-sand">desfazer tudo</button> : null}>
                 <div className="flex flex-wrap gap-1.5">
                   {PRESETS.map((p) => <SmallButton key={p.name} onClick={() => set(p.o)}>{p.name}</SmallButton>)}
                 </div>
               </Section>
               <Section title="Textura" hint="PNG, JPG ou WEBP. Para .dds, converta antes (o navegador não lê .dds).">
-                {o.map ? <img src={o.map} alt="" className="h-28 w-full rounded-[2px] border border-sand/10 object-contain" /> : <p className="text-xs text-ink/40">Usando a textura original do modelo.</p>}
+                {o.map ? <img src={o.map} alt="" className="h-28 w-full rounded-[2px] border border-sand/10 object-contain" /> : <p className="text-xs text-sand/35">Usando a textura original do modelo.</p>}
                 <div className="flex gap-2">
-                  <label className="inline-flex h-8 cursor-pointer items-center rounded-[2px] border border-sand/20 px-3 text-xs text-sand hover:border-sand/50">
+                  <label className="inline-flex h-8 cursor-pointer items-center rounded-[2px] border border-sand/20 px-3 text-xs text-sand hover:border-sand/[0.38]">
                     {o.map ? 'Trocar imagem' : 'Escolher imagem'}
                     <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => {
                       const f = e.target.files?.[0]
@@ -159,7 +172,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
                 <Slider label="Matiz" unit="°" min={-180} max={180} step={1} value={o.hue} onChange={(v) => set({ hue: v })} />
               </Section>
               <Section title="Material">
-                <span className="text-xs text-ink/60">Cor (multiplica a textura)</span>
+                <span className="text-xs text-sand/55">Cor (multiplica a textura)</span>
                 <Colors value={[o.tint]} onChange={(c) => set({ tint: c[0] ?? o.tint })} />
                 <Slider label="Aspereza" min={0} max={1} value={o.roughness} onChange={(v) => set({ roughness: v })} hint="0 = espelhado, 1 = fosco" />
                 <Slider label="Metálico" min={0} max={1} value={o.metalness} onChange={(v) => set({ metalness: v })} />
@@ -176,7 +189,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
               </Section>
             </>
           ) : (
-            <Section title="Materiais"><p className="text-sm text-ink/50">Escolha um material na lista.</p></Section>
+            <Section title="Materiais"><p className="text-sm text-sand/55">Escolha um material na lista.</p></Section>
           )}
         </aside>
       </div>

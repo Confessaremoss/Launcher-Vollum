@@ -23,7 +23,7 @@ export function MetaInventory({ onAnimator }: { onAnimator: () => void }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <Title>Meta & Inventory</Title>
-          <p className="text-sm text-ink/60">Arquivos gerados da arma aberta no Gun Animator: <span className="font-mono text-sand">{weaponCode(project.weapon.code)}</span> · {project.weapon.displayName}</p>
+          <p className="text-sm text-sand/55">Arquivos gerados da arma aberta no Gun Animator: <span className="font-mono text-sand">{weaponCode(project.weapon.code)}</span> · {project.weapon.displayName}</p>
         </div>
         <button type="button" onClick={onAnimator} className="text-sm text-sand underline decoration-wine underline-offset-4">Editar no Gun Animator</button>
       </div>
@@ -41,15 +41,15 @@ export function MetaInventory({ onAnimator }: { onAnimator: () => void }) {
             <Badge tone="muted">{file[0]}</Badge>
             <span className="flex shrink-0 gap-1.5">
               <button type="button" onClick={() => { void navigator.clipboard.writeText(file[1]); setCopied(true) }}
-                className="h-7 whitespace-nowrap rounded-[2px] border border-sand/20 px-2.5 text-xs text-sand/75 hover:border-sand/40">{copied ? 'Copiado' : 'Copiar'}</button>
+                className="h-7 whitespace-nowrap rounded-[2px] border border-sand/20 px-2.5 text-xs text-sand/75 hover:border-sand/[0.38]">{copied ? 'Copiado' : 'Copiar'}</button>
               <button type="button" onClick={() => void api.openWorkspace()}
-                className="h-7 whitespace-nowrap rounded-[2px] border border-sand/20 px-2.5 text-xs text-sand/75 hover:border-sand/40">Mostrar na pasta</button>
+                className="h-7 whitespace-nowrap rounded-[2px] border border-sand/20 px-2.5 text-xs text-sand/75 hover:border-sand/[0.38]">Mostrar na pasta</button>
             </span>
           </div>
-          <pre className="max-h-[60vh] overflow-auto p-4 font-mono text-[11.5px] leading-relaxed text-ink/80 select-text">{file[1]}</pre>
+          <pre className="max-h-[60vh] overflow-auto p-4 font-mono text-[11.5px] leading-relaxed text-sand/75 select-text">{file[1]}</pre>
         </div>
       </Card>
-      <p className="text-xs text-ink/45">Para gerar o resource completo (com o .ydr/.ytd e as imagens), use Exportar arma no Gun Animator.</p>
+      <p className="text-xs text-sand/55">Para gerar o resource completo (com o .ydr/.ytd e as imagens), use Exportar arma no Gun Animator.</p>
     </div>
   )
 }
