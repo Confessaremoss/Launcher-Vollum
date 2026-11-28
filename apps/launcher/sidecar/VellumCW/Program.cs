@@ -28,6 +28,7 @@ public static class Program
     {
         Console.InputEncoding = System.Text.Encoding.UTF8;
         Console.OutputEncoding = System.Text.Encoding.UTF8;
+        if (args.Length > 0 && args[0] == "--selftest") return SelfTest.Run(args.Length > 1 ? args[1] : Environment.GetEnvironmentVariable("VELLUM_FIXTURES"));
         string line;
         while ((line = Console.In.ReadLine()) != null)
         {
@@ -50,6 +51,7 @@ public static class Program
                     "vinfo" => VehicleEdit.Info((string)req["file"]),
                     "vedit" => VehicleEdit.Edit(req),
                     "ytdreplace" => YtdEdit.Replace((string)req["file"], (string)req["name"], (string)req["rgba"], (string)req["out"]),
+                    "ytdmark" => YtdEdit.Mark((string)req["file"], (string)req["out"]),
                     _ => new { ok = false, error = "comando desconhecido: " + cmd },
                 };
                 Write(res);

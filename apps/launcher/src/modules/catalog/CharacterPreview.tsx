@@ -160,7 +160,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
     await new Promise((r) => requestAnimationFrame(r))
     try {
       const png = await v.capture()
-      setMsg(`Print salvo em ${await api.saveExport('vellum_print.zip', zip([{ path: 'vellum_print.png', data: png }]))}`)
+      setMsg(`Print salvo em ${await api.saveExport('vellum_print.zip', zip([{ path: 'vellum_print.png', data: png }]), 'raw')}`)
     } catch (e) { setMsg(errorMessage(e)) }
   }
 

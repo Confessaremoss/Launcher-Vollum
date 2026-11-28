@@ -5,6 +5,7 @@ mod rage;
 mod explorer;
 mod catalog;
 mod cw;
+mod export_mark;
 mod device_key;
 mod guards;
 mod loopback;
@@ -48,6 +49,9 @@ struct State {
     session_key: Option<SessionKey>,
     pending_connect: Option<PendingConnect>,
 }
+
+/// Ações de exportação conhecidas pela API (o custo em tokens é decidido no servidor).
+const EXPORT_ACTIONS: &[&str] = &["cloth", "texture", "handling", "tattoo", "vehicle", "weapon", "project", "raw"];
 
 /// Endereço do site (compilado no binário). Só páginas desta lista podem ser abertas pelo Launcher.
 /// Sem VELLUM_SITE_URL no build, aponta para o site local e a interface mostra "MODO DE TESTE".
@@ -331,20 +335,40 @@ fn open_workspace() -> CmdResult<String> {
     Ok(dir.display().to_string())
 }
 
-/// Salva o resource exportado (ZIP) em Downloads\VELLUM e abre a pasta. O corpo vem cru (bytes), sem JSON.
+/// Salva a exportação em Downloads\VELLUM e abre a pasta. O corpo vem cru (bytes), sem JSON.
+/// Antes de gravar, a API debita os tokens da ação (x-action) e diz se o plano exige marca d'água;
+/// no FREE a marca é aplicada aqui (a interface não consegue pular).
 #[tauri::command]
-fn save_export(request: tauri::ipc::Request<'_>) -> CmdResult<String> {
+async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, request: tauri::ipc::Request<'_>) -> CmdResult<String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err(ApiError::local("export_invalido"));
     };
     if bytes.is_empty() || bytes.len() > 500 * 1024 * 1024 {
         return Err(ApiError::local("export_invalido"));
     }
-    let raw = request.headers().get("x-file-name").and_then(|v| v.to_str().ok()).unwrap_or("vellum_export.zip");
+    let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+    let action = header("x-action");
+    if !EXPORT_ACTIONS.contains(&action.as_str()) {
+        return Err(ApiError::local("export_invalido"));
+    }
+    let raw = header("x-file-name");
     let mut name: String = raw.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')).take(80).collect();
     name = name.trim_start_matches('.').to_string();
-    if !name.ends_with(".zip") || name.len() < 5 {
+    let lower = name.to_ascii_lowercase();
+    if name.len() < 5 || ![".zip", ".ytd", ".png"].iter().any(|e| lower.ends_with(e)) {
         name = "vellum_export.zip".into();
+    }
+    let grant = state.session_call("POST", "/v1/tokens/spend", Some(json!({ "action": action }))).await?;
+    let watermark = grant.get("watermark").and_then(Value::as_bool).unwrap_or(true);
+    let mut data = bytes.clone();
+    if watermark && action != "raw" {
+        let cache = catalog_cache(&app)?;
+        let n = name.clone();
+        data = blocking(move || {
+            let ytd = |b: &[u8]| cw::ytd_mark(&cache, b).ok();
+            Ok(export_mark::mark_export(&n, &data, &ytd))
+        })
+        .await?;
     }
     let home = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
@@ -353,9 +377,15 @@ fn save_export(request: tauri::ipc::Request<'_>) -> CmdResult<String> {
     let dir = home.join("Downloads").join("VELLUM");
     std::fs::create_dir_all(&dir).map_err(|_| ApiError::local("export_pasta"))?;
     let path = dir.join(&name);
-    std::fs::write(&path, bytes).map_err(|_| ApiError::local("export_pasta"))?;
+    std::fs::write(&path, data).map_err(|_| ApiError::local("export_pasta"))?;
     let _ = open::that(&dir);
     Ok(path.display().to_string())
+}
+
+/// Plano e saldo de tokens (FREE: saldo do ciclo; pagos: ilimitado).
+#[tauri::command]
+async fn tokens(app: tauri::State<'_, App>) -> CmdResult<Value> {
+    app.session_call("GET", "/v1/tokens", None).await
 }
 
 #[tauri::command]
@@ -497,9 +527,21 @@ async fn cw_vehicle_edit(app: tauri::AppHandle, request: tauri::ipc::Request<'_>
         .ok_or_else(|| ApiError::local("rage_invalido"))?;
     let remove = args.get("remove").cloned().unwrap_or(serde_json::json!([]));
     let glass = args.get("glass").cloned().unwrap_or(serde_json::json!([]));
-    let bytes = bytes.clone();
+    // Com x-ref = 1 o corpo é [u32 LE tamanho do .yft principal][.yft principal][_hi.yft].
+    let (reference, target) = if request.headers().get("x-ref").and_then(|v| v.to_str().ok()) == Some("1") {
+        if bytes.len() < 4 {
+            return Err(ApiError::local("rage_invalido"));
+        }
+        let n = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
+        if 4 + n > bytes.len() {
+            return Err(ApiError::local("rage_invalido"));
+        }
+        (Some(bytes[4..4 + n].to_vec()), bytes[4 + n..].to_vec())
+    } else {
+        (None, bytes.clone())
+    };
     let cache = catalog_cache(&app)?;
-    blocking(move || cw::vehicle_edit(&cache, &bytes, remove, glass).map(tauri::ipc::Response::new)).await
+    blocking(move || cw::vehicle_edit(&cache, &target, reference.as_deref(), remove, glass).map(tauri::ipc::Response::new)).await
 }
 
 /// Corpo: [u32 LE tamanho do .ytd][.ytd][RGBA]; cabeçalho x-name = nome da textura.
@@ -673,6 +715,7 @@ pub fn run() {
             activate_license,
             redeem_key,
             save_export,
+            tokens,
             ydr_to_glb,
             build_ytd,
             explorer_list_dir,

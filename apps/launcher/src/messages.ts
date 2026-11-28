@@ -27,6 +27,8 @@ export const MESSAGES: Record<string, string> = {
   key_invalida: 'Key inválida ou já usada.',
   conta_banida: 'Sua conta está suspensa. Fale com o suporte.',
   export_invalido: 'Não foi possível montar o arquivo exportado.',
+  sem_tokens: 'Seus tokens do plano FREE acabaram. Ative uma KEY PRO para exportar sem limite.',
+  recurso_pro: 'Recurso exclusivo do plano PRO. Ative uma KEY PRO em Licenças.',
   export_pasta: 'Não foi possível salvar em Downloads\\VELLUM. Confira as permissões da pasta.',
   rage_invalido: 'O arquivo ou os dados de conversão são inválidos.',
   rage_tamanho: 'O arquivo excede os limites de conversão.',

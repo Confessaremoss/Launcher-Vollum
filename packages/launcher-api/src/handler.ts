@@ -12,6 +12,7 @@ import {
 import { z } from 'zod/v4'
 import { newUserCode, normalizeLicenseKey, normalizeUserCode } from './codes.ts'
 import { hashToken, randomToken } from './crypto.ts'
+import { FREE_ALLOWANCE, FREE_PERIOD_DAYS, isTokenAction, TOKEN_COSTS } from './tokens.ts'
 import type { EntitlementRow } from '@vellum/contracts'
 import type { AuthPort, Clock, ConnectRecord, LicenseRecord, SessionRecord, SiteUser, StorePort } from './ports.ts'
 
@@ -103,6 +104,7 @@ const PollBody = z.object({
 const RefreshBody = z.object({ refreshToken: z.string().min(10).max(200), devicePublicKey: publicKey, sessionPublicKey: publicKey })
 const LicenseIdBody = z.object({ licenseId: z.uuid() })
 const RedeemBody = z.object({ key: z.string().min(10).max(40) })
+const SpendBody = z.object({ action: z.string().max(20) })
 const ACTIVATE_ERRORS: Record<string, [number, string]> = {
   not_found: [404, 'nao_encontrado'],
   other_device: [409, 'licenca_em_outro_pc'],
@@ -206,6 +208,12 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
     if (user!.hasVerifiedMfa && user!.aal !== 'aal2') fail(403, 'mfa_obrigatorio')
     if (await store.isBanned(user!.userId)) fail(403, 'conta_banida')
     return user!
+  }
+
+  /** Plano efetivo neste PC: o da conta + licenças presas a este dispositivo. */
+  async function planOf(s: SessionRecord) {
+    const rows = [...(await store.listEntitlements(s.userId)), ...licenseRows(await store.listLicenses(s.userId), s.deviceId)]
+    return resolvePlan(rows, clock())
   }
 
   async function readJson(req: Request): Promise<unknown> {
@@ -372,6 +380,28 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
       const s = await sessionSigned(req, signed)
       await store.revokeSession(s.id)
       return json(200, { ok: true })
+    },
+
+    'GET /v1/tokens': async (req, signed) => {
+      const s = await sessionSigned(req, signed)
+      const plan = await planOf(s)
+      if (plan !== 'free') return json(200, { plan, unlimited: true, balance: null, allowance: null, watermark: false })
+      const balance = await store.spendTokens(s.userId, 'raw', 0, FREE_ALLOWANCE, FREE_PERIOD_DAYS)
+      return json(200, { plan, unlimited: false, balance, allowance: FREE_ALLOWANCE, watermark: true })
+    },
+
+    // O Launcher (núcleo Rust) chama antes de gravar cada exportação; o custo é decidido aqui.
+    'POST /v1/tokens/spend': async (req, signed) => {
+      const s = await sessionSigned(req, signed)
+      const b = bodyOf(signed, SpendBody)
+      if (!isTokenAction(b.action)) fail(400, 'requisicao_invalida')
+      const plan = await planOf(s)
+      if (plan !== 'free') return json(200, { plan, unlimited: true, balance: null, allowance: null, watermark: false })
+      const cost = TOKEN_COSTS[b.action as keyof typeof TOKEN_COSTS]
+      if (cost === 'pro') fail(403, 'recurso_pro')
+      const balance = await store.spendTokens(s.userId, b.action, cost as number, FREE_ALLOWANCE, FREE_PERIOD_DAYS)
+      if (balance < 0) fail(402, 'sem_tokens')
+      return json(200, { plan, unlimited: false, balance, allowance: FREE_ALLOWANCE, watermark: true, cost })
     },
 
     'GET /v1/me': async (req, signed) => {

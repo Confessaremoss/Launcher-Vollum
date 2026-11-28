@@ -10,6 +10,7 @@ import { StepHeader } from '../../ui'
 import { editedYtd } from './packer'
 import { vehicleStore } from './store'
 import { VehicleViewer, diffuseSlot } from './viewer'
+import { CostTag } from '../../app/plan'
 
 type Show = 'both' | 'tex' | 'uv'
 const LIVERY = /(_sign_\d|livery)/i
@@ -152,7 +153,7 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     drawUv(c.getContext('2d')!, uv, w, h, '#000000', Math.max(1, w / 1024))
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'))
     if (!blob) return
-    try { setMsg(`UV map salvo em ${await api.saveExport(`${slot}_uv.png`, new Uint8Array(await blob.arrayBuffer()))}`) } catch (e) { setMsg(errorMessage(e)) }
+    try { setMsg(`UV map salvo em ${await api.saveExport(`${slot}_uv.png`, new Uint8Array(await blob.arrayBuffer()), 'texture')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
 
   /** .ytd com só as texturas trocadas regravadas (BCn com mipmaps); as outras ficam com os bytes originais. */
@@ -164,7 +165,7 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     setMsg(null)
     try {
       const ytd = await editedYtd(vehicle, replaced)
-      if (ytd) setMsg(`.ytd salvo em ${await api.saveExport(vehicle.ytd.name, ytd)}`)
+      if (ytd) setMsg(`.ytd salvo em ${await api.saveExport(vehicle.ytd.name, ytd, 'texture')}`)
     } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(false) }
   }
 
@@ -248,11 +249,11 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
               <Icon name="upload" className="h-3.5 w-3.5" />Colocar textura
               <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { void put(e.target.files?.[0]); e.target.value = '' }} />
             </label>
-            <button type="button" className={`${btn('accent')} w-full`} disabled={!slot || uv.length === 0} onClick={() => void downloadUv()}><Icon name="download" className="h-3.5 w-3.5" />Baixar UVMap</button>
+            <button type="button" className={`${btn('accent')} w-full`} disabled={!slot || uv.length === 0} onClick={() => void downloadUv()}><Icon name="download" className="h-3.5 w-3.5" />Baixar UVMap<CostTag action="texture" /></button>
           </div>
           <div className="flex h-7 shrink-0 items-center border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">UVMap & export</div>
           <div className="flex flex-col gap-2 p-3">
-            <button type="button" className={`${btn()} w-full`} disabled={busy || !textures.length} onClick={() => void exportYtd()}>Exportar FiveM Safe (.ytd)</button>
+            <button type="button" className={`${btn()} w-full`} disabled={busy || !textures.length} onClick={() => void exportYtd()}>Exportar FiveM Safe (.ytd)<CostTag action="texture" /></button>
             <p className="text-[11px] leading-snug text-sand/35">Só as texturas trocadas são regravadas (DXT1/DXT5/BC7 conforme o alfa, com mipmaps). As outras saem com os bytes originais.</p>
           </div>
         </aside>

@@ -120,6 +120,8 @@ export interface StorePort {
   activateLicense(userId: string, deviceId: string, licenseId: string): Promise<ActivateResult>
   /** Resgata uma key ainda sem dono (hash = sha256 hex da key normalizada). false = inválida/usada. */
   redeemKey(userId: string, keyHash: string): Promise<boolean>
+  /** Atômico: cria/renova a carteira do ciclo e debita. Saldo novo, ou -1 se faltar token. */
+  spendTokens(userId: string, action: string, cost: number, allowance: number, periodDays: number): Promise<number>
 }
 
 export type Clock = () => Date

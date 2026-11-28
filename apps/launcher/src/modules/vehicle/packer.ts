@@ -1,4 +1,4 @@
-// Pacote FiveM do módulo Carros: stream/ (yft editado, _hi, ytd com as texturas trocadas),
+// Pacote FiveM do módulo Carros: stream/ (yft e _hi.yft editados, ytd com as texturas trocadas),
 // data/ (metas + handling editado), fxmanifest e scripts de blindagem finita.
 import { api } from '../../api'
 import { zip } from '../../animator/export/zip'
@@ -33,12 +33,13 @@ export async function editedYtd(v: Vehicle, replaced: Map<string, Uint8Array>): 
 
 export async function buildPack(v: Vehicle, edits: Edits, handling: HandlingState | null, replaced: Map<string, Uint8Array>): Promise<Uint8Array> {
   const args = { remove: edits.marked, glass: edits.armor.map((a) => ({ child: a.child, material: materialFor(a.level) })) }
-  const yft = args.remove.length || args.glass.length ? await api.cw.vehicleEdit(v.yft.data, args) : v.yft.data
+  const edited = args.remove.length > 0 || args.glass.length > 0
+  const yft = edited ? await api.cw.vehicleEdit(v.yft.data, args) : v.yft.data
   const root = v.name
   const enc = new TextEncoder()
   const files: Array<{ path: string; data: Uint8Array }> = [{ path: `${root}/stream/${v.yft.name}`, data: yft }]
-  // O _hi.yft tem outra numeração de malhas: vai sem edição.
-  if (v.hi) files.push({ path: `${root}/stream/${v.hi.name}`, data: v.hi.data })
+  // _hi.yft recebe as mesmas remoções e vidros (casados pelo .yft principal), senão a peça volta de perto.
+  if (v.hi) files.push({ path: `${root}/stream/${v.hi.name}`, data: edited ? await api.cw.vehicleEdit(v.yft.data, args, v.hi.data) : v.hi.data })
   const ytd = await editedYtd(v, replaced)
   if (v.ytd && ytd) files.push({ path: `${root}/stream/${v.ytd.name}`, data: ytd })
   const metas = v.metas.filter((m) => m.name.toLowerCase() !== 'handling.meta')

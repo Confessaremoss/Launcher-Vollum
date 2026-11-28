@@ -195,7 +195,7 @@ export function VaultModule({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const download = async (i: VaultItem) => {
     const data = await vault.get(i.id)
     if (!data) return
-    try { setMsg(`Salvo em ${await api.saveExport(`${i.name.replace(/\.[^.]+$/, '')}.zip`, i.type === 'zip' ? data : zip([{ path: i.name, data }]))}`) } catch (e) { setMsg(errorMessage(e)) }
+    try { setMsg(`Salvo em ${await api.saveExport(`${i.name.replace(/\.[^.]+$/, '')}.zip`, i.type === 'zip' ? data : zip([{ path: i.name, data }]), 'raw')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
   const restore = async (i: VaultItem) => {
     const data = await vault.get(i.id)

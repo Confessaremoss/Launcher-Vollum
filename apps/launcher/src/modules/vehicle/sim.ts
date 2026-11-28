@@ -53,6 +53,7 @@ export class TestDrive {
   private u = 0 // velocidade longitudinal (m/s, + para frente)
   private v = 0 // velocidade lateral (m/s, + para a direita)
   private r = 0 // velocidade de giro (rad/s, + vira à esquerda)
+  private grip = 8 // aderência lateral atual (1/s)
   private delta = 0 // esterço (rad, + à esquerda)
   private gear = 1
   private shift = 0
@@ -248,7 +249,7 @@ export class TestDrive {
 
   reset() {
     this.x = 0; this.z = 0; this.heading = 0
-    this.u = 0; this.v = 0; this.r = 0; this.delta = 0
+    this.u = 0; this.v = 0; this.r = 0; this.delta = 0; this.grip = 8
     this.gear = 1; this.shift = 0; this.rpm = 0.2
     this.runTime = 0; this.t100 = null; this.t200 = null; this.brake100 = null; this.brakeFrom = null
     this.camPos.set(0, 3, 9)
@@ -280,7 +281,6 @@ export class TestDrive {
     const comY = P(p, 'comY', 0)
     const a = THREE.MathUtils.clamp(this.wheelbase / 2 - comY, 0.3, this.wheelbase - 0.3) // CG → eixo dianteiro
     const b = this.wheelbase - a
-    const iz = m * a * b * 1.1
 
     // Entrada.
     let throttle = this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0
@@ -306,11 +306,10 @@ export class TestDrive {
       if (this.auto) this.auto.prevU = this.u
     }
 
-    // Direção: esterço máximo cai com a velocidade e volta suave ao centro.
-    const speed = Math.hypot(this.u, this.v)
+    // Direção: esterço máximo cai com a velocidade; soltando A/D volta ao centro em < 0,25 s.
     const maxSteer = lock / (1 + Math.max(0, this.u) / 18)
     const target = steerIn * maxSteer
-    const rate = (steerIn === 0 ? 3.5 : 2.2) * lock
+    const rate = steerIn === 0 ? lock / 0.2 : 2.2 * lock
     this.delta += THREE.MathUtils.clamp(target - this.delta, -rate * dt, rate * dt)
 
     // Câmbio: cada marcha até top·g/n; troca com corte (sem força) e queda de giro.
@@ -321,67 +320,67 @@ export class TestDrive {
     else if (rpmNow >= 0.98 && this.gear < gears && throttle > 0) { this.gear++; this.shift = 0.55 / upRate; this.rpm *= (this.gear - 1) / this.gear }
     else if (this.gear > 1 && Math.abs(this.u) < gearTop(this.gear - 1) * 0.8) { this.gear--; this.shift = 0.4 / downRate }
 
-    // Força de tração: curva de torque por giro, mais força nas marchas baixas, arrasto que trava na velocidade final.
+    // Longitudinal: curva de torque, mais força nas marchas baixas, arrasto que trava na final.
     const torque = 0.78 + 0.3 * Math.sin(Math.PI * Math.min(1, this.rpm))
     const gearMult = 1 + (gears - this.gear) * 0.08
     const limiter = this.gear === gears && rpmNow >= 1 ? 0 : 1
+    const muG = muMax * G * 0.55 // aderência máxima (~1,3 g com fTractionCurveMax 2,4)
     let fDrive = this.shift > 0 || this.u < -0.5 ? 0 : throttle * driveForce * m * G * 2.65 * torque * gearMult * limiter
+    fDrive = Math.min(fDrive, muG * m * (biasFront > 0.6 ? 0.6 : 0.75)) // patina em vez de acelerar além da aderência
     const dragC = (driveForce * m * G * 2.65 * (0.78 + 0.3 * Math.sin(Math.PI))) / (top * top)
     const fDrag = dragC * this.u * Math.abs(this.u) + Math.sign(this.u) * m * 0.015 * G
     let fBrake = 0
     if (brake > 0) {
-      if (this.u > 0.5) fBrake = brakeF * m * G * 0.95 * brake
+      if (this.u > 0.5) fBrake = Math.min(brakeF * m * G * 0.95, muG * m) * brake
       else fDrive = -m * 3.2 * brake // ré
     }
-
-    // Cargas por eixo com transferência longitudinal.
-    const h = 0.55
-    const nf = Math.max(0.1, m * G * (b / this.wheelbase) - (m * this.ax * h) / this.wheelbase)
-    const nr = Math.max(0.1, m * G * (a / this.wheelbase) + (m * this.ax * h) / this.wheelbase)
-    // Atrito: pico (fTractionCurveMax) até o ângulo de pico, depois cai para fTractionCurveMin.
-    const mu = (alpha: number, tr: number) => {
-      const s = Math.abs(alpha) / peak
-      const k = s <= 1 ? muMax * Math.sin((Math.PI / 2) * s) : muMin + (muMax - muMin) * Math.exp(-(s - 1) * 2)
-      return k * tr * 2 * 0.55 // ~1,3 g com fTractionCurveMax 2,4
-    }
-    const uAbs = Math.max(Math.abs(this.u), 1.5)
-    const alphaF = Math.atan2(this.v + a * this.r, uAbs) - this.delta * Math.sign(this.u || 1)
-    const alphaR = Math.atan2(this.v - b * this.r, uAbs)
-    let fyF = -Math.sign(alphaF) * mu(alphaF, tractionFront) * nf
-    let fyR = -Math.sign(alphaR) * mu(alphaR, 1 - tractionFront) * nr
-    // Perda de tração em baixa (patinar) e freio de mão: menos aderência atrás.
-    if (throttle > 0 && this.u < 15) fyR *= 1 - Math.min(0.6, 0.25 * lowLoss * (1 - this.u / 15) * (1 - biasFront))
-    if (handbrake) { fyR *= 0.35; fBrake += hand * nr * 0.8 * Math.sign(this.u) }
-    // Círculo de atrito no eixo de tração: força longitudinal tira lateral.
-    const fxR = (fDrive * (1 - biasFront)) - fBrake * (1 - brakeBiasFront)
-    const fxF = (fDrive * biasFront) - fBrake * brakeBiasFront
-    const capR = mu(peak, 1 - tractionFront) * nr
-    const capF = mu(peak, tractionFront) * nf
-    fyR *= Math.sqrt(Math.max(0, 1 - Math.min(1, (fxR / capR) ** 2)))
-    fyF *= Math.sqrt(Math.max(0, 1 - Math.min(1, (fxF / capF) ** 2)))
-    const fxRc = THREE.MathUtils.clamp(fxR, -capR, capR)
-    const fxFc = THREE.MathUtils.clamp(fxF, -capF, capF)
-
-    // Equações do modelo de bicicleta.
-    const cosD = Math.cos(this.delta)
-    const sinD = Math.sin(this.delta)
-    const fx = fxRc + fxFc * cosD - fyF * sinD - fDrag
-    const fy = fyR + fyF * cosD + fxFc * sinD
-    const du = fx / m + this.v * this.r
-    const dv = fy / m - this.u * this.r
-    const dr = (a * (fyF * cosD + fxFc * sinD) - b * fyR) / iz
+    if (handbrake) fBrake += hand * m * G * 0.35
+    const du = (fDrive - Math.sign(this.u) * fBrake - fDrag) / m
+    const uPrev = this.u
     this.u += du * dt
-    this.v += dv * dt
-    this.r += dr * dt
-    if (speed < 0.3 && throttle === 0 && brake === 0) { this.u *= 0.9; this.v *= 0.5; this.r *= 0.5 }
-    this.u = Math.min(this.u, top * 1.005)
-    this.ax = du - this.v * this.r
-    this.ay = dv + this.u * this.r
-    this.heading += this.r * dt
-    // Frente = -Z com rumo 0; direita = +X.
-    const s = Math.sin(this.heading), c = Math.cos(this.heading)
-    this.x += (-s * this.u + c * this.v) * dt
-    this.z += (-c * this.u - s * this.v) * dt
+    if (fBrake > 0 && Math.sign(this.u) !== Math.sign(uPrev) && uPrev !== 0) this.u = 0 // freio não dá ré
+
+    // Aderência lateral: firme sem freio de mão (o carro segue as rodas); cai para fTractionCurveMin
+    // com freio de mão ou arrancada forte em tração traseira, e volta sozinha ao soltar.
+    const gripFull = muMax * (1.2 + 3.4 * tractionFront) * (22 / Math.max(5, THREE.MathUtils.radToDeg(peak)))
+    const burnout = throttle > 0 && biasFront < 0.3 && this.u < 15 ? Math.min(0.7, 0.35 * lowLoss * (1 - this.u / 15)) : 0
+    // Freio puxado para trás (fBrakeBiasFront baixo) solta a traseira na frenagem.
+    const rearLock = brake > 0 && this.u > 5 && brakeBiasFront < 0.4 ? 0.3 : 0
+    const loose = handbrake ? 1 : Math.max(burnout, rearLock)
+    const gripTarget = gripFull * (1 - loose) + muMin * 0.6 * loose
+    this.grip += (gripTarget - this.grip) * Math.min(1, dt * (gripTarget > this.grip ? 3 : 12))
+    this.v *= Math.exp(-this.grip * dt)
+
+    // Giro (bicicleta / Ackermann): yaw = vFrente / raio, raio = entre-eixos / sen(esterço).
+    // Parado não gira; em alta o giro fica limitado pela aderência (não vira pião).
+    if (Math.abs(this.u) < 0.3) {
+      this.r = 0
+    } else {
+      let targetYaw = (this.u * Math.sin(this.delta)) / this.wheelbase
+      const yawMax = muG / Math.abs(this.u)
+      if (!handbrake) targetYaw = THREE.MathUtils.clamp(targetYaw, -yawMax, yawMax)
+      else targetYaw *= 1.5 // freio de mão: a traseira solta e o carro gira mais
+      // Centro de massa à frente (b > a) responde mais devagar (sai de frente).
+      const resp = (6 + this.grip * 0.4) * THREE.MathUtils.clamp(a / b, 0.7, 1.3)
+      this.r += (targetYaw - this.r) * Math.min(1, resp * dt)
+    }
+    const dHeading = this.r * dt
+
+    // Velocidade no mundo com os eixos ANTES do giro; no passo seguinte ela é decomposta de novo nos
+    // eixos novos: o que sobrar de lateral é o "escorregão", e a aderência acima o apaga.
+    const s0 = Math.sin(this.heading), c0 = Math.cos(this.heading)
+    const vx = -s0 * this.u + c0 * this.v
+    const vz = -c0 * this.u - s0 * this.v
+    this.heading += dHeading
+    this.x += vx * dt
+    this.z += vz * dt
+    const s1 = Math.sin(this.heading), c1 = Math.cos(this.heading)
+    this.u = -s1 * vx - c1 * vz
+    this.v = c1 * vx - s1 * vz
+    if (Math.abs(this.u) < 0.05 && throttle === 0 && brake === 0) { this.u = 0; this.v *= 0.5 }
+
+    this.ax = du
+    this.ay = this.u * this.r
 
     // Medições.
     const kmhNow = this.u * 3.6

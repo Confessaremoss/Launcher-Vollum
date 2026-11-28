@@ -375,3 +375,30 @@ test('conta banida: sessão derrubada e site recusa aprovar', async () => {
   const ok = await ctx.site('/v1/connect/approve', fakeJwt(userId), { userCode: s.json.userCode, approve: true })
   assert.equal(ok.status, 403)
 })
+
+test('tokens: FREE começa com 100, cada exportação debita, recurso PRO é recusado e plano pago é ilimitado', async () => {
+  const ctx = await setup()
+  const a = await connected(ctx)
+  const userId = ctx.store.sessions[0]!.userId
+  const sess = { access: a.access, key: a.sk }
+
+  let r = await ctx.call('/v1/tokens', { session: sess })
+  assert.deepEqual([r.status, r.json.plan, r.json.balance, r.json.watermark], [200, 'free', 100, true])
+  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'cloth' } })
+  assert.deepEqual([r.status, r.json.balance, r.json.cost], [200, 85, 15])
+  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle' } })
+  assert.deepEqual([r.status, r.json.error], [403, 'recurso_pro'])
+  assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'inventada' } })).status, 400)
+  assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'raw' } })).json.balance, 85, 'raw não custa')
+  for (let i = 0; i < 8; i++) assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'texture' } })).status, 200)
+  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'texture' } })
+  assert.deepEqual([r.status, r.json.error], [402, 'sem_tokens'])
+  assert.equal(ctx.store.wallets.get(userId), 5, 'recusa não debita')
+
+  ctx.store.licenses.push({ id: crypto.randomUUID(), userId, keyHash: null, productId: 'pro', status: 'available',
+    durationDays: null, deviceId: null, activatedAt: null, expiresAt: null, keyHint: null })
+  const id = ctx.store.licenses.at(-1)!.id
+  assert.equal((await ctx.call('/v1/licenses/activate', { session: sess, body: { licenseId: id } })).status, 200)
+  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle' } })
+  assert.deepEqual([r.status, r.json.plan, r.json.unlimited, r.json.watermark], [200, 'pro', true, false])
+})
