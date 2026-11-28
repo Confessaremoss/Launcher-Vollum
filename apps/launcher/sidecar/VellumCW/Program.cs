@@ -76,7 +76,7 @@ public static class Gta
         var exe = Path.Combine(gta, gen9 ? "gta5_enhanced.exe" : "GTA5.exe");
         if (!File.Exists(exe)) return new { ok = false, error = "não achei GTA5.exe nem gta5_enhanced.exe" };
         GTA5Keys.LoadFromPath(gta.TrimEnd('\\', '/'), gen9, null);
-        keysLoaded = GTA5Keys.PC_AES_KEY != null;
+        keysLoaded = GTA5Keys.PC_AES_KEY != null; // gitleaks:allow (só confere se a chave foi lida, não é um segredo)
         return keysLoaded ? new { ok = true, gen9 } : (object)new { ok = false, error = "não foi possível ler as chaves do executável" };
     }
 
