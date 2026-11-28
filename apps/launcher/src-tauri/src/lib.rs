@@ -391,6 +391,11 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
     let dir = home.join("Downloads").join("VELLUM");
     std::fs::create_dir_all(&dir).map_err(|_| ApiError::local("export_pasta"))?;
     let path = dir.join(&name);
+    // PRO Shield em arquivo solto (.ytd/.png do Texture Studio): hash ao lado, já que não há ZIP.
+    if shield && !watermark && !export_mark::is_zip(&data) {
+        let sum = format!("{}  {}\n", signing::sha256_hex(&data), name);
+        std::fs::write(dir.join(format!("{name}.sha256")), sum).map_err(|_| ApiError::local("export_pasta"))?;
+    }
     std::fs::write(&path, data).map_err(|_| ApiError::local("export_pasta"))?;
     let _ = open::that(&dir);
     Ok(path.display().to_string())
