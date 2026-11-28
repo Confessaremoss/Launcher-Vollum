@@ -147,7 +147,7 @@ export class MiniViewer {
   /** Troca a textura de todas as malhas (live-sync do editor externo). */
   setTexture(png: Uint8Array) {
     if (!this.model) return
-    const url = URL.createObjectURL(new Blob([png], { type: 'image/png' }))
+    const url = URL.createObjectURL(new Blob([new Uint8Array(png)], { type: "image/png" }))
     new THREE.TextureLoader().load(url, (tex) => {
       tex.flipY = false
       tex.colorSpace = THREE.SRGBColorSpace
