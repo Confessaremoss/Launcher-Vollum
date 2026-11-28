@@ -33,6 +33,17 @@ export const MESSAGES: Record<string, string> = {
   rage_parse: 'Não foi possível ler o arquivo .ydr ou .ytd.',
   rage_glb: 'Não foi possível converter o modelo para GLB.',
   rage_write: 'Não foi possível gerar o arquivo .ytd.',
+  explorer_pasta: 'Não foi possível abrir essa pasta.',
+  explorer_arquivo: 'Arquivo não encontrado.',
+  explorer_tipo: 'O Explorer não abre esse tipo de arquivo.',
+  explorer_grande: 'Arquivo grande demais para abrir aqui.',
+  explorer_sem_gta: 'Não achei o GTA5.exe nessa pasta. Configure a pasta raiz do GTA V na barra de status do Início.',
+  explorer_chaves: 'Não foi possível ler as chaves do seu GTA5.exe. Confira se a instalação é original e está atualizada.',
+  explorer_rpf: 'Não foi possível ler esse .rpf.',
+  explorer_rpf_chaves: 'Esse .rpf é criptografado. Carregue as chaves do seu GTA V primeiro.',
+  explorer_rpf_grande: 'Esse .rpf é grande demais para abrir inteiro. Use "Indexar roupas base" para os archives do jogo.',
+  explorer_rpf_fechado: 'Abra o .rpf de novo.',
+  explorer_falhou: 'A operação falhou. Tente de novo.',
   erro_desconhecido: 'Algo deu errado. Tente de novo.',
 }
 

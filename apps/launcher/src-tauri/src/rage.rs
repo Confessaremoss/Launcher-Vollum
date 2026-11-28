@@ -1,7 +1,7 @@
 //! Conversão de .ydr/.ydd para glb (para o Stage) e gravação de .ytd com DDS BC3.
 
 use image::ImageFormat;
-use rage_formats::{encode_texture, parse_ydr, parse_ytd, serialize_ytd, EncodeFormat, YtdTexture};
+use rage_formats::{encode_texture, parse_ytd, serialize_ytd, EncodeFormat, YtdTexture};
 use rage_render::convert_to_gltf;
 use serde_json::{json, Value};
 use thiserror::Error;
@@ -42,7 +42,6 @@ pub fn ydr_to_glb(ydr: &[u8], ytd: Option<&[u8]>) -> Result<Vec<u8>, RageError> 
             parse_ytd(bytes).map_err(|_| RageError::Parse)?;
         }
     }
-    parse_ydr(ydr).map_err(|_| RageError::Parse)?;
     let unified = convert_to_gltf(ydr, ytd.unwrap_or_default()).map_err(|_| RageError::Parse)?;
     if unified.len() > 256 * 1024 * 1024 {
         return Err(RageError::Size);

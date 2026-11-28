@@ -72,3 +72,21 @@ export function zip(entries: ZipEntry[]): Uint8Array {
   }
   return out
 }
+
+/** Lê um ZIP "store" (o que o próprio VELLUM grava). Entradas comprimidas são ignoradas. */
+export function unzip(data: Uint8Array): Map<string, Uint8Array> {
+  const out = new Map<string, Uint8Array>()
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  let i = 0
+  while (i + 30 <= data.length && view.getUint32(i, true) === 0x04034b50) {
+    const method = view.getUint16(i + 8, true)
+    const size = view.getUint32(i + 18, true)
+    const nameLen = view.getUint16(i + 26, true)
+    const extraLen = view.getUint16(i + 28, true)
+    const name = new TextDecoder().decode(data.subarray(i + 30, i + 30 + nameLen))
+    const start = i + 30 + nameLen + extraLen
+    if (method === 0) out.set(name, data.slice(start, start + size))
+    i = start + size
+  }
+  return out
+}

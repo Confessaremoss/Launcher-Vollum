@@ -58,5 +58,20 @@ export const api = {
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
     return out
   },
+  explorer: {
+    listDir: (path: string) => invoke<Array<{ name: string; is_dir: boolean; size: number }>>('explorer_list_dir', { path }),
+    readFile: async (path: string) => new Uint8Array(await invoke<ArrayBuffer>('explorer_read_file', { path })),
+    loadKeys: (gtaDir: string) => invoke<boolean>('explorer_load_keys', { gtaDir }),
+    hasKeys: () => invoke<boolean>('explorer_has_keys'),
+    rpfOpen: (path: string) => invoke<Array<{ path: string; size: number }>>('explorer_rpf_open', { path }),
+    rpfRead: async (path: string, inner: string) => new Uint8Array(await invoke<ArrayBuffer>('explorer_rpf_read', { path, inner })),
+    indexCatalog: (rpfPath: string) => invoke<number>('explorer_index_catalog', { rpfPath }),
+    catalogDir: () => invoke<string>('explorer_catalog_dir'),
+    openForEdit: (name: string, png: Uint8Array) => invoke<string>('edit_texture_open', png, { headers: { 'x-file-name': name } }),
+    modified: (path: string) => invoke<number>('file_modified', { path }),
+    ytdInfo: (ytd: Uint8Array) => invoke<Array<{ name: string; width: number; height: number; format: string; levels: number }>>('ytd_info', ytd),
+    ytdTexture: async (ytd: Uint8Array, index: number, format: 'png' | 'dds') =>
+      new Uint8Array(await invoke<ArrayBuffer>('ytd_texture', ytd, { headers: { 'x-index': String(index), 'x-format': format } })),
+  },
   logout: () => invoke<void>('logout'),
 }

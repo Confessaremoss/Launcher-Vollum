@@ -2,6 +2,7 @@
 
 mod api;
 mod rage;
+mod explorer;
 mod device_key;
 mod guards;
 mod loopback;
@@ -363,6 +364,95 @@ fn ydr_to_glb(request: tauri::ipc::Request<'_>) -> CmdResult<Vec<u8>> {
     rage::ydr_to_glb(ydr, ytd).map_err(Into::into)
 }
 
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> CmdResult<T> + Send + 'static) -> CmdResult<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|_| ApiError::local("explorer_falhou"))?
+}
+
+fn keys_cache(app: &tauri::AppHandle) -> CmdResult<std::path::PathBuf> {
+    use tauri::Manager as _;
+    Ok(app.path().app_local_data_dir().map_err(|_| ApiError::local("explorer_pasta"))?.join("gta5keys.bin"))
+}
+
+fn catalog_dir(app: &tauri::AppHandle) -> CmdResult<std::path::PathBuf> {
+    use tauri::Manager as _;
+    Ok(app.path().app_local_data_dir().map_err(|_| ApiError::local("explorer_pasta"))?.join("catalogo"))
+}
+
+#[tauri::command]
+async fn explorer_list_dir(path: String) -> CmdResult<Vec<explorer::DirEntry>> {
+    blocking(move || explorer::list_dir(&path)).await
+}
+
+#[tauri::command]
+async fn explorer_read_file(path: String) -> CmdResult<tauri::ipc::Response> {
+    blocking(move || explorer::read_file(&path).map(tauri::ipc::Response::new)).await
+}
+
+#[tauri::command]
+async fn explorer_load_keys(app: tauri::AppHandle, gta_dir: String) -> CmdResult<bool> {
+    let cache = keys_cache(&app)?;
+    blocking(move || explorer::load_keys(&gta_dir, &cache)).await
+}
+
+#[tauri::command]
+fn explorer_has_keys() -> bool {
+    explorer::has_keys()
+}
+
+#[tauri::command]
+async fn explorer_rpf_open(path: String) -> CmdResult<Vec<explorer::RpfItem>> {
+    blocking(move || explorer::rpf_open(&path)).await
+}
+
+#[tauri::command]
+async fn explorer_rpf_read(path: String, inner: String) -> CmdResult<tauri::ipc::Response> {
+    blocking(move || explorer::rpf_read(&path, &inner).map(tauri::ipc::Response::new)).await
+}
+
+#[tauri::command]
+async fn explorer_index_catalog(app: tauri::AppHandle, rpf_path: String) -> CmdResult<u32> {
+    let out = catalog_dir(&app)?;
+    blocking(move || explorer::index_catalog(&rpf_path, &out)).await
+}
+
+#[tauri::command]
+fn explorer_catalog_dir(app: tauri::AppHandle) -> CmdResult<String> {
+    Ok(catalog_dir(&app)?.display().to_string())
+}
+
+#[tauri::command]
+fn edit_texture_open(request: tauri::ipc::Request<'_>) -> CmdResult<String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("export_invalido"));
+    };
+    let name = request.headers().get("x-file-name").and_then(|v| v.to_str().ok()).unwrap_or("textura");
+    explorer::open_for_edit(name, bytes)
+}
+
+#[tauri::command]
+fn file_modified(path: String) -> CmdResult<u64> {
+    explorer::modified_ms(&path)
+}
+
+#[tauri::command]
+fn ytd_info(request: tauri::ipc::Request<'_>) -> CmdResult<Vec<explorer::TextureInfo>> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    explorer::ytd_info(bytes)
+}
+
+#[tauri::command]
+fn ytd_texture(request: tauri::ipc::Request<'_>) -> CmdResult<tauri::ipc::Response> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+    let index: usize = header("x-index").parse().unwrap_or(0);
+    let dds = header("x-format") == "dds";
+    explorer::ytd_texture(bytes, index, dds).map(tauri::ipc::Response::new)
+}
+
 #[tauri::command]
 fn build_ytd(request: tauri::ipc::Request<'_>) -> CmdResult<Value> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
@@ -420,6 +510,18 @@ pub fn run() {
             save_export,
             ydr_to_glb,
             build_ytd,
+            explorer_list_dir,
+            explorer_read_file,
+            explorer_load_keys,
+            explorer_has_keys,
+            explorer_rpf_open,
+            explorer_rpf_read,
+            explorer_index_catalog,
+            explorer_catalog_dir,
+            ytd_info,
+            ytd_texture,
+            edit_texture_open,
+            file_modified,
             logout
         ])
         .run(tauri::generate_context!())
