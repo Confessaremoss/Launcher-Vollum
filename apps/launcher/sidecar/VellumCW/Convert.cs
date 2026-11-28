@@ -12,18 +12,39 @@ namespace VellumCW;
 
 public static class Convert
 {
+    const uint RSC7 = 0x37435352;
+
+    /// Recurso solto (arquivo .yft/.ydd/.ytd do disco, com cabeçalho RSC7 e comprimido) ou já
+    /// extraído do .rpf (sem cabeçalho, descomprimido). GetFile(null, data) não descomprime.
+    static T LoadRes<T>(byte[] data) where T : class, PackedFile, new()
+    {
+        if (data.Length >= 16 && BitConverter.ToUInt32(data, 0) == RSC7)
+        {
+            var f = new T();
+            RpfFile.LoadResourceFile(f, data, BitConverter.ToUInt32(data, 4));
+            return f;
+        }
+        return RpfFile.GetFile<T>(null, data);
+    }
+
+    /// Arquivo de addon sem RSC7 no começo: criptografado (CFX Escrow/Tebex) ou não é recurso do GTA.
+    static string NotResource(string file, byte[] data) =>
+        data.Length >= 4 && BitConverter.ToUInt32(data, 0) != RSC7
+            ? $"{Path.GetFileName(file)} não é um recurso RSC7 legível: provavelmente está criptografado pelo CFX Escrow (Tebex) ou não é um arquivo do GTA."
+            : null;
+
     static IEnumerable<Drawable> DrawablesOf(string file)
     {
         var data = File.ReadAllBytes(file);
         var lower = file.ToLowerInvariant();
         if (lower.EndsWith(".ydd"))
         {
-            var ydd = RpfFile.GetFile<YddFile>(null, data);
+            var ydd = LoadRes<YddFile>(data);
             return ydd?.Dict?.Values?.ToList() ?? new List<Drawable>();
         }
         if (lower.EndsWith(".ydr"))
         {
-            var ydr = RpfFile.GetFile<YdrFile>(null, data);
+            var ydr = LoadRes<YdrFile>(data);
             return ydr?.Drawable != null ? new[] { ydr.Drawable } : Array.Empty<Drawable>();
         }
         throw new Exception("tipo de modelo não suportado");
@@ -89,76 +110,75 @@ public static class Convert
     /// (roda, vidro, porta...) e as texturas do shader nos extras.
     public static object Vehicle(string file, string outFile)
     {
-        var yft = RpfFile.GetFile<YftFile>(null, File.ReadAllBytes(file));
-        var d = yft?.Fragment?.Drawable;
-        if (d == null) return new { ok = false, error = $"{Path.GetFileName(file)}: .yft sem drawable" };
-        var bones = d.Skeleton?.Bones?.Items ?? Array.Empty<Bone>();
-        var abs = BoneMatrices(d.Skeleton);
+        var data = File.ReadAllBytes(file);
+        var bad = NotResource(file, data);
+        if (bad != null) return new { ok = false, error = bad };
+        YftFile yft;
+        try { yft = LoadRes<YftFile>(data); }
+        catch (Exception e) { return new { ok = false, error = $"{Path.GetFileName(file)}: não foi possível ler o .yft ({e.Message})" }; }
+        var frag = yft?.Fragment;
+        var drawables = new List<(DrawableBase d, string prefix)>();
+        if (frag?.Drawable != null) drawables.Add((frag.Drawable, ""));
+        var arr = frag?.DrawableArray?.data_items;
+        if (arr != null) for (int i = 0; i < arr.Length; i++) if (arr[i] != null) drawables.Add((arr[i], $"extra{i}/"));
+        if (drawables.Count == 0) return new { ok = false, error = $"{Path.GetFileName(file)}: .yft sem drawable" };
         var glb = new GlbWriter();
-        int meshes = 0, mi = 0;
-        foreach (var m in d.DrawableModels?.High ?? Array.Empty<DrawableModel>())
+        int meshes = 0, bonesTotal = 0;
+        foreach (var (d, prefix) in drawables)
         {
-            mi++;
-            if (m?.Geometries == null) continue;
-            bool skinned = ((m.SkeletonBinding >> 8) & 0xFF) != 0;
-            int bi = m.BoneIndex;
-            string bone = bi < bones.Length ? bones[bi]?.Name ?? $"bone_{bi}" : $"bone_{bi}";
-            SharpDX.Matrix? xf = !skinned && bi < abs.Length ? abs[bi] : null;
-            int gi = 0;
-            foreach (var g in m.Geometries)
+            var bones = d.Skeleton?.Bones?.Items ?? (frag.Drawable?.Skeleton?.Bones?.Items) ?? Array.Empty<Bone>();
+            var abs = BoneMatrices(d.Skeleton ?? frag.Drawable?.Skeleton);
+            bonesTotal = Math.Max(bonesTotal, bones.Length);
+            var lods = d.DrawableModels;
+            var models = new[] { lods?.High, lods?.Med, lods?.Low, lods?.VLow }.FirstOrDefault(x => x != null && x.Any(m => m?.Geometries?.Length > 0)) ?? Array.Empty<DrawableModel>();
+            int mi = 0;
+            foreach (var m in models)
             {
-                gi++;
-                if (g == null) continue;
-                var tex = ShaderTextures(g);
-                if (glb.AddGeometry(g, $"{bone}#{mi}.{gi}", new { bone, textures = tex }, xf)) meshes++;
+                mi++;
+                if (m?.Geometries == null) continue;
+                bool skinned = ((m.SkeletonBinding >> 8) & 0xFF) != 0;
+                int bi = m.BoneIndex;
+                string bone = bi < bones.Length ? bones[bi]?.Name ?? $"bone_{bi}" : $"bone_{bi}";
+                SharpDX.Matrix? xf = !skinned && bi < abs.Length ? abs[bi] : null;
+                int gi = 0;
+                foreach (var g in m.Geometries)
+                {
+                    gi++;
+                    if (g == null) continue;
+                    var tex = ShaderTextures(g);
+                    if (glb.AddGeometry(g, $"{prefix}{bone}#{mi}.{gi}", new { bone, textures = tex }, xf)) meshes++;
+                }
             }
         }
-        if (meshes == 0) return new { ok = false, error = $"{Path.GetFileName(file)}: nenhuma malha legível no LOD High" };
+        if (meshes == 0) return new { ok = false, error = $"{Path.GetFileName(file)}: nenhuma malha legível (High, Med, Low)" };
         Directory.CreateDirectory(Path.GetDirectoryName(outFile));
         File.WriteAllBytes(outFile, glb.Build());
-        return new { ok = true, file = outFile, meshes, bones = bones.Length };
+        return new { ok = true, file = outFile, meshes, bones = bonesTotal };
     }
 
     /// Texturas do .ytd ou, se o arquivo for .ydd/.ydr, as embutidas no ShaderGroup.TextureDictionary.
     static Texture[] TexturesOf(byte[] data)
     {
-        uint version = data.Length >= 8 ? BitConverter.ToUInt32(data, 4) : 0;
-        if (version == 13)
-            return RpfFile.GetFile<YtdFile>(null, data)?.TextureDict?.Textures?.data_items ?? Array.Empty<Texture>();
-        var list = new List<Texture>();
-        try
+        // Tenta cada tipo: .ytd, depois as texturas embutidas de .ydd, .yft e .ydr.
+        var tries = new Func<Texture[]>[]
         {
-            var ydd = RpfFile.GetFile<YddFile>(null, data);
-            foreach (var d in ydd?.Dict?.Values ?? Enumerable.Empty<Drawable>())
-                list.AddRange(d?.ShaderGroup?.TextureDictionary?.Textures?.data_items ?? Array.Empty<Texture>());
-        }
-        catch { }
-        if (list.Count == 0)
+            () => LoadRes<YtdFile>(data)?.TextureDict?.Textures?.data_items,
+            () => LoadRes<YddFile>(data)?.Dict?.Values?.SelectMany(d => d?.ShaderGroup?.TextureDictionary?.Textures?.data_items ?? Array.Empty<Texture>()).ToArray(),
+            () => LoadRes<YftFile>(data)?.Fragment?.Drawable?.ShaderGroup?.TextureDictionary?.Textures?.data_items,
+            () => LoadRes<YdrFile>(data)?.Drawable?.ShaderGroup?.TextureDictionary?.Textures?.data_items,
+        };
+        foreach (var t in tries)
         {
-            try
-            {
-                var yft = RpfFile.GetFile<YftFile>(null, data);
-                list.AddRange(yft?.Fragment?.Drawable?.ShaderGroup?.TextureDictionary?.Textures?.data_items ?? Array.Empty<Texture>());
-            }
-            catch { }
+            try { var r = t(); if (r != null && r.Length > 0 && r.All(x => x != null && x.Width > 0)) return r; } catch { }
         }
-        if (list.Count == 0)
-        {
-            try
-            {
-                var ydr = RpfFile.GetFile<YdrFile>(null, data);
-                list.AddRange(ydr?.Drawable?.ShaderGroup?.TextureDictionary?.Textures?.data_items ?? Array.Empty<Texture>());
-            }
-            catch { }
-        }
-        return list.ToArray();
+        return Array.Empty<Texture>();
     }
 
     public static object Textures(string file, string outDir)
     {
         var data = File.ReadAllBytes(file);
         var list = TexturesOf(data);
-        if (list.Length == 0) return new { ok = false, error = "o arquivo não tem texturas (nem .ytd nem embutidas)" };
+        if (list.Length == 0) return new { ok = false, error = NotResource(file, data) ?? "o arquivo não tem texturas (nem .ytd nem embutidas)" };
         Directory.CreateDirectory(outDir);
         var result = new List<object>();
         for (int i = 0; i < list.Length; i++)

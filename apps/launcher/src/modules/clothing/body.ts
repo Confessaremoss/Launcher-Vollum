@@ -38,7 +38,7 @@ async function loadPart(gender: Gender, slot: Slot, drawables: number[]): Promis
       if (hit) return hit
       continue
     }
-    const page = await queryCatalog(gender, null, `${slot}_${String(d).padStart(3, '0')}`, 0, 20).catch(() => null)
+    const page = await queryCatalog(gender, null, `${slot}_${String(d).padStart(3, '0')}`, 0, 100).catch(() => null)
     const item = page?.items.find((i) => i.slot === slot && i.drawable === d && i.source === 'gta' && i.pack === gender) ?? page?.items.find((i) => i.slot === slot && i.drawable === d)
     let part: BodyPart | null = null
     if (item) {

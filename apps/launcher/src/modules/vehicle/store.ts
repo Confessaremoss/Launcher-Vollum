@@ -54,10 +54,11 @@ export function glbParts(glb: ArrayBuffer): VehiclePart[] {
   }
 }
 
-/** Arquivos soltos ou .zip de addon → arquivos do veículo. */
+/** Arquivos soltos, pasta (todas as subpastas) ou .zip de addon → arquivos do veículo. */
 async function expand(files: File[]): Promise<VehicleFile[]> {
   const out: VehicleFile[] = []
   for (const f of files) {
+    if (!/\.(yft|ytd|meta|zip)$/i.test(f.name)) continue
     const data = new Uint8Array(await f.arrayBuffer())
     if (ext(f.name) === 'zip') {
       for (const [name, bytes] of await unzipAny(data)) out.push({ name: base(name), data: bytes })
@@ -74,12 +75,16 @@ export async function loadVehicle(files: File[], onStep: (s: LoadStep) => void):
   onStep('yft')
   const all = await expand(files)
   const yfts = all.filter((f) => ext(f.name) === 'yft')
-  if (!yfts.length) throw new Error('Nenhum .yft encontrado. Envie o .yft do veículo (ou o .zip do addon).')
-  const yft = yfts.find((f) => !/_hi\.yft$/i.test(f.name)) ?? yfts[0]!
-  const name = yft.name.replace(/\.yft$/i, '')
+  if (!yfts.length) throw new Error(`Nenhum .yft encontrado em ${all.length} arquivo(s). Envie o .yft do veículo, a pasta do resource ou o .zip do addon.`)
+  // Modelo principal: nome.yft (o _hi / +hi é a versão de alta definição do mesmo carro).
+  const isHi = (n: string) => /(_hi|\+hi)\.(yft|ytd)$/i.test(n)
+  const yft = yfts.find((f) => !isHi(f.name)) ?? yfts[0]!
+  const name = yft.name.replace(/(_hi|\+hi)?\.yft$/i, '')
   onStep('ytd')
-  const ytds = all.filter((f) => ext(f.name) === 'ytd')
-  const ytd = ytds.find((f) => f.name.toLowerCase() === `${name.toLowerCase()}.ytd`) ?? ytds.find((f) => !/\+hi\.ytd$/i.test(f.name)) ?? ytds[0] ?? null
+  const ytds = all.filter((f) => ext(f.name) === 'ytd' && !/^vehshare/i.test(f.name))
+  const ytd = ytds.find((f) => f.name.toLowerCase() === `${name.toLowerCase()}.ytd`)
+    ?? ytds.find((f) => f.name.toLowerCase().startsWith(name.toLowerCase()) && !isHi(f.name))
+    ?? ytds.find((f) => !isHi(f.name)) ?? ytds[0] ?? null
   const metas = all.filter((f) => ext(f.name) === 'meta')
   const textures = await ytdTextures(ytd?.data ?? yft.data).catch(() => [] as TexInfo[])
   onStep('preview')
