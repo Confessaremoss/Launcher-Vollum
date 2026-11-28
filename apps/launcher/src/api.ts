@@ -20,6 +20,7 @@ export type SitePage = '/painel' | '/painel/seguranca' | '/painel/dispositivos' 
 /** Única ponte com o núcleo Rust. A interface nunca vê token, chave nem senha (a senha nem passa pelo Launcher). */
 export type CatalogFileRef = { name: string; path: string }
 export type CatalogEntry = { gender: string; slot: string; drawable: number; pack: string; source: 'gta' | 'dump'; ydd: CatalogFileRef; ytds: CatalogFileRef[] }
+export type CwTexture = { name: string; width: number; height: number; format: string; levels: number; png: string | null; dds: string | null }
 export type CatalogPage = { total: number; items: CatalogEntry[]; counts: Record<string, number> }
 
 export const api = {
@@ -75,12 +76,21 @@ export const api = {
     queryCatalog: (gender: string, slot: string | null, q: string, offset: number, limit: number) =>
       invoke<CatalogPage>('catalog_query', { gender, slot, q, offset, limit }),
     addDump: (path: string) => invoke<number>('catalog_add_dump', { path }),
+    thumbGet: async (key: string) => new Uint8Array(await invoke<ArrayBuffer>('thumb_get', { key })),
+    thumbPut: (key: string, png: Uint8Array) => invoke<void>('thumb_put', png, { headers: { 'x-key': key } }),
     catalogDir: () => invoke<string>('explorer_catalog_dir'),
     openForEdit: (name: string, png: Uint8Array) => invoke<string>('edit_texture_open', png, { headers: { 'x-file-name': name } }),
     modified: (path: string) => invoke<number>('file_modified', { path }),
     ytdInfo: (ytd: Uint8Array) => invoke<Array<{ name: string; width: number; height: number; format: string; levels: number }>>('ytd_info', ytd),
     ytdTexture: async (ytd: Uint8Array, index: number, format: 'png' | 'dds') =>
       new Uint8Array(await invoke<ArrayBuffer>('ytd_texture', ytd, { headers: { 'x-index': String(index), 'x-format': format } })),
+  },
+  /** Leitor do GTA pelo sidecar vellum-cw (CodeWalker.Core). */
+  cw: {
+    model: async (bytes: Uint8Array, ext: 'ydd' | 'ydr' = 'ydd') => new Uint8Array(await invoke<ArrayBuffer>('cw_model', bytes, { headers: { 'x-ext': ext } })),
+    textures: (ytd: Uint8Array) => invoke<CwTexture[]>('cw_textures', ytd),
+    ymt: async (dlc: string, components: Array<{ comp: number; drawables: Array<{ textures: number }> }>) =>
+      new Uint8Array(await invoke<ArrayBuffer>('cw_ymt', { dlc, components })),
   },
   logout: () => invoke<void>('logout'),
 }

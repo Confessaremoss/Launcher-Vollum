@@ -44,6 +44,9 @@ export const MESSAGES: Record<string, string> = {
   explorer_rpf_grande: 'Esse .rpf é grande demais para abrir inteiro. Use "Indexar roupas base" para os archives do jogo.',
   explorer_rpf_fechado: 'Abra o .rpf de novo.',
   explorer_falhou: 'A operação falhou. Tente de novo.',
+  cw_ausente: 'O leitor de arquivos do GTA (vellum-cw) não está instalado junto do launcher. Reinstale o VELLUM.',
+  cw_falhou: 'O leitor de arquivos do GTA parou de responder. Tente de novo.',
+  cw_erro: 'O leitor de arquivos do GTA não conseguiu',
   erro_desconhecido: 'Algo deu errado. Tente de novo.',
 }
 
@@ -54,6 +57,9 @@ export function isLauncherError(e: unknown): e is LauncherError {
 }
 
 export function errorMessage(e: unknown): string {
-  if (isLauncherError(e) && MESSAGES[e.code]) return MESSAGES[e.code]!
+  if (isLauncherError(e) && MESSAGES[e.code]) {
+    const detail = (e as { detail?: unknown }).detail
+    return typeof detail === 'string' && detail ? `${MESSAGES[e.code]} (${detail})` : MESSAGES[e.code]!
+  }
   return MESSAGES.erro_desconhecido!
 }

@@ -82,6 +82,22 @@ jobs:
           workspaces: apps/launcher/src-tauri
       # TODO: commitar o pnpm-lock.yaml gerado no 1º build e voltar para --frozen-lockfile.
       - run: pnpm install --no-frozen-lockfile
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Sidecar vellum-cw (CodeWalker.Core, MIT, commit fixo)
+        shell: bash
+        run: |
+          git init -q .codewalker
+          git -C .codewalker fetch -q --depth 1 https://github.com/dexyfex/CodeWalker 485d56bec00262ed7fa472261cce7bbc6202b96e
+          git -C .codewalker checkout -q FETCH_HEAD
+          dotnet publish apps/launcher/sidecar/VellumCW/VellumCW.csproj -c Release -r win-x64 --self-contained true \
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true \
+            -p:DebugType=none -o sidecar-out
+          mkdir -p apps/launcher/src-tauri/binaries
+          cp sidecar-out/vellum-cw.exe apps/launcher/src-tauri/binaries/vellum-cw-x86_64-pc-windows-msvc.exe
+          # Teste rápido: o sidecar sobe e responde.
+          echo '{"cmd":"ping"}' | apps/launcher/src-tauri/binaries/vellum-cw-x86_64-pc-windows-msvc.exe
       - name: Testes do núcleo Rust (formato de assinatura igual ao da API)
         working-directory: apps/launcher/src-tauri
         run: cargo test

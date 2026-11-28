@@ -51,6 +51,7 @@ export class MiniViewer {
   private rim = new THREE.DirectionalLight(0xffffff, 1.4)
   private brightness = 1
   private model: THREE.Object3D | null = null
+  private body: THREE.Object3D | null = null
   private raf = 0
   private resize: ResizeObserver
   private verticalPan: { y: number; target: number } | null = null
@@ -146,6 +147,7 @@ export class MiniViewer {
     this.raf = requestAnimationFrame(this.loop)
     if (document.hidden) return
     if (this.autoRotate && this.model) { this.model.rotation.y += 0.01; this.dirty = true }
+    if (this.breathing && this.body) { this.body.scale.y = 1 + Math.sin(performance.now() / 900) * 0.004; this.dirty = true }
     const moved = this.controls.update()
     if (!moved && !this.dirty) return
     this.dirty = false
@@ -163,6 +165,7 @@ export class MiniViewer {
   clear() {
     const old = this.model
     this.model = null
+    this.body = null
     if (!old) return
     this.scene.remove(old)
     old.traverse((o) => {
@@ -178,12 +181,12 @@ export class MiniViewer {
     this.dirty = true
   }
 
-  async loadGlb(buffer: ArrayBuffer): Promise<THREE.Object3D> {
+  async loadGlb(buffer: ArrayBuffer, yUp = true): Promise<THREE.Object3D> {
     this.clear()
     const gltf = await new GLTFLoader().parseAsync(buffer, '')
     const obj = gltf.scene
     studioMaterials(obj)
-    if (isZUp(obj)) obj.quaternion.premultiply(zUpFix)
+    if (!yUp && isZUp(obj)) obj.quaternion.premultiply(zUpFix)
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3()).length() || 1
     const centre = box.getCenter(new THREE.Vector3())
@@ -202,52 +205,54 @@ export class MiniViewer {
   }
 
   /**
-   * Personagem + peça. `body` são as partes do corpo do jogo (mesmo espaço do ped: a peça cai no lugar
-   * sozinha). Sem corpo, usa o manequim. Se a peça cair fora do corpo, encaixa pelo slot (`anchor`).
-   * Devolve as raízes: corpo... e por último a peça.
+   * Personagem + peças vestidas. `body` são as partes do corpo do jogo (mesmo espaço do ped: a peça cai
+   * no lugar sozinha). Sem corpo, usa o manequim. Peça que cair fora do corpo encaixa pelo slot (`anchor`).
+   * Devolve as raízes: corpo... e depois as peças, na ordem pedida.
    */
-  async loadOnBody(body: ArrayBuffer[], piece: ArrayBuffer, anchor: { y: number; h: number }): Promise<THREE.Object3D[]> {
+  async loadOnBody(body: ArrayBuffer[], pieces: Array<{ glb: ArrayBuffer; anchor: { y: number; h: number } }>, yUp = true): Promise<THREE.Object3D[]> {
     this.clear()
     const pivot = new THREE.Group()
     const roots: THREE.Object3D[] = []
     const parse = async (b: ArrayBuffer) => { const o = (await new GLTFLoader().parseAsync(b, '')).scene; studioMaterials(o); return o }
     const bodyGroup = new THREE.Group()
+    bodyGroup.name = 'corpo'
     for (const b of body) { const o = await parse(b); bodyGroup.add(o); roots.push(o) }
     const usingMannequin = body.length === 0
     if (usingMannequin) bodyGroup.add(mannequin())
-    const pieceObj = await parse(piece)
-    // Corpo do jogo e peça compartilham o eixo: decide pelo corpo (mais confiável).
-    const zUp = usingMannequin ? isZUp(pieceObj) : isZUp(bodyGroup)
-    if (!usingMannequin && zUp) bodyGroup.quaternion.premultiply(zUpFix)
-    if (zUp) pieceObj.quaternion.premultiply(zUpFix)
-    pivot.add(bodyGroup, pieceObj)
+    pivot.add(bodyGroup)
+    const objs: THREE.Object3D[] = []
+    for (const p of pieces) { const o = await parse(p.glb); objs.push(o); pivot.add(o) }
+    // O glb do sidecar já sai Y-up; o antigo podia vir Z-up. Decide pelo corpo do jogo quando existe.
+    const ref = usingMannequin ? objs[0] : bodyGroup
+    const zUp = !yUp && ref ? isZUp(ref) : false
+    if (zUp) { if (!usingMannequin) bodyGroup.quaternion.premultiply(zUpFix); for (const o of objs) o.quaternion.premultiply(zUpFix) }
     pivot.updateMatrixWorld(true)
-
     const bodyBox = new THREE.Box3().setFromObject(bodyGroup)
-    const pieceBox = new THREE.Box3().setFromObject(pieceObj)
     const bodyH = bodyBox.getSize(new THREE.Vector3()).y || 1.8
-    const fits = !usingMannequin && !pieceBox.isEmpty() && bodyBox.clone().expandByScalar(bodyH * 0.1).containsPoint(pieceBox.getCenter(new THREE.Vector3()))
-    if (!fits && !pieceBox.isEmpty()) {
+    objs.forEach((o, i) => {
+      const anchor = pieces[i]!.anchor
+      const box = new THREE.Box3().setFromObject(o)
+      const fits = !usingMannequin && !box.isEmpty() && bodyBox.clone().expandByScalar(bodyH * 0.1).containsPoint(box.getCenter(new THREE.Vector3()))
+      if (fits || box.isEmpty()) return
       // Segurança: sem osso/metadado que bata, centraliza e escala a peça na altura do slot.
-      const size = pieceBox.getSize(new THREE.Vector3())
-      const scale = (anchor.h * bodyH) / Math.max(size.y, 1e-4)
-      pieceObj.scale.multiplyScalar(Math.min(Math.max(scale, 0.01), 100))
+      const size = box.getSize(new THREE.Vector3())
+      o.scale.multiplyScalar(Math.min(Math.max((anchor.h * bodyH) / Math.max(size.y, 1e-4), 0.01), 100))
       pivot.updateMatrixWorld(true)
-      const c = new THREE.Box3().setFromObject(pieceObj).getCenter(new THREE.Vector3())
-      const bodyC = bodyBox.getCenter(new THREE.Vector3())
-      pieceObj.position.add(new THREE.Vector3(bodyC.x - c.x, bodyBox.min.y + anchor.y * bodyH - c.y, bodyC.z - c.z))
-    }
-    roots.push(pieceObj)
-
+      const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())
+      const bc = bodyBox.getCenter(new THREE.Vector3())
+      o.position.add(new THREE.Vector3(bc.x - c.x, bodyBox.min.y + anchor.y * bodyH - c.y, bc.z - c.z))
+    })
+    roots.push(...objs)
     pivot.updateMatrixWorld(true)
     const all = new THREE.Box3().setFromObject(pivot)
-    const centre = all.getCenter(new THREE.Vector3())
-    pivot.position.sub(centre)
+    pivot.position.sub(all.getCenter(new THREE.Vector3()))
     this.scene.add(pivot)
     this.model = pivot
+    this.body = bodyGroup
     const h = all.getSize(new THREE.Vector3()).y || 1.8
-    // Mira na peça (a câmera nunca começa longe dela).
-    const focus = new THREE.Box3().setFromObject(pieceObj).getCenter(new THREE.Vector3())
+    pivot.updateMatrixWorld(true)
+    const last = objs[objs.length - 1]
+    const focus = last ? new THREE.Box3().setFromObject(last).getCenter(new THREE.Vector3()) : new THREE.Vector3()
     if (!Number.isFinite(focus.y)) focus.set(0, 0, 0)
     this.controls.target.copy(focus)
     this.camera.position.set(focus.x, focus.y + h * 0.05, focus.z + h * 1.1)
@@ -256,6 +261,30 @@ export class MiniViewer {
     this.camera.updateProjectionMatrix()
     this.dirty = true
     return roots
+  }
+
+  /** Cor do manequim (só o provisório) e do fundo; null = fundo transparente. */
+  setColors(mannequinHex: number, background: number | null) {
+    this.body?.traverse((o) => {
+      if (o.parent?.name !== 'manequim') return
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+      m?.color.setHex(mannequinHex)
+    })
+    this.scene.background = background === null ? null : new THREE.Color(background)
+    this.dirty = true
+  }
+
+  /** Respiração sutil (escala do tronco). */
+  breathing = false
+
+  /** Vista lateral (90°). */
+  setSide() {
+    if (!this.model) return
+    this.model.rotation.y = 0
+    const d = this.camera.position.distanceTo(this.controls.target)
+    this.camera.position.set(this.controls.target.x + d, this.controls.target.y, this.controls.target.z)
+    this.controls.update()
+    this.dirty = true
   }
 
   /** Vista de frente (0) ou de costas (180) antes da captura. */
@@ -271,7 +300,10 @@ export class MiniViewer {
 
   /** PNG sem fundo do que está na tela. */
   async capture(): Promise<Uint8Array> {
+    const bg = this.scene.background
+    this.scene.background = null
     this.renderer.render(this.scene, this.camera)
+    this.scene.background = bg
     const blob = await new Promise<Blob | null>((ok) => this.renderer.domElement.toBlob(ok, 'image/png'))
     if (!blob) throw new Error('captura')
     return new Uint8Array(await blob.arrayBuffer())

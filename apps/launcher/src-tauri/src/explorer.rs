@@ -197,5 +197,5 @@ pub fn pick_folder(title: &str) -> Option<String> {
 /// A pasta é a raiz do GTA V (tem GTA5.exe e x64v.rpf)?
 pub fn is_gta_dir(path: &str) -> bool {
     let p = PathBuf::from(path);
-    p.join("GTA5.exe").is_file() && p.join("x64v.rpf").is_file()
+    (p.join("GTA5.exe").is_file() || p.join("gta5_enhanced.exe").is_file()) && p.join("x64v.rpf").is_file()
 }

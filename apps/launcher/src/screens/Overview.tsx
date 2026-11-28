@@ -21,6 +21,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.14.0', notes: ['Leitor do GTA novo (CodeWalker.Core): catálogo, corpo real, texturas e .ymt do pack', 'Galeria com miniaturas, Ctrl+clique para combinar peças no personagem', 'Cloth Studio com variações A/B/C, Editar PSD, Editar UV e exportações'] },
   { version: '0.13.0', notes: ['Explorer sem estouro de memória: .rpf mapeado, só os archives de roupa, peça extraída ao clicar', 'Busca e páginas de 100 no backend; 3D renderiza só quando algo muda e libera a VRAM', 'Logo original na entrada; dentro do app só o nome'] },
   { version: '0.12.0', notes: ['Catálogo lê x64v, x64w, update.rpf e todos os dlcpacks, com progresso real, erros por archive e cache', 'Pastas de dump no catálogo', 'Roupa sempre aparece no personagem (corpo do GTA ou manequim), com textura', 'Janela menor sem texto quebrado; entrada nova com emblema'] },
   { version: '0.11.0', notes: ['Setup do GTA V na primeira abertura e assinatura VELLUM nova', 'Explorer só com as roupas nativas do GTA V, por categoria, com prévia 3D ao clicar', 'Cloth Studio: categorias aparecem conforme importa, arrastar e soltar, ordem das texturas (a, b, c)'] },

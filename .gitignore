@@ -14,3 +14,10 @@ supabase/.branches/
 !.env.example
 *.log
 .DS_Store
+
+# CodeWalker clonado no CI para o sidecar
+.codewalker/
+sidecar-out/
+apps/launcher/src-tauri/binaries/
+apps/launcher/sidecar/**/bin/
+apps/launcher/sidecar/**/obj/

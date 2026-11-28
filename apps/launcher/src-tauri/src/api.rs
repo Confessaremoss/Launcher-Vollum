@@ -14,11 +14,18 @@ use crate::signing::{
 pub struct ApiError {
     pub status: u16,
     pub code: String,
+    /// Texto técnico do erro (ex.: o motivo exato vindo do sidecar), mostrado junto da mensagem.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
 }
 
 impl ApiError {
     pub fn local(code: &str) -> Self {
-        ApiError { status: 0, code: code.into() }
+        ApiError { status: 0, code: code.into(), detail: None }
+    }
+
+    pub fn detail(code: &str, detail: String) -> Self {
+        ApiError { status: 0, code: code.into(), detail: Some(detail) }
     }
 }
 
@@ -87,7 +94,7 @@ impl Api {
             Ok(json)
         } else {
             let code = json.get("error").and_then(|e| e.as_str()).unwrap_or("erro_desconhecido").to_string();
-            Err(ApiError { status, code })
+            Err(ApiError { status, code, detail: None })
         }
     }
 }
