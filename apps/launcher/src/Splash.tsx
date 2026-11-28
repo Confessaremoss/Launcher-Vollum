@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { StudioBackdrop, VellumMark } from './ui'
+import { StudioBackdrop, VellumLogo } from './ui'
 
 const NAME = 'VELLUM'
 
@@ -16,7 +16,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
     <div className={`vl-splash fixed inset-0 z-[100] grid place-items-center overflow-hidden bg-black ${leaving ? 'vl-splash-out' : ''}`}>
       <StudioBackdrop />
       <div className="vl-splash-sub relative flex flex-col items-center px-6">
-        <VellumMark size={72} className="vl-splash-logo" />
+        <VellumLogo className="vl-splash-logo h-[clamp(72px,14vh,120px)] w-auto" />
         <p aria-label="VELLUM" className="mt-7 whitespace-nowrap text-[clamp(22px,4vw,34px)] font-medium uppercase tracking-[0.5em] text-sand">
           {NAME.split('').map((ch, i) => (
             <span key={i} aria-hidden="true" className="vl-splash-letter" style={{ animationDelay: `${250 + i * 70}ms` }}>{ch}</span>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type ConnectStart } from '../api'
 import { afterPoll, afterPollError, formatCountdown } from '../connect'
 import { errorMessage } from '../messages'
-import { Button, Card, ErrorText, StudioBackdrop, Wordmark } from '../ui'
+import { Button, Card, ErrorText, StudioBackdrop, VellumLogo, Wordmark } from '../ui'
 
 /**
  * Login pelo navegador: o Launcher pede um código, abre o site, a pessoa aprova (com MFA lá) e o Launcher entra.
@@ -89,7 +89,8 @@ export function Login({ onDone }: { onDone: () => void }) {
     <div className="relative grid h-full place-items-center overflow-hidden bg-black px-4">
       <StudioBackdrop />
       <div className="relative flex w-full max-w-[27rem] flex-col gap-6">
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col items-center gap-5">
+          <VellumLogo className="h-16 w-auto" />
           <Wordmark size="lg" sub="FiveM 3D & Asset Suite" />
           <span aria-hidden="true" className="h-px bg-sand/10" />
         </div>

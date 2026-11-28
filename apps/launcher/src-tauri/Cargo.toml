@@ -1,6 +1,6 @@
 [package]
 name = "vellum-launcher"
-version = "0.12.0"
+version = "0.13.0"
 edition = "2021"
 publish = false
 
@@ -27,6 +27,8 @@ rage-formats = { version = "0.5", features = ["encode"] }
 rage-render = "0.5"
 rpf-archive = "0.10"
 rfd = "0.15"
+memmap2 = "0.9"
+anyhow = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 open = "5"
 

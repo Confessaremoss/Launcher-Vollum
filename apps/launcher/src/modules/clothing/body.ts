@@ -2,7 +2,7 @@
 // Vem do catálogo local que o VELLUM Explorer indexa do GTA V do próprio usuário.
 // Sem catálogo, o viewport usa um manequim simples e posiciona a peça pelo slot.
 import { api } from '../../api'
-import { loadCatalog } from '../asset-explorer/catalog'
+import { queryCatalog } from '../asset-explorer/catalog'
 import { diffusePng } from './texture'
 import type { Gender, Slot } from './names'
 
@@ -15,10 +15,10 @@ const cache = new Map<Gender, BodyPart[] | null>()
 
 export async function loadBody(gender: Gender): Promise<BodyPart[] | null> {
   if (cache.has(gender)) return cache.get(gender) ?? null
-  const items = (await loadCatalog()).filter((i) => i.gender === gender && i.source === 'gta' && i.pack === gender && i.drawable === 0)
   const parts: BodyPart[] = []
   for (const slot of BODY_SLOTS) {
-    const item = items.find((i) => i.slot === slot)
+    const page = await queryCatalog(gender, null, `${slot}_000`, 0, 20).catch(() => null)
+    const item = page?.items.find((i) => i.slot === slot && i.drawable === 0 && i.source === 'gta' && i.pack === gender) ?? page?.items.find((i) => i.slot === slot && i.drawable === 0)
     if (!item) continue
     try {
       const ydd = await api.explorer.readFile(item.ydd.path)

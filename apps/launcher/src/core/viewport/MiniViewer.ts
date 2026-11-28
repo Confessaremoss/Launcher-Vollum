@@ -55,13 +55,15 @@ export class MiniViewer {
   private resize: ResizeObserver
   private verticalPan: { y: number; target: number } | null = null
   autoRotate = false
+  /** Precisa desenhar de novo (o loop só renderiza quando algo mudou). */
+  private dirty = true
   /** Clique numa face: índice global do triângulo (mesma ordem de uvTriangles). */
   onFace: (tri: number | null) => void = () => {}
   private down: { x: number; y: number } | null = null
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio))
+    this.renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.setClearColor(0x000000, 0)
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -76,6 +78,7 @@ export class MiniViewer {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
     this.controls.enableDamping = true
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN }
+    this.controls.addEventListener('change', this.invalidate)
     const el = this.renderer.domElement
     el.addEventListener('pointerdown', this.onDown, { capture: true })
     window.addEventListener('pointermove', this.onMove)
@@ -100,6 +103,7 @@ export class MiniViewer {
     const next = this.verticalPan.target + dy
     this.camera.position.y += next - this.controls.target.y
     this.controls.target.y = next
+    this.dirty = true
   }
   private onUp = (e: PointerEvent) => {
     this.verticalPan = null
@@ -130,12 +134,21 @@ export class MiniViewer {
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
+    this.dirty = true
   }
 
+  invalidate = () => {
+    this.dirty = true
+  }
+
+  // Renderiza sob demanda: câmera parada e sem giro = GPU parada. Janela oculta = nada.
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop)
-    if (this.autoRotate && this.model) this.model.rotation.y += 0.01
-    this.controls.update()
+    if (document.hidden) return
+    if (this.autoRotate && this.model) { this.model.rotation.y += 0.01; this.dirty = true }
+    const moved = this.controls.update()
+    if (!moved && !this.dirty) return
+    this.dirty = false
     this.renderer.render(this.scene, this.camera)
   }
 
@@ -143,11 +156,26 @@ export class MiniViewer {
   setBrightness(value: number) {
     this.brightness = Math.max(0.1, value)
     this.renderer.toneMappingExposure = 1.15 * this.brightness
+    this.dirty = true
   }
 
+  /** Tira o modelo e libera geometria, material e textura da VRAM. */
   clear() {
-    if (this.model) this.scene.remove(this.model)
+    const old = this.model
     this.model = null
+    if (!old) return
+    this.scene.remove(old)
+    old.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      mesh.geometry?.dispose()
+      const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : []
+      for (const m of mats) {
+        for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose()
+        m.dispose()
+      }
+    })
+    THREE.Cache.clear()
+    this.dirty = true
   }
 
   async loadGlb(buffer: ArrayBuffer): Promise<THREE.Object3D> {
@@ -169,6 +197,7 @@ export class MiniViewer {
     this.camera.near = size / 200
     this.camera.far = size * 50
     this.camera.updateProjectionMatrix()
+    this.dirty = true
     return obj
   }
 
@@ -225,6 +254,7 @@ export class MiniViewer {
     this.camera.near = h / 500
     this.camera.far = h * 50
     this.camera.updateProjectionMatrix()
+    this.dirty = true
     return roots
   }
 
@@ -236,6 +266,7 @@ export class MiniViewer {
     const a = THREE.MathUtils.degToRad(deg)
     this.camera.position.set(Math.sin(a) * d, this.controls.target.y, Math.cos(a) * d)
     this.controls.update()
+    this.dirty = true
   }
 
   /** PNG sem fundo do que está na tela. */
@@ -257,20 +288,24 @@ export class MiniViewer {
       tex.anisotropy = 8
       root.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
-        if (m && 'map' in m) { m.map = tex; m.needsUpdate = true }
+        if (m && 'map' in m) { m.map?.dispose(); m.map = tex; m.needsUpdate = true }
       })
       URL.revokeObjectURL(url)
+      this.dirty = true
     })
   }
 
   dispose() {
     cancelAnimationFrame(this.raf)
+    this.clear()
     this.resize.disconnect()
     this.renderer.domElement.removeEventListener('pointerdown', this.onDown, { capture: true })
     window.removeEventListener('pointermove', this.onMove)
     window.removeEventListener('pointerup', this.onUp)
+    this.controls.removeEventListener('change', this.invalidate)
     this.controls.dispose()
     this.renderer.dispose()
+    this.renderer.forceContextLoss()
     this.renderer.domElement.remove()
   }
 }
