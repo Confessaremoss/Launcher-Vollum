@@ -34,7 +34,7 @@ export function Slider({
         onChange={(e) => onChange(Number(e.target.value))}
         className="h-1 w-full cursor-pointer appearance-none rounded-full bg-sand/15 accent-wine"
       />
-      {hint ? <span className="text-[10.5px] text-sand/35">{hint}</span> : null}
+      {hint ? <span className="text-[10px] text-sand/35">{hint}</span> : null}
     </label>
   )
 }
@@ -49,9 +49,9 @@ export function Num({ label, value, onChange, step = 1, min, max, hint }: { labe
           const v = Number(e.target.value)
           if (Number.isFinite(v)) onChange(v)
         }}
-        className="h-8 rounded-[2px] border border-sand/10 bg-black px-2 font-mono text-xs text-sand outline-none focus:border-wine"
+        className="h-7 rounded-[2px] border border-sand/20 bg-ink-800 px-2 font-mono text-xs text-sand outline-none focus:border-sand"
       />
-      {hint ? <span className="text-[10.5px] text-sand/35">{hint}</span> : null}
+      {hint ? <span className="text-[10px] text-sand/35">{hint}</span> : null}
     </label>
   )
 }
@@ -62,7 +62,7 @@ export function Text({ label, value, onChange, mono }: { label: string; value: s
       <Label>{label}</Label>
       <input
         value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false}
-        className={`h-8 rounded-[2px] border border-sand/10 bg-black px-2 text-xs text-sand outline-none focus:border-wine ${mono ? 'font-mono' : ''}`}
+        className={`h-7 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-xs text-sand outline-none focus:border-sand ${mono ? 'font-mono' : ''}`}
       />
     </label>
   )
@@ -74,7 +74,7 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
       <Label>{label}</Label>
       <select
         value={value} onChange={(e) => onChange(e.target.value as T)}
-        className="h-8 rounded-[2px] border border-sand/10 bg-black px-2 text-xs text-sand outline-none focus:border-wine"
+        className="h-7 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-xs text-sand outline-none focus:border-sand"
       >
         {options.map(([v, l]) => <option key={v} value={v} className="bg-black">{l}</option>)}
       </select>
@@ -114,7 +114,7 @@ export function Colors({ value, onChange, multi }: { value: string[]; onChange: 
           <input
             key={i} type="color" value={c}
             onChange={(e) => onChange(value.map((x, j) => (j === i ? e.target.value : x)))}
-            className="h-7 w-9 cursor-pointer rounded border border-sand/20 bg-black"
+            className="h-7 w-9 cursor-pointer rounded-[2px] border border-sand/20 bg-ink-800"
             aria-label={`Cor ${i + 1}`}
           />
         ))}

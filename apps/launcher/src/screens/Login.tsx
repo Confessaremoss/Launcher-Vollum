@@ -102,14 +102,14 @@ export function Login({ onDone }: { onDone: () => void }) {
                 Entre com a sua conta VELLUM pelo navegador. Lá você confirma este computador (e a verificação em duas etapas, se estiver ativa).
               </p>
               <ErrorText>{message}</ErrorText>
-              <Button onClick={() => void start()} disabled={busy}>{busy ? 'Gerando código…' : 'Entrar com o navegador'}</Button>
+              <Button size="lg" className="w-full" onClick={() => void start()} disabled={busy}>{busy ? 'Gerando código…' : 'Entrar com o navegador'}</Button>
             </>
           ) : (
             <>
               <p className="text-sm text-silver/70">
                 {pending.opened ? 'Abrimos o site do VELLUM no seu navegador.' : 'Não conseguimos abrir o navegador. Abra este endereço:'} Confira se o código lá é este:
               </p>
-              {!pending.opened && <p className="break-all text-xs text-champagne/80 select-all">{pending.verificationUri}</p>}
+              {!pending.opened && <p className="break-all text-xs text-sand/80 select-all">{pending.verificationUri}</p>}
               <p className="text-center font-mono text-4xl font-bold tracking-[0.35em] text-sand" data-testid="user-code">{pending.userCode}</p>
               <p className="text-center text-xs text-silver/50">Vence em {formatCountdown(left)} · aguardando aprovação…</p>
               <p className="text-xs text-silver/50">Depois de aprovar, o navegador volta para este Launcher e ele entra sozinho.</p>
@@ -121,7 +121,7 @@ export function Login({ onDone }: { onDone: () => void }) {
             </>
           )}
         </Card>
-        <button className="text-center text-xs text-silver/50 hover:text-champagne" onClick={() => void api.openSite('/cadastro')}>
+        <button className="text-center text-xs text-silver/50 hover:text-sand" onClick={() => void api.openSite('/cadastro')}>
           Ainda não tem conta? Crie no site do VELLUM.
         </button>
       </div>

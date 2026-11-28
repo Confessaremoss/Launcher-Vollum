@@ -5,13 +5,47 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DDSLoader } from 'three/examples/jsm/loaders/DDSLoader.js'
 
+/**
+ * Geometria segura para roupas do GTA: tira a cor de vértice (o RAGE guarda vento/AO nela e vem 0,0,0,
+ * o que deixa a peça inteira preta), recalcula normais que faltam e garante o canal uv primário.
+ */
+function cleanGeometry(geo: THREE.BufferGeometry) {
+  if (geo.getAttribute('color')) geo.deleteAttribute('color')
+  if (!geo.getAttribute('normal')) geo.computeVertexNormals()
+  if (!geo.getAttribute('uv') && geo.getAttribute('uv1')) geo.setAttribute('uv', geo.getAttribute('uv1'))
+}
+
 /** O glb vindo do .ydd/.ydr não traz material: troca por um PBR claro (sem metal, sem cor de vértice escura). */
 function studioMaterials(root: THREE.Object3D) {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
-        // Opaco: muitas texturas do GTA guardam outra coisa no alfa e deixariam a peça invisível.
-    mesh.material = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.75, side: THREE.DoubleSide })
+    cleanGeometry(mesh.geometry)
+    // Opaco: muitas texturas do GTA guardam outra coisa no alfa e deixariam a peça invisível.
+    mesh.material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: false, metalness: 0, roughness: 0.85, side: THREE.DoubleSide })
+  })
+}
+
+/**
+ * Arquivo importado (obj/fbx/glb) mantém a textura, mas sem os ajustes que deixam a malha preta sem
+ * mapa de ambiente: metal alto, cor de vértice zerada, cor base escura com textura por cima.
+ */
+function safeMaterials(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    cleanGeometry(mesh.geometry)
+    const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    const fixed = list.map((m) => {
+      const src = m as THREE.MeshStandardMaterial & { map?: THREE.Texture | null }
+      const map = src?.map ?? null
+      if (map) { map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true }
+      const out = new THREE.MeshStandardMaterial({ color: 0xffffff, map, vertexColors: false, metalness: 0, roughness: 0.85, side: THREE.DoubleSide })
+      if (!map && src && 'color' in src && src.color) out.color.copy(src.color)
+      m?.dispose?.()
+      return out
+    })
+    mesh.material = Array.isArray(mesh.material) ? fixed : fixed[0]!
   })
 }
 
@@ -195,6 +229,7 @@ export class MiniViewer {
   loadObject(obj: THREE.Object3D, keepMaterials = true): THREE.Object3D {
     this.clear()
     if (!keepMaterials) studioMaterials(obj)
+    else safeMaterials(obj)
     obj.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(obj)
     const centre = box.getCenter(new THREE.Vector3())
@@ -347,6 +382,8 @@ export class MiniViewer {
     if (!root) return
     try {
       const data = new DDSLoader().parse(dds.buffer.slice(dds.byteOffset, dds.byteOffset + dds.byteLength) as ArrayBuffer, true)
+      // Formato que o DDSLoader não reconhece (BC7 etc.): sem textura em vez de malha preta.
+      if (!data.format || !data.mipmaps?.length) return
       const tex = new THREE.CompressedTexture(data.mipmaps as unknown as ImageData[], data.width, data.height, data.format as THREE.CompressedPixelFormat)
       tex.minFilter = data.mipmapCount === 1 ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter
       tex.colorSpace = THREE.SRGBColorSpace
@@ -368,6 +405,7 @@ export class MiniViewer {
       tex.flipY = false
       tex.colorSpace = THREE.SRGBColorSpace
       tex.anisotropy = 8
+      tex.needsUpdate = true
       root.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
         if (m && 'map' in m) { m.map?.dispose(); m.map = tex; m.needsUpdate = true }

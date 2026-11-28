@@ -22,7 +22,7 @@ export function Outliner({ model, bones, parts, attachments, selectedPart, selec
   const row = 'flex h-6 items-center gap-1.5 pr-1.5 font-mono text-[11px]'
   const head = (key: keyof typeof open, label: string, count: number) => (
     <button type="button" onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))} aria-expanded={open[key]}
-      className="flex h-6 w-full items-center gap-1 pl-3 text-left text-[10.5px] uppercase tracking-[0.14em] text-sand/55 hover:text-sand">
+      className="flex h-6 w-full items-center gap-1 pl-3 text-left text-[10px] uppercase tracking-[0.14em] text-sand/55 hover:text-sand">
       <svg viewBox="0 0 10 10" aria-hidden="true" className={`size-2 transition-transform ${open[key] ? 'rotate-90' : ''}`}><path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
       {label}<span className="ml-auto pr-2 font-mono text-sand/35">{count}</span>
     </button>
@@ -57,7 +57,7 @@ export function Outliner({ model, bones, parts, attachments, selectedPart, selec
             </button>
           )}
           <select value={a.bone} onChange={(e) => onBone(a.id, e.target.value)} aria-label={`Osso de ${a.name}`} title="Vincular ao osso"
-            className="h-5 w-20 border border-sand/10 bg-black text-[10px] text-sand/75">
+            className="h-5 w-20 rounded-[2px] border border-sand/20 bg-ink-800 text-[10px] text-sand/75">
             {GTA_BONES.map((b) => <option key={b} value={b}>{b}</option>)}
           </select>
           <button type="button" onClick={() => onToggleHidden(a.id)} aria-pressed={!hidden.has(a.id)} title={hidden.has(a.id) ? 'Mostrar' : 'Ocultar'}

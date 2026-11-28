@@ -1,7 +1,8 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import { btn } from './app/buttons'
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`relative rounded-[2px] border border-sand/10 bg-ink-900 p-3 ${className}`}>{children}</section>
+  return <section className={`relative rounded-none border border-sand/10 bg-ink-900 p-3.5 ${className}`}>{children}</section>
 }
 
 export function Title({ children }: { children: ReactNode }) {
@@ -10,32 +11,29 @@ export function Title({ children }: { children: ReactNode }) {
 
 export function Field({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <label className="flex flex-col gap-1 text-[10.5px] font-medium uppercase tracking-[0.12em] text-sand/75">
+    <label className="flex flex-col gap-1 text-[10px] font-medium uppercase tracking-[0.12em] text-sand/75">
       {label}
       <input
         {...props}
-        className="rounded-[2px] h-8 border border-sand/10 bg-black px-2 text-sm normal-case tracking-normal text-sand placeholder:text-sand/35 outline-none focus:border-wine"
+        className="h-7 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-sm normal-case tracking-normal text-sand placeholder:text-sand/35 outline-none focus:border-sand"
       />
     </label>
   )
 }
 
-export function Button({ variant = 'primary', className = '', ...props }: { variant?: 'primary' | 'ghost' } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  const look =
-    variant === 'primary'
-      ? 'bg-wine text-sand hover:bg-wine-hover'
-      : 'border border-sand/20 text-sand hover:border-sand/[0.38] hover:bg-sand/5'
-  return <button {...props} className={`inline-flex h-8 items-center justify-center rounded-[2px] px-3 text-xs font-medium transition-colors disabled:opacity-40 ${look} ${className}`} />
+export function Button({ variant = 'primary', size = 'md', className = '', ...props }: { variant?: 'primary' | 'ghost' | 'accent'; size?: 'md' | 'lg' } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button {...props} className={`${btn(variant === 'ghost' ? 'secondary' : variant, size)} ${className}`} />
 }
 
+/** Erro: borda #99002A + filete bordô de 2px, texto bege. */
 export function ErrorText({ children }: { children?: ReactNode }) {
   if (!children) return null
-  return <p role="alert" className="text-xs text-champagne">{children}</p>
+  return <p role="alert" className="border border-wine-hover px-2 py-1 text-xs text-sand shadow-[inset_2px_0_0_#800020]">{children}</p>
 }
 
 export function Badge({ children, tone = 'wine' }: { children: ReactNode; tone?: 'wine' | 'muted' | 'beige' }) {
-  const look = tone === 'wine' ? 'border-wine bg-wine text-sand' : tone === 'beige' ? 'border-sand/20 bg-sand/10 text-sand' : 'border-sand/10 text-sand/55'
-  return <span className={`inline-flex items-center rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] ${look}`}>{children}</span>
+  const look = tone === 'wine' ? 'border-wine bg-wine text-sand' : tone === 'beige' ? 'border-wine text-sand' : 'border-sand/20 text-sand/75'
+  return <span className={`inline-flex h-4 shrink-0 items-center whitespace-nowrap rounded-[2px] border px-1.5 font-mono text-[10px] uppercase tracking-wide ${look}`}>{children}</span>
 }
 
 /** Logo original do VELLUM (só nas telas de entrada). */

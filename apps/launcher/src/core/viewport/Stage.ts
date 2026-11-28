@@ -1306,6 +1306,13 @@ export class Stage {
   private updatePictures(e: PicturesEffect, s: FxState, dt: number, t: number) {
     const key = [e.movement, e.count, e.picture, e.color, e.size, e.model ?? ''].join('|')
     const proto = e.model ? this.effectObjects.get(e.id) : undefined
+    // Objeto 3D ou PNG do usuário ainda não chegou neste viewport: não desenha nada no lugar
+    // (antes caía na imagem padrão e aparecia uma figura que o usuário nunca escolheu).
+    if ((e.model && !proto) || (e.customImage && !this.customImages.get(e.id))) {
+      if (s.sprites.length || s.models.length) this.disposeFx(s)
+      s.key = ''
+      return
+    }
     if (e.movement === 'circle' && proto) {
       if (s.key !== key || s.models.length !== e.count) {
         this.disposeFx(s)

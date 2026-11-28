@@ -12,7 +12,8 @@ const queue: Array<{ key: string; item: CatalogEntry }> = []
 let running = false
 let renderer: THREE.WebGLRenderer | null = null
 
-export const thumbKey = (i: CatalogEntry) => `${i.gender}${i.pack}${i.slot}${String(i.drawable).padStart(3, '0')}`.replace(/[^a-z0-9]/gi, '').slice(0, 64)
+// v2: miniaturas refeitas com BC7 e cores certas (as antigas podiam estar pretas).
+export const thumbKey = (i: CatalogEntry) => `v2${i.gender}${i.pack}${i.slot}${String(i.drawable).padStart(3, '0')}`.replace(/[^a-z0-9]/gi, '').slice(0, 64)
 
 function getRenderer() {
   if (renderer) return renderer
@@ -43,7 +44,10 @@ export async function renderObjectThumb(obj: THREE.Object3D, png?: Uint8Array | 
   }
   obj.traverse((o) => {
     const m = o as THREE.Mesh
-    if (m.isMesh && (tex || !m.material)) m.material = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.8, side: THREE.DoubleSide, map: tex })
+    if (!m.isMesh) return
+    if (m.geometry.getAttribute('color')) m.geometry.deleteAttribute('color')
+    if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals()
+    if (tex || !m.material) m.material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: false, metalness: 0, roughness: 0.85, side: THREE.DoubleSide, map: tex })
   })
   const box = new THREE.Box3().setFromObject(obj)
   const size = box.getSize(new THREE.Vector3())

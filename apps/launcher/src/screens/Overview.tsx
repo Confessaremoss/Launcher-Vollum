@@ -23,6 +23,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.19.0', notes: ['Roupas do GTA com textura BC7 e cores certas (antes podiam ficar pretas)', 'Texturas mostra os mesmos objetos 3D girando do Gun Animator', 'Barra do personagem sem rolagem: luz, cores e braços no botão Estúdio', 'Instalador com metadados completos e SHA256SUMS na release'] },
   { version: '0.18.0', notes: ['Barra de status com a pasta do GTA V', 'Abaixo de 1440px: botões do topo viram ícone e os extras do viewport vão para Mais', 'Gun Animator: Sólido, Material e Wire; Texturas: Salvar com Ctrl+S'] },
   { version: '0.17.0', notes: ['Design system aplicado: superfícies, viewport mais claro, cantos secos, sem sombras', 'Início com painel Ambiente (GTA V, catálogo, workspace, Vault) com dados reais', 'Fluxo em 3 passos no Explorer e no Cloth Studio; barra recolhe em janela pequena (Ctrl+B)'] },
   { version: '0.16.0', notes: ['Personagem do GTA completo, da cabeça aos pés, com cor única', 'Braços automáticos pela manga (Só Mãos, Manga Curta, Completo) ou escolha manual', 'Estúdio mais limpo: só o seletor de cor, sem Pele do GTA e Respiração'] },
@@ -151,7 +152,7 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
                   <span className="truncate font-mono text-xs text-sand">{r.name}</span>
                   <span className="text-[11px] text-sand/35">{r.tool === 'animator' ? 'Gun Animator' : 'Cloth Studio'} · {when(r.savedAt)}</span>
                 </div>
-                <button type="button" onClick={() => openRecent(r)} className="h-7 border border-sand/20 px-2.5 text-[11px] text-sand hover:border-wine hover:bg-wine/[0.18]">Abrir</button>
+                <button type="button" onClick={() => openRecent(r)} className="h-7 border border-sand/20 px-2.5 text-[11px] text-sand hover:border-sand/[0.38] hover:bg-wine/[0.18]">Abrir</button>
                 <button
                   type="button"
                   aria-label={`Tirar ${r.name} da lista`}
@@ -201,7 +202,7 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
                 autoFocus
                 placeholder="Cole o caminho da pasta do GTA V"
                 aria-label="Pasta do GTA V"
-                className="h-5 w-80 border border-sand/20 bg-black px-1.5 text-[11px] text-sand outline-none focus:border-wine"
+                className="h-5 w-80 border border-sand/20 bg-black px-1.5 text-[11px] text-sand outline-none focus:border-sand"
               />
               <button type="submit" className="text-sand hover:text-sand">ok</button>
               <button type="button" onClick={() => setEditingGta(false)} className="text-sand/35 hover:text-sand">cancelar</button>
@@ -211,7 +212,7 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
               {gta ? gta : 'não configurado'}
             </button>
           )}
-          {gta && !looksLikeGtaPath(gta) ? <span className="text-champagne">caminho estranho</span> : null}
+          {gta && !looksLikeGtaPath(gta) ? <span className="text-sand">caminho estranho</span> : null}
         </span>
         <span>Workspace: <span className="text-sand/75">{WORKSPACE_DIR}</span></span>
         <span className="flex items-center gap-2"><span aria-hidden="true" className="size-1.5 bg-sand/20" />Cloud Vault: <span className="text-sand/75">local neste PC</span></span>

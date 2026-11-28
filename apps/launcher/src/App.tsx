@@ -29,7 +29,7 @@ export function App() {
   const onLoggedIn = useCallback(() => setStage('app'), [])
 
   const banner = build?.testMode ? (
-    <div className="bg-wine px-3 py-0.5 text-center font-mono text-[10.5px] uppercase tracking-[0.14em] text-sand">
+    <div className="bg-wine px-3 py-0.5 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-sand">
       MODO DE TESTE · servidores locais ({build.siteUrl})
     </div>
   ) : null

@@ -4,7 +4,7 @@ import { api } from '../api'
 import { Colors, Num, Section, Slider, SmallButton } from '../animator/controls'
 import { Stage } from '../animator/engine'
 import { zip } from '../animator/export/zip'
-import { modelStore, projectStore } from '../animator/store'
+import { effectImages, effectModels, modelStore, projectStore } from '../animator/store'
 import { newMaterialOverride, type MaterialOverride } from '../animator/types'
 import { errorMessage } from '../messages'
 
@@ -51,6 +51,25 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
     })
   }, [model])
   useEffect(() => stage.current?.applyProject(project), [project])
+  // Mesmos efeitos do Gun Animator: objeto 3D girando e PNG próprio (nada de imagem padrão no lugar).
+  const fxApplied = useRef(new Map<string, unknown>())
+  useEffect(() => {
+    const st = stage.current
+    if (!st || !active) return
+    for (const e of project.effects) {
+      if (e.kind !== 'pictures') continue
+      const m = effectModels.get(e.id) ?? null
+      if (fxApplied.current.get(`m:${e.id}`) !== m) {
+        fxApplied.current.set(`m:${e.id}`, m)
+        void st.setEffectModel(e.id, m?.glb ?? null, m?.name)
+      }
+      const img = effectImages.get(e.id) ?? null
+      if (fxApplied.current.get(`i:${e.id}`) !== img) {
+        fxApplied.current.set(`i:${e.id}`, img)
+        st.setCustomImage(e.id, img)
+      }
+    }
+  }, [project, active, model])
   // Ctrl+S salva as texturas (só com esta tela aberta).
   const saveRef = useRef<() => void>(() => {})
   useEffect(() => {
@@ -154,7 +173,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
               <Section title="Textura" hint="PNG, JPG ou WEBP. Para .dds, converta antes (o navegador não lê .dds).">
                 {o.map ? <img src={o.map} alt="" className="h-28 w-full rounded-[2px] border border-sand/10 object-contain" /> : <p className="text-xs text-sand/35">Usando a textura original do modelo.</p>}
                 <div className="flex gap-2">
-                  <label className="inline-flex h-8 cursor-pointer items-center rounded-[2px] border border-sand/20 px-3 text-xs text-sand hover:border-sand/[0.38]">
+                  <label className="cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
                     {o.map ? 'Trocar imagem' : 'Escolher imagem'}
                     <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => {
                       const f = e.target.files?.[0]

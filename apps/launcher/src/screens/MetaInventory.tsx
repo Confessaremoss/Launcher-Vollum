@@ -41,9 +41,9 @@ export function MetaInventory({ onAnimator }: { onAnimator: () => void }) {
             <Badge tone="muted">{file[0]}</Badge>
             <span className="flex shrink-0 gap-1.5">
               <button type="button" onClick={() => { void navigator.clipboard.writeText(file[1]); setCopied(true) }}
-                className="h-7 whitespace-nowrap rounded-[2px] border border-sand/20 px-2.5 text-xs text-sand/75 hover:border-sand/[0.38]">{copied ? 'Copiado' : 'Copiar'}</button>
+                className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">{copied ? 'Copiado' : 'Copiar'}</button>
               <button type="button" onClick={() => void api.openWorkspace()}
-                className="h-7 whitespace-nowrap rounded-[2px] border border-sand/20 px-2.5 text-xs text-sand/75 hover:border-sand/[0.38]">Mostrar na pasta</button>
+                className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">Mostrar na pasta</button>
             </span>
           </div>
           <pre className="max-h-[60vh] overflow-auto p-4 font-mono text-[11.5px] leading-relaxed text-sand/75 select-text">{file[1]}</pre>

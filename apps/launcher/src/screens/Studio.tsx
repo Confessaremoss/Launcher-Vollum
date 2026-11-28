@@ -27,7 +27,7 @@ export function Studio({ tab }: { tab: Exclude<StudioTab, 'animator'> }) {
     <div className="flex max-w-2xl flex-col gap-3">
       <Title>{i.title}</Title>
       <Card className="flex flex-col gap-2">
-        <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">EM CONSTRUÇÃO · {i.phase.toUpperCase()}</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">EM CONSTRUÇÃO · {i.phase.toUpperCase()}</p>
         <p className="text-sm text-sand/75">{i.body}</p>
       </Card>
     </div>

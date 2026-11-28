@@ -14,7 +14,7 @@ export function Account({ onSessionLost }: { onSessionLost: () => void }) {
           <p className="text-sm text-silver/60">E-mail</p>
           <p>{me.email}</p>
           <p className="mt-3 text-sm text-silver/60">Verificação em duas etapas</p>
-          <p className={me.mfaEnabled ? 'text-champagne' : ''}>{me.mfaEnabled ? 'Ativa' : 'Desativada'}</p>
+          <p className={me.mfaEnabled ? 'text-sand' : ''}>{me.mfaEnabled ? 'Ativa' : 'Desativada'}</p>
           {!me.mfaEnabled && <p className="text-sm text-silver/60">Recomendado: ative para proteger seus projetos e sua licença.</p>}
           <div className="mt-4 flex flex-wrap gap-3">
             <Button onClick={() => void api.openSite('/painel/seguranca')}>{me.mfaEnabled ? 'Segurança no site' : 'Ativar no site'}</Button>

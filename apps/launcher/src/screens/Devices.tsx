@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, type Device } from '../api'
 import { errorMessage } from '../messages'
-import { Button, Card, ErrorText, Title } from '../ui'
+import { Badge, Button, Card, ErrorText, Title } from '../ui'
 import { useLoad } from '../useLoad'
 
 const fmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' })
@@ -41,13 +41,13 @@ function DeviceRow({ device, onChange, onSessionLost }: { device: Device; onChan
       <div className="flex items-center justify-between">
         <div>
           <p>
-            {device.name} {device.current && <span className="ml-2 text-xs text-champagne/80">este PC</span>}
+            {device.name} {device.current && <span className="ml-2"><Badge tone="beige">Este PC</Badge></span>}
           </p>
           <p className="text-xs text-silver/50">
             {device.tpm ? 'Chave protegida por TPM' : 'Chave protegida pelo Windows (sem TPM)'} · desde {fmt.format(new Date(device.createdAt))}
           </p>
         </div>
-        {device.revoked && <span className="text-xs tracking-widest text-champagne/70">REVOGADO</span>}
+        {device.revoked && <span className="text-xs tracking-widest text-sand/70">REVOGADO</span>}
       </div>
       {!device.revoked && (
         <div className="flex flex-wrap items-center gap-3">

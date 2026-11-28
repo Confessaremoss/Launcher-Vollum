@@ -1,7 +1,7 @@
 // Modelos e texturas das roupas: primeiro pelo sidecar (CodeWalker), senão pelo leitor Rust antigo.
 import { api } from '../../api'
 
-export type TexInfo = { name: string; width: number; height: number; format: string; levels: number; png: string | null; dds: string | null }
+export type TexInfo = { name: string; width: number; height: number; format: string; levels: number; png: string | null; dds: string | null; error?: string | null }
 
 const toBuffer = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer
 
@@ -55,5 +55,5 @@ export async function diffuse(ytd: Uint8Array): Promise<Diffuse> {
   const t = list[i]!
   const png = t.png ? await api.explorer.readFile(t.png).catch(() => null) : null
   const dds = !png && t.dds ? await api.explorer.readFile(t.dds).catch(() => null) : null
-  return { png, dds, error: png || dds ? null : `formato ${t.format} não decodificado`, info: t }
+  return { png, dds, error: png || dds ? null : `${t.name}: ${t.error ?? `formato ${t.format} não decodificado`}`, info: t }
 }

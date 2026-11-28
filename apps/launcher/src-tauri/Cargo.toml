@@ -1,8 +1,12 @@
 [package]
 name = "vellum-launcher"
-version = "0.18.0"
+version = "0.19.0"
 edition = "2021"
 publish = false
+description = "VELLUM — ferramentas 3D para criadores de FiveM"
+authors = ["VELLUM"]
+homepage = "https://launcher-vollum.vercel.app"
+license = "LicenseRef-Proprietary"
 
 [lib]
 name = "vellum_launcher_lib"

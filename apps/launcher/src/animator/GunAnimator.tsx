@@ -7,7 +7,7 @@ import { PICTURES, pictureThumb } from './pictures'
 import { ExportDialog } from './export/ExportDialog'
 import { TimelinePanel } from './TimelinePanel'
 import { Outliner } from './Outliner'
-import { attachmentFiles, effectModels, modelStore, projectStore } from './store'
+import { attachmentFiles, effectImages, effectModels, modelStore, projectStore } from './store'
 import { pushRecent } from '../app/recent'
 import {
   ATTACHMENT_KINDS, BASE_WEAPONS, GTA_BONES, LOOP_MOTIONS, MOTION_LABEL, newAttachment, newEffect, newMotion,
@@ -250,15 +250,15 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
     <div className="flex h-full flex-col">
       {/* Topo */}
       <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-sand/10 bg-ink-900 px-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <p className="text-sm font-semibold text-sand">{focus === 'weapon' ? 'Arma e Export' : 'Gun Animator'}</p>
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <p className="shrink-0 whitespace-nowrap text-sm font-semibold text-sand">{focus === 'weapon' ? 'Arma e Export' : 'Gun Animator'}</p>
           {info ? (
-            <p className="truncate text-xs text-sand/55">
+            <p className="min-w-0 truncate font-mono text-[11px] tabular-nums text-sand/55" title={info.name}>
               {info.name} · {info.triangles.toLocaleString('pt-BR')} triângulos · {info.materials} materiais · {info.parts.length} peças
             </p>
           ) : null}
         </div>
-        <div className="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <FileButton label="Abrir arma" accept=".glb,.gltf,.fbx,.obj,.ydr,.ytd" onFile={openGun} icon={ICONS.open} />
           <FileButton label="Abrir projeto" accept=".vellum,.json" onFile={openProject} icon={ICONS.project} />
           <SmallButton onClick={() => saveProject(project)} icon={<Icon d={ICONS.save} />}>Salvar · Ctrl+S</SmallButton>
@@ -389,7 +389,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
             <span className="mx-1 h-5 w-px bg-sand/15" />
             {STATES.map(([s, l]) => (
               <button key={s} type="button" disabled={mode !== 'preview'} onClick={() => setState(s)}
-                className={`h-7 rounded px-2.5 text-xs transition disabled:opacity-30 ${mode === 'preview' && state === s ? 'bg-sand/15 text-sand' : 'text-sand/55 hover:text-sand'}`}>
+                className={`h-7 rounded-[2px] px-2.5 text-xs transition disabled:opacity-30 ${mode === 'preview' && state === s ? 'bg-sand/15 text-sand' : 'text-sand/55 hover:text-sand'}`}>
                 {l}
               </button>
             ))}
@@ -426,7 +426,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
                 remove={(id) => update((p) => ({ ...p, effects: p.effects.filter((e) => e.id !== id) }))}
                 setEffect={setEffect}
                 place={(id) => setPlacing({ kind: 'effect', id })}
-                setImage={(id, img) => stage.current?.setCustomImage(id, img)}
+                setImage={(id, img) => { if (img) effectImages.set(id, img); else effectImages.delete(id); stage.current?.setCustomImage(id, img) }}
                 setModel={(id, m) => {
                   if (m) effectModels.set(id, m)
                   else effectModels.delete(id)
@@ -495,13 +495,13 @@ function AnimatePanel({ selected, part, onAdd, setPart, onPlacePivot, onRemove }
           {LOOP_MOTIONS.map((k) => (
             <button key={k} type="button" title={MOTION_LABEL[k].hint}
               onClick={() => setPart(part.mesh, (p) => ({ ...p, motions: [...p.motions, newMotion(k)] }))}
-              className="rounded-[2px] border border-sand/10 px-2 py-2 text-left transition hover:border-wine hover:bg-wine/10">
+              className="rounded-[2px] border border-sand/10 px-2 py-2 text-left transition hover:border-sand/[0.38] hover:bg-wine/10">
               <p className="text-xs font-semibold text-sand">{MOTION_LABEL[k].name}</p>
               <p className="text-[10px] leading-tight text-sand/35">{MOTION_LABEL[k].hint}</p>
             </button>
           ))}
         </div>
-        <p className="text-[10.5px] text-sand/35">Peças ligadas (engrenagem, manivela, corrente) chegam na próxima etapa.</p>
+        <p className="text-[10px] text-sand/35">Peças ligadas (engrenagem, manivela, corrente) chegam na próxima etapa.</p>
       </Section>
       {part.motions.map((m) => {
         const rotation = m.kind === 'spin' || m.kind === 'counter-spin'
@@ -687,7 +687,7 @@ function PicturesFields({ e, set, setImage, setModel }: {
     <>
       <Label>Objeto 3D no lugar da imagem</Label>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex h-8 cursor-pointer items-center rounded-[2px] border border-sand/20 px-3 text-xs text-sand hover:border-wine">
+        <label className="cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
           {e.model ? 'Trocar objeto 3D' : 'Abrir .glb / .gltf / .obj / .fbx / .ydr'}
           <input type="file" accept=".glb,.gltf,.obj,.fbx,.ydr" className="hidden" onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void pickModel(f) }} />
         </label>
@@ -701,7 +701,7 @@ function PicturesFields({ e, set, setImage, setModel }: {
           <p className="text-[11px] text-sand/55">Distância 0 com 1 objeto deixa ele girando parado no ponto. A timeline do Gun Animator também anima este efeito.</p>
         </>
       ) : null}
-      {modelError ? <p className="text-xs text-champagne">{modelError}</p> : null}
+      {modelError ? <p className="text-xs text-sand">{modelError}</p> : null}
       <Label>Cor (branco mantém as cores da imagem)</Label>
       <Colors value={[e.color]} onChange={(c) => set((x) => ({ ...x, color: c[0] ?? '#ffffff' }))} />
       <Label>Imagem</Label>
@@ -805,7 +805,7 @@ function AttachPanel({ project, update, place, setPreview }: {
             <div className="flex flex-col gap-1.5 rounded-[2px] border border-sand/10 p-2.5">
               <span className="text-xs text-sand/55">Arquivos do jogo (.ydr / .ytd)</span>
               {files.length ? files.map((f) => <span key={f.name} className="font-mono text-[11px] text-sand">✓ {f.name}</span>) : <span className="text-[11px] text-sand/35">Nenhum ainda</span>}
-              <label className="inline-flex h-8 w-fit cursor-pointer items-center rounded-[2px] border border-sand/20 px-3 text-xs text-sand hover:border-sand/[0.38]">
+              <label className="w-fit cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
                 Escolher .ydr / .ytd
                 <input type="file" multiple accept=".ydr,.ytd" className="hidden" onChange={async (e) => {
                   const picked = Array.from(e.target.files ?? []).filter((f) => /\.(ydr|ytd)$/i.test(f.name))
@@ -820,7 +820,7 @@ function AttachPanel({ project, update, place, setPreview }: {
             </div>
             <div className="flex flex-wrap gap-2">
               <SmallButton onClick={() => place(a.id)}>◎ Posicionar no modelo</SmallButton>
-              <label className="inline-flex h-8 cursor-pointer items-center rounded-[2px] border border-sand/20 px-3 text-xs text-sand hover:border-sand/[0.38]" title="Para ver o anexo em 3D aqui no launcher">
+              <label className="cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand" title="Para ver o anexo em 3D aqui no launcher">
                 {a.preview ? 'Trocar modelo 3D' : 'Modelo 3D (.glb/.gltf/.obj/.fbx/.ydr)'}
                 <input type="file" accept=".glb,.gltf,.fbx,.obj,.ydr" className="hidden" onChange={async (e) => {
                   const f = e.target.files?.[0]
