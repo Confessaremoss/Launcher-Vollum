@@ -38,17 +38,17 @@
 
 /* ---- abertura ---- */
 @keyframes vl-logo-in { 0% { opacity: 0; transform: scale(0.82); filter: blur(10px) brightness(0.4); } 60% { opacity: 1; filter: blur(0) brightness(1.4); } 100% { opacity: 1; transform: scale(1); filter: none; } }
-@keyframes vl-letter-in { from { opacity: 0; transform: translateY(14px); filter: blur(8px); letter-spacing: 0.6em; } to { opacity: 1; transform: none; filter: none; } }
-@keyframes vl-line-in { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes vl-letter-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes vl-line-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes vl-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes vl-splash-glow { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 .vl-splash-logo { animation: vl-logo-in 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.vl-splash-letter { display: inline-block; opacity: 0; animation: vl-letter-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
-.vl-splash-line { animation: vl-line-in 0.9s 1.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.vl-splash-sub { animation: vl-fade-in 0.8s 1.7s both; }
+.vl-splash-letter { display: inline-block; opacity: 0; animation: vl-letter-in 0.35s ease-out forwards; }
+.vl-splash-line { animation: vl-line-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.vl-splash-sub { animation: vl-fade-in 0.3s both; }
 .vl-splash-glow { animation: vl-splash-glow 1.6s ease-out both; }
-.vl-splash { transition: opacity 0.6s ease, filter 0.6s ease; }
-.vl-splash-out { opacity: 0; filter: blur(6px); pointer-events: none; }
+.vl-splash { transition: opacity 0.35s ease; }
+.vl-splash-out { opacity: 0; pointer-events: none; }
 @keyframes vl-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .vl-rise { animation: vl-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) {

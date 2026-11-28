@@ -22,3 +22,13 @@ export function setGtaPath(path: string): void {
 export function looksLikeGtaPath(path: string): boolean {
   return /^[a-zA-Z]:\\/.test(path.trim()) || path.trim().startsWith('/')
 }
+
+const SKIP_KEY = 'vellum.gtaSetupSkipped'
+
+/** O usuário escolheu "configurar depois" na tela de setup. */
+export function gtaSetupSkipped(): boolean {
+  try { return localStorage.getItem(SKIP_KEY) === '1' } catch { return false }
+}
+export function skipGtaSetup(): void {
+  try { localStorage.setItem(SKIP_KEY, '1') } catch { /* ignora */ }
+}

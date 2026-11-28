@@ -6,7 +6,7 @@ import { errorMessage } from '../../messages'
 import { MiniViewer } from '../../core/viewport/MiniViewer'
 import { drawUv, uvPng, uvTriangles } from '../../core/export/meshExport'
 import { unzip, zip, type ZipEntry } from '../../animator/export/zip'
-import { GENDERS, SLOT_LABEL, pad3, parseClothName, validCollection, type Gender, type Slot } from './names'
+import { GENDERS, SLOT_LABEL, letter, pad3, parseClothName, validCollection, type Gender, type Slot } from './names'
 import { clothStore, drawableNumbers, duplicatePiece, newId, type ClothPiece, type ClothProject } from './store'
 import { buildClothResource } from './resource'
 import { coveredBody, loadBody } from './body'
@@ -19,7 +19,6 @@ const CATEGORIES: Array<[Slot, string]> = [
   ['p_head', 'Chapéus'], ['p_eyes', 'Óculos'], ['p_ears', 'Brincos'], ['p_lwrist', 'Relógios'], ['p_rwrist', 'Pulseiras'],
 ]
 const btn = 'h-7 border border-sand/20 px-2.5 text-xs text-sand hover:border-wine disabled:opacity-30'
-const num2 = (n: number) => String(n + 1).padStart(2, '0')
 
 export function ClothingModule() {
   const project = useSyncExternalStore(clothStore.subscribe, clothStore.get)
@@ -31,6 +30,11 @@ export function ClothingModule() {
   const [msg, setMsg] = useState<string | null>(null)
   const numbers = useMemo(() => drawableNumbers(project.pieces), [project.pieces])
   const inGender = project.pieces.filter((p) => p.gender === gender)
+  // Só aparecem as categorias que têm peça importada (na ordem da lista fixa; slots fora dela no fim).
+  const used: Array<[Slot, string]> = [
+    ...CATEGORIES.filter(([c]) => inGender.some((p) => p.slot === c)),
+    ...[...new Set(inGender.map((p) => p.slot))].filter((c) => !CATEGORIES.some(([k]) => k === c)).map((c): [Slot, string] => [c, SLOT_LABEL[c]]),
+  ]
   const inSlot = inGender.filter((p) => p.slot === slot)
   const sel = project.pieces.find((p) => p.id === selId) ?? null
   const collectionOk = validCollection(project.collection)
@@ -128,6 +132,22 @@ export function ClothingModule() {
     setPiece(sel.id, (p) => ({ ...p, textures: [...p.textures, ...add] }))
   }
 
+  const moveTexture = (i: number, dir: -1 | 1) => {
+    if (!sel) return
+    const j = i + dir
+    setPiece(sel.id, (p) => {
+      const list = [...p.textures]
+      const a = list[i]
+      const b = list[j]
+      if (!a || !b) return p
+      list[i] = b
+      list[j] = a
+      return { ...p, textures: list }
+    })
+    if (texIndex === i) setTexIndex(j)
+    else if (texIndex === j) setTexIndex(i)
+  }
+
   const editRef = useRef<(() => void) | null>(null)
 
   return (
@@ -143,7 +163,8 @@ export function ClothingModule() {
 
       <div className="flex min-h-0 flex-1">
         {/* 1. Peças e slots */}
-        <aside className="flex w-64 shrink-0 flex-col border-r border-sand/10 bg-[#070707]">
+        <aside onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addFiles(e.dataTransfer.files) }}
+          className="flex w-64 shrink-0 flex-col border-r border-sand/10 bg-[#070707]">
           <h2 className="px-3 pt-3 font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">1. Peças e slots</h2>
           <div className="m-3 mb-2 grid grid-cols-2 border border-sand/15" role="group" aria-label="Personagem">
             {GENDERS.map(([g, l]) => (
@@ -151,12 +172,17 @@ export function ClothingModule() {
             ))}
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto">
-            {CATEGORIES.map(([s, label]) => {
+            {used.length === 0 ? (
+              <li className="mx-3 mt-2 border border-dashed border-sand/20 px-3 py-6 text-center text-xs leading-relaxed text-sand/45">
+                Arraste o .ydd e as .ytd da roupa para cá, ou use o botão abaixo. A categoria aparece sozinha.
+              </li>
+            ) : null}
+            {used.map(([s, label]) => {
               const count = inGender.filter((p) => p.slot === s).length
               const open = slot === s
               return (
                 <li key={s}>
-                  <button type="button" onClick={() => setSlot(s)} aria-expanded={open}
+                  <button type="button" onClick={() => { setSlot(s); const first = inGender.find((p) => p.slot === s); if (first) { setSelId(first.id); setTexIndex(0) } }} aria-expanded={open}
                     className={`flex h-8 w-full items-center gap-2 border-l-2 px-3 text-left text-xs ${open ? 'border-wine bg-wine/15 text-sand' : 'border-transparent text-sand/65 hover:bg-sand/5 hover:text-sand'}`}>
                     {label} <span className="font-mono text-[10.5px] text-sand/35">[{s}]</span>
                     <span className="ml-auto font-mono text-[10.5px] text-sand/40">{count || ''}</span>
@@ -198,13 +224,18 @@ export function ClothingModule() {
                 <input value={sel.name} onChange={(e) => setPiece(sel.id, (p) => ({ ...p, name: e.target.value }))} aria-label="Nome da peça"
                   className="h-8 border border-sand/15 bg-black px-2 text-sm text-sand outline-none focus:border-wine" />
                 <p className="font-mono text-[11px] text-sand/45">{SLOT_LABEL[sel.slot]} · {sel.slot}_{pad3(numbers.get(sel.id) ?? 0)}</p>
-                <ul className="mt-1 flex flex-col border border-sand/10">
+                <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">Texturas ({sel.textures.length}) · a ordem vira a, b, c no pack</p>
+                <ul className="flex flex-col border border-sand/10">
                   {sel.textures.map((t, i) => (
-                    <li key={t.id} className={`flex h-8 items-center gap-2 border-b border-sand/5 px-2 last:border-0 ${i === texIndex ? 'bg-wine/20' : 'hover:bg-sand/5'}`}>
-                      <button type="button" onClick={() => setTexIndex(i)} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sand">
-                        Textura {num2(i)}{t.png ? <span className="text-[10px] text-champagne">editada</span> : null}
+                    <li key={t.id} className={`group flex h-8 items-center gap-1.5 border-b border-sand/5 pl-2 pr-1 last:border-0 ${i === texIndex ? 'bg-wine/20' : 'hover:bg-sand/5'}`}>
+                      <button type="button" onClick={() => setTexIndex(i)} title={t.name} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sand">
+                        <span className="font-mono">{String(i).padStart(2, '0')} - _{letter(i)}_</span>
+                        <span className="truncate text-[10.5px] text-sand/35">{t.name}</span>
+                        {t.png ? <span className="text-[10px] text-champagne">editada</span> : null}
                       </button>
-                      <button type="button" onClick={() => setPiece(sel.id, (p) => ({ ...p, textures: p.textures.filter((x) => x.id !== t.id) }))} className="text-[10.5px] text-sand/35 hover:text-sand">tirar</button>
+                      <button type="button" aria-label="Subir" disabled={i === 0} onClick={() => moveTexture(i, -1)} className="h-6 w-5 text-sand/45 hover:text-sand disabled:opacity-20">↑</button>
+                      <button type="button" aria-label="Descer" disabled={i === sel.textures.length - 1} onClick={() => moveTexture(i, 1)} className="h-6 w-5 text-sand/45 hover:text-sand disabled:opacity-20">↓</button>
+                      <button type="button" aria-label="Excluir textura" onClick={() => { setPiece(sel.id, (p) => ({ ...p, textures: p.textures.filter((x) => x.id !== t.id) })); setTexIndex((k) => Math.max(0, k >= i ? k - 1 : k)) }} className="h-6 w-5 text-sand/35 hover:text-sand">×</button>
                     </li>
                   ))}
                   {sel.textures.length === 0 ? <li className="px-2 py-2 text-sand/35">Sem textura ainda.</li> : null}

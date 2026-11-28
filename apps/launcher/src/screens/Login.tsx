@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type ConnectStart } from '../api'
 import { afterPoll, afterPollError, formatCountdown } from '../connect'
 import { errorMessage } from '../messages'
-import { Button, Card, ErrorText } from '../ui'
+import { Button, Card, ErrorText, Wordmark } from '../ui'
 
 /**
  * Login pelo navegador: o Launcher pede um código, abre o site, a pessoa aprova (com MFA lá) e o Launcher entra.
@@ -88,9 +88,9 @@ export function Login({ onDone }: { onDone: () => void }) {
   return (
     <div className="relative grid h-full place-items-center overflow-hidden">
       <div className="relative flex w-[27rem] flex-col gap-6">
-        <div className="flex flex-col items-center gap-3">
-          <img src="/brand/vellum-logo.png" alt="" aria-hidden="true" className="h-14 w-auto" />
-          <p className="text-lg font-black tracking-[0.32em] text-sand">VELLUM</p>
+        <div className="flex flex-col gap-6">
+          <Wordmark size="lg" sub="Entrar" />
+          <span aria-hidden="true" className="h-px bg-sand/10" />
         </div>
         <Card className="flex flex-col gap-5 border-sand/15 bg-[#070707] p-6">
           {!pending ? (

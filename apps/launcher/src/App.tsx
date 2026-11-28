@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type BuildInfo } from './api'
 import { AppShell } from './app/AppShell'
+import { GtaSetup } from './screens/GtaSetup'
+import { getGtaPath, gtaSetupSkipped } from './app/environment'
 import { Login } from './screens/Login'
 import { Splash } from './Splash'
 
@@ -8,6 +10,7 @@ type Stage = 'loading' | 'login' | 'app'
 
 export function App() {
   const [stage, setStage] = useState<Stage>('loading')
+  const [needsSetup, setNeedsSetup] = useState(() => !getGtaPath() && !gtaSetupSkipped())
   const [build, setBuild] = useState<BuildInfo | null>(null)
   const [refresh, setRefresh] = useState(0)
   const [splash, setSplash] = useState(true)
@@ -41,6 +44,16 @@ export function App() {
         <div className="flex-1">
           <Login onDone={onLoggedIn} />
         </div>
+      </div>
+    )
+  }
+
+  if (needsSetup) {
+    return (
+      <div className="flex h-full flex-col">
+        {overlay}
+        {banner}
+        <div className="min-h-0 flex-1"><GtaSetup onDone={() => setNeedsSetup(false)} /></div>
       </div>
     )
   }
