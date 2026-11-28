@@ -61,17 +61,17 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
   const isActive = (r: AppRoute) => route === r
   const toolButton = (t: NavTool, indent = true) => (
     <button
-      key={t.route}
+      key={`${t.route}:${t.label}`}
       type="button"
       disabled={t.soon}
       onClick={() => setRoute(t.route)}
-      aria-current={isActive(t.route) ? 'page' : undefined}
+      aria-current={isActive(t.route) && !t.soon ? "page" : undefined}
       className={`group flex h-7 min-w-0 items-center justify-between gap-2 whitespace-nowrap border-l-2 text-left text-xs transition-colors ${indent ? 'pl-5 pr-2' : 'px-2.5'} ${
-        isActive(t.route) ? 'border-wine bg-wine/20 text-sand' : 'border-transparent text-sand/60 hover:bg-sand/5 hover:text-sand'
+        isActive(t.route) && !t.soon ? "border-wine bg-wine/20 text-sand" : 'border-transparent text-sand/60 hover:bg-sand/5 hover:text-sand'
       } disabled:cursor-default disabled:text-sand/25 disabled:hover:bg-transparent`}
     >
       <span className="min-w-0 truncate">{t.label}</span>
-      {t.soon ? <span className="text-[10px] text-sand/30">em breve</span> : t.shortcut ? (
+      {t.soon ? <span className="text-[10px] text-sand/30">em preparação</span> : t.shortcut ? (
         <kbd className="hidden shrink-0 font-mono text-[10px] text-sand/30 group-hover:text-sand/50 lg:inline">Ctrl {t.shortcut}</kbd>
       ) : null}
     </button>
@@ -88,7 +88,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
             {toolButton({ route: 'overview', label: 'Início' }, false)}
             {CATEGORIES.map((c) => {
               const expanded = open[c.id] ?? false
-              const has = c.tools.some((t) => isActive(t.route))
+              const has = c.tools.some((t) => !t.soon && isActive(t.route))
               return (
                 <div key={c.id} className="mt-2 flex flex-col">
                   <button

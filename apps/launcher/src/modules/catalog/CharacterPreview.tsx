@@ -8,7 +8,7 @@ import { zip } from '../../animator/export/zip'
 import { MiniViewer } from '../../core/viewport/MiniViewer'
 import type { Gender, Slot } from '../clothing/names'
 import { SLOT_ANCHOR, coveredBody, loadBody } from '../clothing/body'
-import { diffusePng, modelGlb } from '../clothing/texture'
+import { diffuse, modelGlb } from '../clothing/texture'
 
 export type Worn = { id: string; slot: Slot; ydd: Uint8Array; ytd?: Uint8Array; png?: Uint8Array }
 
@@ -30,7 +30,9 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
   const [spin, setSpin] = useState(false)
   const [light, setLight] = useState(1)
   const [breath, setBreath] = useState(false)
-  const [mannequin, setMannequin] = useState('#8a7f74')
+  const [mannequin, setMannequin] = useState('#d6c7b2')
+  const [skin, setSkin] = useState(false)
+  const [texError, setTexError] = useState<string | null>(null)
   const [bg, setBg] = useState('#0b0b0b')
   const [noBody, setNoBody] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -67,7 +69,13 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
     setLoading(true)
     void (async () => {
       try {
-        const models = await Promise.all(worn.map(async (w) => ({ w, m: await modelGlb(w.ydd, w.ytd), png: w.png ?? (w.ytd ? await diffusePng(w.ytd) : null) })))
+        const models = await Promise.all(worn.map(async (w) => ({
+          w,
+          m: await modelGlb(w.ydd, w.ytd),
+          tex: w.png ? { png: w.png, dds: null, error: null, info: null } : w.ytd ? await diffuse(w.ytd) : null,
+        })))
+        const texErrors = models.map((x) => x.tex?.error).filter(Boolean)
+        setTexError(texErrors.length ? String(texErrors[0]) : null)
         if (cancelled) return
         let roots: THREE.Object3D[]
         let pieceStart = 0
@@ -77,9 +85,9 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
           setNoBody(!body)
           const hide = new Set(worn.map((w) => coveredBody(w.slot)).filter(Boolean))
           const parts = (body ?? []).filter((b) => !hide.has(b.slot))
-          const yUp = models.every((x) => x.m.yUp) && parts.every((b) => b.yUp)
-          roots = await v.loadOnBody(parts.map((b) => b.glb), models.map((x) => ({ glb: x.m.glb, anchor: SLOT_ANCHOR[x.w.slot] ?? { y: 0.6, h: 0.3 } })), yUp)
-          parts.forEach((b, i) => { const r = roots[i]; if (b.png && r) v.setTexture(b.png, r) })
+          v.bodyTextured = skin
+          roots = await v.loadOnBody(parts.map((b) => ({ glb: b.glb, yUp: b.yUp })), models.map((x) => ({ glb: x.m.glb, yUp: x.m.yUp, anchor: SLOT_ANCHOR[x.w.slot] ?? { y: 0.6, h: 0.3 } })))
+          if (skin) parts.forEach((b, i) => { const r = roots[i]; if (b.png && r) v.setTexture(b.png, r) })
           pieceStart = parts.length
         } else {
           // Isolado: a última peça escolhida, sozinha.
@@ -87,7 +95,12 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
           roots = [await v.loadGlb(last.m.glb, last.m.yUp)]
           models.splice(0, models.length - 1)
         }
-        models.forEach((x, i) => { const r = roots[pieceStart + i]; if (x.png && r) v.setTexture(x.png, r) })
+        models.forEach((x, i) => {
+          const r = roots[pieceStart + i]
+          if (!r || !x.tex) return
+          if (x.tex.png) v.setTexture(x.tex.png, r)
+          else if (x.tex.dds) v.setTextureDds(x.tex.dds, r)
+        })
         onPieceRoot?.(roots[roots.length - 1] ?? null)
         setReady(true)
       } catch (e) {
@@ -97,7 +110,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
       }
     })()
     return () => { cancelled = true }
-  }, [wornKey, onBody, gender]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wornKey, onBody, gender, skin]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const view = (k: 'front' | 'back' | 'side') => {
     const v = viewer.current
@@ -134,7 +147,13 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
         <label className="flex shrink-0 items-center gap-1.5">Iluminação
           <input type="range" min={0.3} max={2.5} step={0.05} value={light} onChange={(e) => setLight(Number(e.target.value))} aria-label="Iluminação" className="w-20 accent-wine" />
         </label>
-        <label className="flex shrink-0 items-center gap-1" title="Cor do manequim">Manequim<input type="color" value={mannequin} onChange={(e) => setMannequin(e.target.value)} className="h-5 w-6 border border-sand/20 bg-black" /></label>
+        <label className="flex shrink-0 items-center gap-1" title="Cor do manequim (todas as partes do corpo)">Manequim<input type="color" value={mannequin} disabled={skin} onChange={(e) => setMannequin(e.target.value)} className="h-5 w-6 border border-sand/20 bg-black disabled:opacity-30" /></label>
+        <span className="flex shrink-0 border border-sand/15">
+          {['#d6c7b2', '#a8a8a8', '#6f6a64'].map((c) => (
+            <button key={c} type="button" aria-label={`Manequim ${c}`} disabled={skin} onClick={() => setMannequin(c)} className={`h-5 w-5 ${mannequin === c ? 'outline outline-1 outline-wine' : ''} disabled:opacity-30`} style={{ background: c }} />
+          ))}
+        </span>
+        <label className="flex shrink-0 items-center gap-1" title="Usar a pele original do GTA no corpo"><input type="checkbox" checked={skin} onChange={(e) => setSkin(e.target.checked)} className="size-3 accent-wine" />Pele do GTA</label>
         <label className="flex shrink-0 items-center gap-1" title="Cor de fundo">Fundo<input type="color" value={bg} onChange={(e) => setBg(e.target.value)} className="h-5 w-6 border border-sand/20 bg-black" /></label>
         <label className="flex shrink-0 items-center gap-1"><input type="checkbox" checked={breath} onChange={(e) => setBreath(e.target.checked)} className="size-3 accent-wine" />Respiração</label>
         {toolbarExtra}
@@ -147,6 +166,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
         {noBody && onBody && worn.length ? (
           <p className="absolute left-3 top-3 max-w-sm border border-sand/15 bg-black/85 px-3 py-2 text-[11px] text-sand/70">Manequim provisório. Carregue a Biblioteca original do GTA V para usar o corpo real.</p>
         ) : null}
+        {texError && worn.length ? <p className="absolute bottom-3 left-3 max-w-md border border-wine/60 bg-black/85 px-3 py-1.5 text-[11px] text-champagne">Textura não aplicada: {texError}</p> : null}
         {overlay}
       </div>
       <p className="truncate border-t border-sand/10 px-3 py-1 text-[10.5px] text-sand/35">Arrastar gira · scroll zoom · botão do meio move · Shift + meio sobe/desce</p>

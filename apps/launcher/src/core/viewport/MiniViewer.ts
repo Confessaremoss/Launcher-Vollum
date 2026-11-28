@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { DDSLoader } from 'three/examples/jsm/loaders/DDSLoader.js'
 
 /** O glb vindo do .ydd/.ydr não traz material: troca por um PBR claro (sem metal, sem cor de vértice escura). */
 function studioMaterials(root: THREE.Object3D) {
@@ -20,12 +21,11 @@ export function isZUp(obj: THREE.Object3D): boolean {
   return size.z > size.y * 1.2
 }
 
-const zUpFix = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
 
 /** Manequim simples (1,8 m, pés no chão) para quando o corpo do jogo não está no catálogo. */
 function mannequin(): THREE.Group {
   const g = new THREE.Group()
-  const mat = new THREE.MeshStandardMaterial({ color: 0x8a7f74, roughness: 0.9, metalness: 0 })
+  const mat = new THREE.MeshStandardMaterial({ color: 0xd6c7b2, roughness: 0.85, metalness: 0 })
   const add = (geo: THREE.BufferGeometry, x: number, y: number, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m) }
   add(new THREE.SphereGeometry(0.11, 24, 16), 0, 1.66)
   add(new THREE.CylinderGeometry(0.05, 0.06, 0.08, 16), 0, 1.53)
@@ -182,68 +182,87 @@ export class MiniViewer {
   }
 
   async loadGlb(buffer: ArrayBuffer, yUp = true): Promise<THREE.Object3D> {
-    this.clear()
-    const gltf = await new GLTFLoader().parseAsync(buffer, '')
-    const obj = gltf.scene
+    const obj = (await new GLTFLoader().parseAsync(buffer, '')).scene
     studioMaterials(obj)
-    if (!yUp && isZUp(obj)) obj.quaternion.premultiply(zUpFix)
+    if (!yUp) obj.rotation.x = -Math.PI / 2
+    return this.loadObject(obj, false)
+  }
+
+  /** Mostra um objeto já carregado, centralizado. keepMaterials: mantém o material do arquivo (obj/fbx/glb texturizado). */
+  loadObject(obj: THREE.Object3D, keepMaterials = true): THREE.Object3D {
+    this.clear()
+    if (!keepMaterials) studioMaterials(obj)
+    obj.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(obj)
-    const size = box.getSize(new THREE.Vector3()).length() || 1
     const centre = box.getCenter(new THREE.Vector3())
     obj.position.sub(centre)
     const pivot = new THREE.Group()
     pivot.add(obj)
     this.scene.add(pivot)
     this.model = pivot
+    this.home = box.getSize(new THREE.Vector3()).length() || 1
+    this.resetCamera()
+    return obj
+  }
+
+  private home = 1
+
+  /** Volta a câmera para a vista inicial do objeto. */
+  resetCamera() {
+    const size = this.home
+    if (this.model) this.model.rotation.y = 0
     this.controls.target.set(0, 0, 0)
     this.camera.position.set(0, size * 0.1, size * 1.4)
     this.camera.near = size / 200
     this.camera.far = size * 50
     this.camera.updateProjectionMatrix()
+    this.controls.update()
     this.dirty = true
-    return obj
   }
 
   /**
-   * Personagem + peças vestidas. `body` são as partes do corpo do jogo (mesmo espaço do ped: a peça cai
-   * no lugar sozinha). Sem corpo, usa o manequim. Peça que cair fora do corpo encaixa pelo slot (`anchor`).
-   * Devolve as raízes: corpo... e depois as peças, na ordem pedida.
+   * Personagem + peças vestidas. Corpo do jogo e peças passam pela MESMA conversão de eixo (cada glb diz
+   * se já vem Y-up) e ficam na mesma origem 0,0,0 e escala 1:1: no GTA as peças freemode já estão no
+   * espaço do esqueleto, então caem no lugar sozinhas. Só o manequim provisório (sem corpo do jogo)
+   * usa o encaixe aproximado por slot. Devolve as raízes: corpo... e depois as peças, na ordem pedida.
    */
-  async loadOnBody(body: ArrayBuffer[], pieces: Array<{ glb: ArrayBuffer; anchor: { y: number; h: number } }>, yUp = true): Promise<THREE.Object3D[]> {
+  async loadOnBody(body: Array<{ glb: ArrayBuffer; yUp: boolean }>, pieces: Array<{ glb: ArrayBuffer; yUp: boolean; anchor: { y: number; h: number } }>): Promise<THREE.Object3D[]> {
     this.clear()
     const pivot = new THREE.Group()
     const roots: THREE.Object3D[] = []
-    const parse = async (b: ArrayBuffer) => { const o = (await new GLTFLoader().parseAsync(b, '')).scene; studioMaterials(o); return o }
+    const parse = async (b: ArrayBuffer, yUp: boolean) => {
+      const o = (await new GLTFLoader().parseAsync(b, '')).scene
+      studioMaterials(o)
+      if (!yUp) o.rotation.x = -Math.PI / 2
+      return o
+    }
     const bodyGroup = new THREE.Group()
     bodyGroup.name = 'corpo'
-    for (const b of body) { const o = await parse(b); bodyGroup.add(o); roots.push(o) }
+    for (const b of body) { const o = await parse(b.glb, b.yUp); bodyGroup.add(o); roots.push(o) }
     const usingMannequin = body.length === 0
     if (usingMannequin) bodyGroup.add(mannequin())
     pivot.add(bodyGroup)
     const objs: THREE.Object3D[] = []
-    for (const p of pieces) { const o = await parse(p.glb); objs.push(o); pivot.add(o) }
-    // O glb do sidecar já sai Y-up; o antigo podia vir Z-up. Decide pelo corpo do jogo quando existe.
-    const ref = usingMannequin ? objs[0] : bodyGroup
-    const zUp = !yUp && ref ? isZUp(ref) : false
-    if (zUp) { if (!usingMannequin) bodyGroup.quaternion.premultiply(zUpFix); for (const o of objs) o.quaternion.premultiply(zUpFix) }
+    for (const p of pieces) { const o = await parse(p.glb, p.yUp); objs.push(o); pivot.add(o) }
     pivot.updateMatrixWorld(true)
-    const bodyBox = new THREE.Box3().setFromObject(bodyGroup)
-    const bodyH = bodyBox.getSize(new THREE.Vector3()).y || 1.8
-    objs.forEach((o, i) => {
-      const anchor = pieces[i]!.anchor
-      const box = new THREE.Box3().setFromObject(o)
-      const fits = !usingMannequin && !box.isEmpty() && bodyBox.clone().expandByScalar(bodyH * 0.1).containsPoint(box.getCenter(new THREE.Vector3()))
-      if (fits || box.isEmpty()) return
-      // Segurança: sem osso/metadado que bata, centraliza e escala a peça na altura do slot.
-      const size = box.getSize(new THREE.Vector3())
-      o.scale.multiplyScalar(Math.min(Math.max((anchor.h * bodyH) / Math.max(size.y, 1e-4), 0.01), 100))
-      pivot.updateMatrixWorld(true)
-      const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())
-      const bc = bodyBox.getCenter(new THREE.Vector3())
-      o.position.add(new THREE.Vector3(bc.x - c.x, bodyBox.min.y + anchor.y * bodyH - c.y, bc.z - c.z))
-    })
+    if (usingMannequin) {
+      // Manequim não tem o esqueleto do GTA: encaixe aproximado pela altura do slot.
+      const bodyBox = new THREE.Box3().setFromObject(bodyGroup)
+      const bodyH = bodyBox.getSize(new THREE.Vector3()).y || 1.8
+      objs.forEach((o, i) => {
+        const anchor = pieces[i]!.anchor
+        const box = new THREE.Box3().setFromObject(o)
+        if (box.isEmpty()) return
+        const size = box.getSize(new THREE.Vector3())
+        o.scale.multiplyScalar(Math.min(Math.max((anchor.h * bodyH) / Math.max(size.y, 1e-4), 0.01), 100))
+        pivot.updateMatrixWorld(true)
+        const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())
+        o.position.add(new THREE.Vector3(-c.x, bodyBox.min.y + anchor.y * bodyH - c.y, -c.z))
+      })
+    }
     roots.push(...objs)
     pivot.updateMatrixWorld(true)
+    // Centraliza o conjunto inteiro (corpo + peças juntos: ninguém sai do lugar relativo).
     const all = new THREE.Box3().setFromObject(pivot)
     pivot.position.sub(all.getCenter(new THREE.Vector3()))
     this.scene.add(pivot)
@@ -259,17 +278,30 @@ export class MiniViewer {
     this.camera.near = h / 500
     this.camera.far = h * 50
     this.camera.updateProjectionMatrix()
+    this.applyBodyColor()
     this.dirty = true
     return roots
   }
 
-  /** Cor do manequim (só o provisório) e do fundo; null = fundo transparente. */
-  setColors(mannequinHex: number, background: number | null) {
+  private bodyColor = 0xd6c7b2
+  /** Pele do jogo (textura) ou manequim liso na cor escolhida. */
+  bodyTextured = false
+
+  private applyBodyColor() {
     this.body?.traverse((o) => {
-      if (o.parent?.name !== 'manequim') return
       const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
-      m?.color.setHex(mannequinHex)
+      if (!m || !(o as THREE.Mesh).isMesh) return
+      m.color.setHex(this.bodyTextured ? 0xffffff : this.bodyColor)
+      if (!this.bodyTextured && m.map) { m.map.dispose(); m.map = null }
+      m.needsUpdate = true
     })
+    this.dirty = true
+  }
+
+  /** Cor do manequim (todas as partes do corpo) e do fundo; null = fundo transparente. */
+  setColors(mannequinHex: number, background: number | null) {
+    this.bodyColor = mannequinHex
+    this.applyBodyColor()
     this.scene.background = background === null ? null : new THREE.Color(background)
     this.dirty = true
   }
@@ -307,6 +339,24 @@ export class MiniViewer {
     const blob = await new Promise<Blob | null>((ok) => this.renderer.domElement.toBlob(ok, 'image/png'))
     if (!blob) throw new Error('captura')
     return new Uint8Array(await blob.arrayBuffer())
+  }
+
+  /** Textura comprimida (DDS DXT1/3/5) direto na GPU, quando o PNG não pôde ser gerado. */
+  setTextureDds(dds: Uint8Array, target?: THREE.Object3D) {
+    const root = target ?? this.model
+    if (!root) return
+    try {
+      const data = new DDSLoader().parse(dds.buffer.slice(dds.byteOffset, dds.byteOffset + dds.byteLength) as ArrayBuffer, true)
+      const tex = new THREE.CompressedTexture(data.mipmaps as unknown as ImageData[], data.width, data.height, data.format as THREE.CompressedPixelFormat)
+      tex.minFilter = data.mipmapCount === 1 ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter
+      tex.colorSpace = THREE.SRGBColorSpace
+      tex.needsUpdate = true
+      root.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+        if (m && 'map' in m) { m.map?.dispose(); m.map = tex; m.needsUpdate = true }
+      })
+      this.dirty = true
+    } catch { /* formato que a GPU não aceita: fica sem textura */ }
   }
 
   /** Troca a textura de todas as malhas (live-sync do editor externo). */

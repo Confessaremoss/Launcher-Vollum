@@ -1,7 +1,20 @@
 // Cloud Vault — camada local (IndexedDB). Funciona offline e sem conta; a sincronização
 // com a nuvem usa esta mesma lista como cache quando estiver ligada.
 export type VaultCategory = 'armas' | 'roupas' | 'texturas' | 'projetos'
-export type VaultItem = { id: string; name: string; category: VaultCategory; size: number; createdAt: string; type: string }
+export type VaultItem = {
+  id: string
+  /** Nome do arquivo original (com extensão). */
+  name: string
+  /** Nome que o usuário deu ao importar. */
+  title?: string
+  description?: string
+  /** Miniatura PNG da prévia 3D. */
+  thumb?: Uint8Array
+  category: VaultCategory
+  size: number
+  createdAt: string
+  type: string
+}
 type Stored = VaultItem & { data: Uint8Array }
 
 const DB = 'vellum-vault'
@@ -38,8 +51,8 @@ export const vault = {
     const all = await tx<Stored[]>('readonly', (s) => s.getAll() as IDBRequest<Stored[]>)
     return all.map(({ data: _data, ...meta }) => meta).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   },
-  async add(name: string, data: Uint8Array, category = guessCategory(name)): Promise<VaultItem> {
-    const item: Stored = { id: crypto.randomUUID(), name, category, size: data.byteLength, createdAt: new Date().toISOString(), type: name.split('.').pop()?.toLowerCase() ?? '', data }
+  async add(name: string, data: Uint8Array, category = guessCategory(name), extra: { title?: string; description?: string; thumb?: Uint8Array } = {}): Promise<VaultItem> {
+    const item: Stored = { id: crypto.randomUUID(), name, category, size: data.byteLength, createdAt: new Date().toISOString(), type: name.split('.').pop()?.toLowerCase() ?? '', data, ...extra }
     await tx('readwrite', (s) => s.put(item))
     const { data: _data, ...meta } = item
     return meta
