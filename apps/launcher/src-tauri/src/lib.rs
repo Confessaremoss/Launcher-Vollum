@@ -420,9 +420,32 @@ async fn explorer_rpf_read(path: String, inner: String) -> CmdResult<tauri::ipc:
 }
 
 #[tauri::command]
-async fn explorer_index_catalog(app: tauri::AppHandle, rpf_path: String) -> CmdResult<u32> {
+async fn explorer_index_catalog(app: tauri::AppHandle, gta_dir: String) -> CmdResult<explorer::CatalogReport> {
+    use tauri::Emitter as _;
     let out = catalog_dir(&app)?;
-    blocking(move || explorer::index_catalog(&rpf_path, &out)).await
+    blocking(move || {
+        let emit = |p: explorer::CatalogProgress| {
+            let _ = app.emit("catalog-progress", p);
+        };
+        explorer::index_catalog(&gta_dir, &out, &emit)
+    })
+    .await
+}
+
+#[tauri::command]
+fn explorer_catalog_files(app: tauri::AppHandle) -> CmdResult<Vec<explorer::CatalogFile>> {
+    Ok(explorer::catalog_files(&catalog_dir(&app)?))
+}
+
+#[tauri::command]
+async fn explorer_add_dump(app: tauri::AppHandle, path: String) -> CmdResult<u32> {
+    let out = catalog_dir(&app)?;
+    blocking(move || explorer::add_dump(&path, &out)).await
+}
+
+#[tauri::command]
+fn explorer_remove_dump(app: tauri::AppHandle, pack: String) -> CmdResult<()> {
+    explorer::remove_dump(&pack, &catalog_dir(&app)?)
 }
 
 #[tauri::command]
@@ -530,6 +553,9 @@ pub fn run() {
             explorer_rpf_read,
             explorer_index_catalog,
             explorer_catalog_dir,
+            explorer_catalog_files,
+            explorer_add_dump,
+            explorer_remove_dump,
             ytd_info,
             ytd_texture,
             edit_texture_open,

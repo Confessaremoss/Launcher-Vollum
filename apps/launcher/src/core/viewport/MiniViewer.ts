@@ -9,8 +9,33 @@ function studioMaterials(root: THREE.Object3D) {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
-    mesh.material = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.75, side: THREE.DoubleSide, transparent: true, alphaTest: 0.05 })
+        // Opaco: muitas texturas do GTA guardam outra coisa no alfa e deixariam a peça invisível.
+    mesh.material = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.75, side: THREE.DoubleSide })
   })
+}
+
+/** GTA é Z para cima; o three é Y. Se a malha está "deitada", põe de pé. */
+export function isZUp(obj: THREE.Object3D): boolean {
+  const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3())
+  return size.z > size.y * 1.2
+}
+
+const zUpFix = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
+
+/** Manequim simples (1,8 m, pés no chão) para quando o corpo do jogo não está no catálogo. */
+function mannequin(): THREE.Group {
+  const g = new THREE.Group()
+  const mat = new THREE.MeshStandardMaterial({ color: 0x8a7f74, roughness: 0.9, metalness: 0 })
+  const add = (geo: THREE.BufferGeometry, x: number, y: number, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m) }
+  add(new THREE.SphereGeometry(0.11, 24, 16), 0, 1.66)
+  add(new THREE.CylinderGeometry(0.05, 0.06, 0.08, 16), 0, 1.53)
+  add(new THREE.CapsuleGeometry(0.17, 0.42, 6, 16), 0, 1.22)
+  add(new THREE.CapsuleGeometry(0.045, 0.56, 4, 12), -0.25, 1.15)
+  add(new THREE.CapsuleGeometry(0.045, 0.56, 4, 12), 0.25, 1.15)
+  add(new THREE.CapsuleGeometry(0.07, 0.72, 4, 12), -0.1, 0.5)
+  add(new THREE.CapsuleGeometry(0.07, 0.72, 4, 12), 0.1, 0.5)
+  g.name = 'manequim'
+  return g
 }
 
 export class MiniViewer {
@@ -130,6 +155,7 @@ export class MiniViewer {
     const gltf = await new GLTFLoader().parseAsync(buffer, '')
     const obj = gltf.scene
     studioMaterials(obj)
+    if (isZUp(obj)) obj.quaternion.premultiply(zUpFix)
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3()).length() || 1
     const centre = box.getCenter(new THREE.Vector3())
@@ -146,31 +172,58 @@ export class MiniViewer {
     return obj
   }
 
-  /** Várias malhas no mesmo espaço do ped (sem recentrar): cada peça cai no lugar do slot. */
-  async loadParts(buffers: ArrayBuffer[], dim: ReadonlySet<number> = new Set()): Promise<THREE.Object3D[]> {
+  /**
+   * Personagem + peça. `body` são as partes do corpo do jogo (mesmo espaço do ped: a peça cai no lugar
+   * sozinha). Sem corpo, usa o manequim. Se a peça cair fora do corpo, encaixa pelo slot (`anchor`).
+   * Devolve as raízes: corpo... e por último a peça.
+   */
+  async loadOnBody(body: ArrayBuffer[], piece: ArrayBuffer, anchor: { y: number; h: number }): Promise<THREE.Object3D[]> {
     this.clear()
     const pivot = new THREE.Group()
     const roots: THREE.Object3D[] = []
-    for (const [i, b] of buffers.entries()) {
-      const obj = (await new GLTFLoader().parseAsync(b, '')).scene
-      studioMaterials(obj)
-      if (dim.has(i)) obj.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
-        if (m && 'color' in m) { m.transparent = true; m.opacity = 0.9 }
-      })
-      pivot.add(obj)
-      roots.push(obj)
+    const parse = async (b: ArrayBuffer) => { const o = (await new GLTFLoader().parseAsync(b, '')).scene; studioMaterials(o); return o }
+    const bodyGroup = new THREE.Group()
+    for (const b of body) { const o = await parse(b); bodyGroup.add(o); roots.push(o) }
+    const usingMannequin = body.length === 0
+    if (usingMannequin) bodyGroup.add(mannequin())
+    const pieceObj = await parse(piece)
+    // Corpo do jogo e peça compartilham o eixo: decide pelo corpo (mais confiável).
+    const zUp = usingMannequin ? isZUp(pieceObj) : isZUp(bodyGroup)
+    if (!usingMannequin && zUp) bodyGroup.quaternion.premultiply(zUpFix)
+    if (zUp) pieceObj.quaternion.premultiply(zUpFix)
+    pivot.add(bodyGroup, pieceObj)
+    pivot.updateMatrixWorld(true)
+
+    const bodyBox = new THREE.Box3().setFromObject(bodyGroup)
+    const pieceBox = new THREE.Box3().setFromObject(pieceObj)
+    const bodyH = bodyBox.getSize(new THREE.Vector3()).y || 1.8
+    const fits = !usingMannequin && !pieceBox.isEmpty() && bodyBox.clone().expandByScalar(bodyH * 0.1).containsPoint(pieceBox.getCenter(new THREE.Vector3()))
+    if (!fits && !pieceBox.isEmpty()) {
+      // Segurança: sem osso/metadado que bata, centraliza e escala a peça na altura do slot.
+      const size = pieceBox.getSize(new THREE.Vector3())
+      const scale = (anchor.h * bodyH) / Math.max(size.y, 1e-4)
+      pieceObj.scale.multiplyScalar(Math.min(Math.max(scale, 0.01), 100))
+      pivot.updateMatrixWorld(true)
+      const c = new THREE.Box3().setFromObject(pieceObj).getCenter(new THREE.Vector3())
+      const bodyC = bodyBox.getCenter(new THREE.Vector3())
+      pieceObj.position.add(new THREE.Vector3(bodyC.x - c.x, bodyBox.min.y + anchor.y * bodyH - c.y, bodyC.z - c.z))
     }
-    const box = new THREE.Box3().setFromObject(pivot)
-    const size = box.getSize(new THREE.Vector3()).length() || 1
-    const centre = box.getCenter(new THREE.Vector3())
+    roots.push(pieceObj)
+
+    pivot.updateMatrixWorld(true)
+    const all = new THREE.Box3().setFromObject(pivot)
+    const centre = all.getCenter(new THREE.Vector3())
     pivot.position.sub(centre)
     this.scene.add(pivot)
     this.model = pivot
-    this.controls.target.set(0, 0, 0)
-    this.camera.position.set(0, size * 0.05, size * 1.1)
-    this.camera.near = size / 200
-    this.camera.far = size * 50
+    const h = all.getSize(new THREE.Vector3()).y || 1.8
+    // Mira na peça (a câmera nunca começa longe dela).
+    const focus = new THREE.Box3().setFromObject(pieceObj).getCenter(new THREE.Vector3())
+    if (!Number.isFinite(focus.y)) focus.set(0, 0, 0)
+    this.controls.target.copy(focus)
+    this.camera.position.set(focus.x, focus.y + h * 0.05, focus.z + h * 1.1)
+    this.camera.near = h / 500
+    this.camera.far = h * 50
     this.camera.updateProjectionMatrix()
     return roots
   }

@@ -141,7 +141,7 @@ export function TimelinePanel({ project, update, stage, parts, selected, selecte
 
   return (
     <section aria-label="Timeline" className="flex h-44 shrink-0 flex-col border-t border-sand/10 bg-[#070707] text-xs text-sand/70">
-      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-sand/10 px-2">
+      <div className="flex h-8 shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-sand/10 px-2">
         <button type="button" onClick={() => go(0)} title="Início" className="h-6 border border-sand/15 px-2 hover:border-sand/40">|◂</button>
         <button type="button" onClick={() => setPlaying((p) => !p)} aria-pressed={playing} title="Play/Pause (Espaço)" className={`h-6 w-16 border px-2 ${playing ? 'border-wine bg-wine text-sand' : 'border-sand/15 hover:border-sand/40'}`}>
           {playing ? 'Pausar' : 'Play'}
@@ -170,7 +170,7 @@ export function TimelinePanel({ project, update, stage, parts, selected, selecte
       </div>
 
       <div className="flex min-h-0 flex-1">
-        <div className="flex w-[22rem] shrink-0 flex-col gap-1 border-r border-sand/10 p-2">
+        <div className="flex w-[clamp(16rem,28vw,22rem)] shrink-0 flex-col gap-1 border-r border-sand/10 p-2">
           {(['pos', 'rot', 'scale'] as const).map((k) => (
             <div key={k} className="flex items-center gap-1">
               <span className="w-16 text-[11px] text-sand/50">{k === 'pos' ? 'Posição' : k === 'rot' ? 'Rotação °' : 'Escala'}</span>
