@@ -103,7 +103,7 @@ export function TattooModule() {
     const v = viewer.current
     if (!v || !loaded) return
     v.clearDecals()
-    for (const t of list) if (t.hit && t.gender === gender) void v.place(t.id, t.bitmap, t)
+    for (const t of list) if (t.hit && t.gender === gender) void v.place(t.id, t.bitmap, { ...t, hit: t.hit })
   }, [list, gender, loaded])
 
   const current = list.find((t) => t.id === sel) ?? null
