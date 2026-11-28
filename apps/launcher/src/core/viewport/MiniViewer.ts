@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DDSLoader } from 'three/examples/jsm/loaders/DDSLoader.js'
+import { stripShorts } from '../../modules/clothing/bodyMath'
 
 /**
  * Geometria segura para roupas do GTA: tira a cor de vértice (o RAGE guarda vento/AO nela e vem 0,0,0,
@@ -57,6 +58,19 @@ export function isZUp(obj: THREE.Object3D): boolean {
 }
 
 
+/** Tira o short das malhas da calça base (fica só a ilha das pernas). */
+function removeShorts(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    const pos = mesh.geometry.getAttribute('position')
+    const idx = mesh.geometry.getIndex()
+    if (!pos || !idx) return
+    const keep = stripShorts(pos.array as ArrayLike<number>, idx.array as ArrayLike<number>)
+    if (keep.length !== idx.count) mesh.geometry.setIndex(keep)
+  })
+}
+
 /** Medidas das pernas lisas (ver legFrame em bodyMath). */
 export type LegFrame = { waistY: number; ankleY: number; soleY: number; hipX: number; legZ: number; footZ: number; footLen: number }
 
@@ -64,7 +78,7 @@ export type LegFrame = { waistY: number; ankleY: number; soleY: number; hipX: nu
  * Pernas, quadril e pés lisos do manequim cru (sem calça e sem sapato), no espaço do corpo do GTA.
  * Justos: a calça ou o sapato de verdade vestem por cima sem atravessar.
  */
-function bareLegs(f: LegFrame, legs: boolean, feet: boolean): THREE.Group {
+function bareLegs(f: LegFrame, legs: boolean, feet: boolean, pelvis = legs): THREE.Group {
   const g = new THREE.Group()
   g.name = 'pernas-lisas'
   const mat = new THREE.MeshStandardMaterial({ color: 0xd6c7b2, roughness: 0.85, metalness: 0, side: THREE.DoubleSide })
@@ -77,9 +91,11 @@ function bareLegs(f: LegFrame, legs: boolean, feet: boolean): THREE.Group {
   const legX = f.hipX * 0.52
   const hipY = f.waistY - 0.1
   const kneeY = hipY - (hipY - f.ankleY) * 0.5
-  if (legs) {
+  if (pelvis) {
     // Quadril: elipsoide justo logo abaixo da cintura.
     add(new THREE.SphereGeometry(1, 32, 20), 0, hipY + 0.02, f.legZ, f.hipX * 0.95, 0.12, 0.1)
+  }
+  if (legs) {
     for (const side of [-1, 1]) {
       const thigh = new THREE.CylinderGeometry(0.075, 0.056, hipY - kneeY, 24, 1, true)
       add(thigh, side * legX, (hipY + kneeY) / 2, f.legZ)
@@ -309,9 +325,9 @@ export class MiniViewer {
    * usa o encaixe aproximado por slot. Devolve as raízes: corpo... e depois as peças, na ordem pedida.
    */
   async loadOnBody(
-    body: Array<{ glb: ArrayBuffer; yUp: boolean }>,
+    body: Array<{ glb: ArrayBuffer; yUp: boolean; strip?: boolean }>,
     pieces: Array<{ glb: ArrayBuffer; yUp: boolean; anchor: { y: number; h: number } }>,
-    bare?: { frame: LegFrame; legs: boolean; feet: boolean } | null,
+    bare?: { frame: LegFrame; legs: boolean; feet: boolean; pelvis?: boolean } | null,
   ): Promise<THREE.Object3D[]> {
     this.clear()
     const pivot = new THREE.Group()
@@ -324,8 +340,14 @@ export class MiniViewer {
     }
     const bodyGroup = new THREE.Group()
     bodyGroup.name = 'corpo'
-    for (const b of body) { const o = await parse(b.glb, b.yUp); bodyGroup.add(o); roots.push(o) }
-    if (body.length && bare && (bare.legs || bare.feet)) bodyGroup.add(bareLegs(bare.frame, bare.legs, bare.feet))
+    for (const b of body) {
+      const o = await parse(b.glb, b.yUp)
+      if (b.strip) removeShorts(o)
+      bodyGroup.add(o)
+      roots.push(o)
+    }
+    const pelvis = bare?.pelvis ?? bare?.legs ?? false
+    if (body.length && bare && (bare.legs || bare.feet || pelvis)) bodyGroup.add(bareLegs(bare.frame, bare.legs, bare.feet, pelvis))
     const usingMannequin = body.length === 0
     if (usingMannequin) bodyGroup.add(mannequin())
     pivot.add(bodyGroup)

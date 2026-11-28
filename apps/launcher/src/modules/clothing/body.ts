@@ -6,11 +6,13 @@ import { queryCatalog } from '../asset-explorer/catalog'
 import { diffusePng, modelGlb } from './texture'
 import type { Gender, Slot } from './names'
 import { autoArms, glbExtent, legFrame, type LegFrame } from './bodyMath'
+export { stripShorts } from './bodyMath'
 
 export { autoArms, glbExtent }
 export type { LegFrame }
 
-export type BodyPart = { slot: Slot; glb: ArrayBuffer; png: Uint8Array | null; yUp: boolean }
+/** strip: tira o short (ilha da cintura) da calça base. */
+export type BodyPart = { slot: Slot; glb: ArrayBuffer; png: Uint8Array | null; yUp: boolean; strip?: boolean }
 
 /**
  * Partes do GTA no manequim cru: só cabeça e tronco com braços/mãos (uppr). A calça (lowr_000) e o
@@ -53,14 +55,30 @@ async function loadPart(gender: Gender, slot: Slot, drawables: number[]): Promis
   return null
 }
 
-/** Corpo completo do GTA (cabeça aos pés) com o estilo de braços pedido. null = sem catálogo. */
+/**
+ * Manequim base, montado do GTA do próprio usuário (nenhum arquivo do jogo vai no instalador).
+ * Masculino: head_000 + uppr (braços) + lowr_014 sem o short (só as pernas) + feet_001 (pés);
+ * o quadril liso entra pelo viewport. Feminino: head + uppr; pernas e pés lisos gerados.
+ */
+const MALE_LEGS = { lowr: 14, feet: 1 }
+
 export async function loadBody(gender: Gender, arms: Exclude<Arms, 'auto'> = 'full'): Promise<BodyPart[] | null> {
   const parts: BodyPart[] = []
   for (const slot of BODY_SLOTS) {
     const part = await loadPart(gender, slot, slot === 'uppr' ? ARMS_DRAWABLE[arms] : [0])
     if (part) parts.push(part)
   }
+  if (gender === 'mp_m_freemode_01' && parts.length) {
+    const legs = await loadPart(gender, 'lowr', [MALE_LEGS.lowr])
+    const feet = await loadPart(gender, 'feet', [MALE_LEGS.feet])
+    if (legs && feet) parts.push({ ...legs, strip: true }, feet)
+  }
   return parts.length ? parts : null
+}
+
+/** O corpo do masculino já tem pernas e pés do jogo (sem o short). */
+export function hasGameLegs(parts: BodyPart[]): boolean {
+  return parts.some((p) => p.slot === 'lowr') && parts.some((p) => p.slot === 'feet')
 }
 
 /** Medidas das pernas e pés lisos (lidas da calça e do sapato base, que não são exibidos). */

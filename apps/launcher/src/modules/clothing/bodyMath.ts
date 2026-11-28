@@ -66,3 +66,43 @@ export function legFrame(lowr: ArrayBuffer | null, feet: ArrayBuffer | null): Le
     footLen: f ? Math.max(0.16, Math.min(0.3, f.maxZ - f.minZ)) : 0.24,
   }
 }
+
+/**
+ * Tira o short da calça base do masculino (lowr_014): solda vértices pela posição, separa as ilhas
+ * de malha e mantém só as que descem até perto do chão (as pernas). O short é a ilha da cintura.
+ * Devolve os índices dos triângulos mantidos (todos, se não achar o que tirar).
+ */
+export function stripShorts(pos: ArrayLike<number>, index: ArrayLike<number>): number[] {
+  const n = pos.length / 3
+  const weld = new Map<string, number>()
+  const id = new Int32Array(n)
+  for (let v = 0; v < n; v++) {
+    const k = `${Math.round(pos[v * 3]! * 1e4)},${Math.round(pos[v * 3 + 1]! * 1e4)},${Math.round(pos[v * 3 + 2]! * 1e4)}`
+    let w = weld.get(k)
+    if (w === undefined) { w = weld.size; weld.set(k, w) }
+    id[v] = w
+  }
+  const parent = Array.from({ length: weld.size }, (_, i) => i)
+  const find = (a: number): number => { while (parent[a] !== a) { parent[a] = parent[parent[a]!]!; a = parent[a]! } return a }
+  for (let t = 0; t + 2 < index.length; t += 3) {
+    const a = find(id[index[t]!]!)
+    parent[find(id[index[t + 1]!]!)] = a
+    parent[find(id[index[t + 2]!]!)] = a
+  }
+  let minY = Infinity
+  let maxY = -Infinity
+  const islandMin = new Map<number, number>()
+  for (let v = 0; v < n; v++) {
+    const y = pos[v * 3 + 1]!
+    minY = Math.min(minY, y)
+    maxY = Math.max(maxY, y)
+    const r = find(id[v]!)
+    islandMin.set(r, Math.min(islandMin.get(r) ?? Infinity, y))
+  }
+  const limit = minY + (maxY - minY) * 0.35
+  const keep: number[] = []
+  for (let t = 0; t + 2 < index.length; t += 3) {
+    if ((islandMin.get(find(id[index[t]!]!)) ?? Infinity) <= limit) keep.push(index[t]!, index[t + 1]!, index[t + 2]!)
+  }
+  return keep.length && keep.length < index.length ? keep : Array.from(index)
+}
