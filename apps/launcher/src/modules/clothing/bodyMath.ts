@@ -76,7 +76,7 @@ export function legFrame(lowr: ArrayBuffer | null, feet: ArrayBuffer | null): Le
  * de malha e mantém só as que descem até perto do chão (as pernas). O short é a ilha da cintura.
  * Devolve os índices dos triângulos mantidos (todos, se não achar o que tirar).
  */
-export function stripShorts(pos: ArrayLike<number>, index: ArrayLike<number>): number[] {
+export function stripShorts(pos: ArrayLike<number>, index: ArrayLike<number>, limitY?: number): number[] {
   const n = pos.length / 3
   const weld = new Map<string, number>()
   const id = new Int32Array(n)
@@ -103,10 +103,12 @@ export function stripShorts(pos: ArrayLike<number>, index: ArrayLike<number>): n
     const r = find(id[v]!)
     islandMin.set(r, Math.min(islandMin.get(r) ?? Infinity, y))
   }
-  const limit = minY + (maxY - minY) * 0.35
+  // limitY vem de fora quando a calça tem várias malhas (pele e short separados no .ydd).
+  const limit = limitY ?? minY + (maxY - minY) * 0.35
   const keep: number[] = []
   for (let t = 0; t + 2 < index.length; t += 3) {
     if ((islandMin.get(find(id[index[t]!]!)) ?? Infinity) <= limit) keep.push(index[t]!, index[t + 1]!, index[t + 2]!)
   }
+  if (limitY !== undefined) return keep
   return keep.length && keep.length < index.length ? keep : Array.from(index)
 }

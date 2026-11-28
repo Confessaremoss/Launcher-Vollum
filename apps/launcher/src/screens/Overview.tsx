@@ -27,6 +27,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.25.0', notes: ['Arquivos soltos (.yft, .ydd, .ytd com RSC7) agora são descomprimidos: carros e .ytd importados abrem', 'Vehicle Editor aceita pasta do resource; aviso claro para arquivo criptografado (CFX Escrow)', 'Manequim: short removido mesmo quando é malha separada'] },
   { version: '0.24.0', notes: ['Carros: Vehicle Editor (lê .yft, .ytd, .meta ou .zip; hierarquia, rodas e vidros, seleção no 3D)', 'Carros: Texture Studio com UV real por slot, livery no 3D, Baixar UVMap e .ytd novo', 'Manequim próprio: carregue seu .obj/.glb no Estúdio (fica só neste PC)'] },
   { version: '0.23.0', notes: ['Manequim feminino com o corpo do jogo: head_045, braços, lowr_010 e feet_001'] },
   { version: '0.22.0', notes: ['Manequim masculino com pernas e pés do jogo (lowr_014 sem o short, feet_001) e quadril liso', 'Calça ou sapato vestido esconde a parte do manequim'] },

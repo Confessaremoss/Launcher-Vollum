@@ -161,16 +161,25 @@ async function customBody(c: CustomBody): Promise<THREE.Object3D> {
   return root
 }
 
-/** Tira o short das malhas da calça base (fica só a ilha das pernas). */
+/**
+ * Tira o short da calça base (fica só o que desce até o chão: as pernas). O limite vale para o objeto
+ * inteiro: no .ydd a pele e o short costumam ser malhas separadas, e o short sozinho não tem "chão".
+ */
 function removeShorts(root: THREE.Object3D) {
+  root.updateMatrixWorld(true)
+  const box = new THREE.Box3().setFromObject(root)
+  if (box.isEmpty()) return
+  const limit = box.min.y + (box.max.y - box.min.y) * 0.35
   root.traverse((o) => {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
     const pos = mesh.geometry.getAttribute('position')
+    if (!pos) return
     const idx = mesh.geometry.getIndex()
-    if (!pos || !idx) return
-    const keep = stripShorts(pos.array as ArrayLike<number>, idx.array as ArrayLike<number>)
-    if (keep.length !== idx.count) mesh.geometry.setIndex(keep)
+    const index = idx ? (idx.array as ArrayLike<number>) : Array.from({ length: pos.count }, (_, i) => i)
+    const keep = stripShorts(pos.array as ArrayLike<number>, index, limit)
+    if (keep.length === 0) mesh.visible = false
+    else if (keep.length !== index.length) mesh.geometry.setIndex(keep)
   })
 }
 

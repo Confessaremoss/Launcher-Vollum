@@ -176,7 +176,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
               <div className="absolute inset-0 grid place-items-center">
                 <div className="flex w-[min(420px,90%)] flex-col items-center gap-3 border border-dashed border-sand/20 bg-ink-900 p-6 text-center text-xs text-sand/55">
                   <p className="text-sm font-semibold text-sand">Carregue um veículo</p>
-                  <p>.yft + .ytd + .meta, ou o .zip do addon.</p>
+                  <p>.yft + .ytd (os .meta são opcionais), a pasta do resource ou o .zip do addon.</p>
                   {step ? (
                     <ol className="flex w-full flex-col gap-1 text-left font-mono text-[11px]">
                       {STEPS.map(([k, l], i) => {
@@ -185,10 +185,16 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                       })}
                     </ol>
                   ) : (
-                    <label className={`${btn('primary', 'lg')} cursor-pointer`}>
-                      <Icon name="upload" className="h-3.5 w-3.5" />Escolher arquivos
-                      <input type="file" multiple accept=".yft,.ytd,.meta,.zip" className="hidden" onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <label className={`${btn('primary', 'lg')} cursor-pointer`}>
+                        <Icon name="upload" className="h-3.5 w-3.5" />Arquivos ou .zip
+                        <input type="file" multiple accept=".yft,.ytd,.meta,.zip" className="hidden" onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
+                      </label>
+                      <label className={`${btn('secondary', 'lg')} cursor-pointer`} title="Pasta do resource (lê todas as subpastas: stream/, data/...)">
+                      <Icon name="folder" className="h-3.5 w-3.5" />Pasta
+                      <input type="file" multiple className="hidden" {...{ webkitdirectory: '', directory: '' }} onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
                     </label>
+                    </div>
                   )}
                 </div>
               </div>
@@ -198,10 +204,16 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
 
         <aside className="flex w-[clamp(260px,19vw,340px)] shrink-0 flex-col border-l border-sand/10 bg-ink-900 text-xs max-[1240px]:w-[260px]">
           <div className="flex flex-col gap-2 border-b border-sand/10 p-3">
-            <label className={`${btn('primary')} w-full cursor-pointer`}>
-              {vehicle ? 'Trocar veículo' : 'Carregar veículo'}
-              <input type="file" multiple accept=".yft,.ytd,.meta,.zip" className="hidden" onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
-            </label>
+            <div className="flex gap-1">
+              <label className={`${btn('primary')} min-w-0 flex-1 cursor-pointer`}>
+                {vehicle ? 'Trocar veículo' : 'Carregar veículo'}
+                <input type="file" multiple accept=".yft,.ytd,.meta,.zip" className="hidden" onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
+              </label>
+              <label className={`${btn()} cursor-pointer`} title="Pasta do resource (lê todas as subpastas: stream/, data/...)">
+                      <Icon name="folder" className="h-3.5 w-3.5" />Pasta
+                      <input type="file" multiple className="hidden" {...{ webkitdirectory: '', directory: '' }} onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
+                    </label>
+            </div>
             <div className="grid grid-cols-3 gap-px border border-sand/10 bg-sand/10">
               {([['Peças', String(parts.length)], ['Texturas', String(vehicle?.textures.length ?? 0)], ['Pacote', vehicle ? mb(vehicle.size) : '—']] as const).map(([l, v]) => (
                 <div key={l} className="bg-ink-900 px-2 py-1.5"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{l}</p><p className="truncate font-mono text-sm tabular-nums text-sand">{v}</p></div>
