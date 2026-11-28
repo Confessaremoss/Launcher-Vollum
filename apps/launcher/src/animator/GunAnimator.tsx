@@ -19,7 +19,7 @@ type Placing = { kind: 'effect'; id: string } | { kind: 'attach'; id: string } |
 
 // Gun Animator: só animação. Arma e Export: configurar e exportar (puxa as animações do Gun Animator).
 const ANIMATOR_TABS: Array<[Tab, string]> = [['animate', 'Animar peças']]
-const WEAPON_TABS: Array<[Tab, string]> = [['weapon', 'Arma'], ['attach', 'Anexos'], ['effects', 'Efeitos'], ['glow', 'Brilhos']]
+const WEAPON_TABS: Array<[Tab, string]> = [['weapon', 'Arma'], ['attach', 'Anexos'], ['effects', 'Efeitos']]
 const STATES: Array<[PreviewState, string]> = [['walk', 'Andar'], ['sprint', 'Correr'], ['turn', 'Virar'], ['aim', 'Mirar'], ['fire', 'Atirar'], ['reload', 'Recarregar'], ['jolt', 'Tranco']]
 
 function download(name: string, text: string) {

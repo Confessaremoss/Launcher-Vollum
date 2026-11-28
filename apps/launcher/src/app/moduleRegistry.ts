@@ -37,6 +37,14 @@ export const CATEGORIES: NavCategory[] = [
     ],
   },
   {
+    id: 'carros',
+    label: 'Carros',
+    tools: [
+      { route: 'overview', label: 'Vehicle Explorer', soon: true },
+      { route: 'overview', label: 'Handling & Texturas', soon: true },
+    ],
+  },
+  {
     id: 'vault',
     label: 'Cloud Vault',
     tools: [{ route: 'vault', label: 'Meus arquivos', shortcut: '7' }],

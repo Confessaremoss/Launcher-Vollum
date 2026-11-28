@@ -26,17 +26,13 @@ function getRenderer() {
   return renderer
 }
 
-async function render(item: CatalogEntry): Promise<Uint8Array | null> {
-  const ydd = await api.explorer.readFile(item.ydd.path)
-  const ytd = item.ytds[0] ? await api.explorer.readFile(item.ytds[0].path).catch(() => undefined) : undefined
-  const { glb } = await modelGlb(ydd, ytd)
-  const png = ytd ? await diffusePng(ytd) : null
+/** PNG (192px, fundo transparente) de um objeto 3D qualquer. Libera tudo da GPU depois. */
+export async function renderObjectThumb(obj: THREE.Object3D, png?: Uint8Array | null): Promise<Uint8Array | null> {
   const scene = new THREE.Scene()
   scene.add(new THREE.AmbientLight(0xffffff, 0.7), new THREE.HemisphereLight(0xfff6ec, 0x2a2224, 0.9))
   const key = new THREE.DirectionalLight(0xffffff, 2)
   key.position.set(2, 3, 3)
   scene.add(key)
-  const obj = (await new GLTFLoader().parseAsync(glb, '')).scene
   let tex: THREE.Texture | null = null
   if (png) {
     const bmp = await createImageBitmap(new Blob([new Uint8Array(png)], { type: 'image/png' }))
@@ -47,14 +43,16 @@ async function render(item: CatalogEntry): Promise<Uint8Array | null> {
   }
   obj.traverse((o) => {
     const m = o as THREE.Mesh
-    if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.8, side: THREE.DoubleSide, map: tex })
+    if (m.isMesh && (tex || !m.material)) m.material = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.8, side: THREE.DoubleSide, map: tex })
   })
   const box = new THREE.Box3().setFromObject(obj)
   const size = box.getSize(new THREE.Vector3())
   const centre = box.getCenter(new THREE.Vector3())
+  const holder = new THREE.Group()
   obj.position.sub(centre)
-  scene.add(obj)
-  const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100)
+  holder.add(obj)
+  scene.add(holder)
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 1000)
   const r = Math.max(size.x, size.y, size.z) || 1
   cam.position.set(r * 0.5, r * 0.25, r * 2.1)
   cam.lookAt(0, 0, 0)
@@ -65,11 +63,21 @@ async function render(item: CatalogEntry): Promise<Uint8Array | null> {
     const m = o as THREE.Mesh
     if (!m.isMesh) return
     m.geometry.dispose()
-    ;(m.material as THREE.Material).dispose()
+    for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.dispose()
   })
   tex?.dispose()
   THREE.Cache.clear()
   return blob ? new Uint8Array(await blob.arrayBuffer()) : null
+}
+
+async function render(item: CatalogEntry): Promise<Uint8Array | null> {
+  const ydd = await api.explorer.readFile(item.ydd.path)
+  const ytd = item.ytds[0] ? await api.explorer.readFile(item.ytds[0].path).catch(() => undefined) : undefined
+  const { glb } = await modelGlb(ydd, ytd)
+  const png = ytd ? await diffusePng(ytd) : null
+  const obj = (await new GLTFLoader().parseAsync(glb, '')).scene
+  obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = undefined as unknown as THREE.Material })
+  return renderObjectThumb(obj, png ?? null)
 }
 
 async function pump() {

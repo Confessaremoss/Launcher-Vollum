@@ -38,3 +38,22 @@ export async function diffusePng(ytd: Uint8Array): Promise<Uint8Array | null> {
   const i = Math.max(0, list.findIndex((t) => /diff/i.test(t.name)))
   return texturePng(ytd, i, list)
 }
+
+export type Diffuse = { png: Uint8Array | null; dds: Uint8Array | null; error: string | null; info: TexInfo | null }
+
+/** Textura difusa pronta para o 3D: PNG; se não decodificar, o DDS original (a GPU descomprime DXT). */
+export async function diffuse(ytd: Uint8Array): Promise<Diffuse> {
+  let list: TexInfo[] = []
+  try {
+    list = await api.cw.textures(ytd)
+  } catch (e) {
+    const png = await api.explorer.ytdTexture(ytd, 0, 'png').catch(() => null)
+    return { png, dds: null, error: png ? null : String((e as { detail?: string }).detail ?? 'falha ao ler o .ytd'), info: null }
+  }
+  if (!list.length) return { png: null, dds: null, error: 'o .ytd não tem texturas', info: null }
+  const i = Math.max(0, list.findIndex((t) => /diff/i.test(t.name)))
+  const t = list[i]!
+  const png = t.png ? await api.explorer.readFile(t.png).catch(() => null) : null
+  const dds = !png && t.dds ? await api.explorer.readFile(t.dds).catch(() => null) : null
+  return { png, dds, error: png || dds ? null : `formato ${t.format} não decodificado`, info: t }
+}
