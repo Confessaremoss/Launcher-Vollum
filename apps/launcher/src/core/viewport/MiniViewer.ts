@@ -34,6 +34,10 @@ function mannequin(): THREE.Group {
   add(new THREE.CapsuleGeometry(0.045, 0.56, 4, 12), 0.25, 1.15)
   add(new THREE.CapsuleGeometry(0.07, 0.72, 4, 12), -0.1, 0.5)
   add(new THREE.CapsuleGeometry(0.07, 0.72, 4, 12), 0.1, 0.5)
+  add(new THREE.SphereGeometry(0.045, 16, 12), -0.25, 0.8)
+  add(new THREE.SphereGeometry(0.045, 16, 12), 0.25, 0.8)
+  add(new THREE.BoxGeometry(0.09, 0.06, 0.22), -0.1, 0.03, 0.04)
+  add(new THREE.BoxGeometry(0.09, 0.06, 0.22), 0.1, 0.03, 0.04)
   g.name = 'manequim'
   return g
 }
@@ -147,7 +151,6 @@ export class MiniViewer {
     this.raf = requestAnimationFrame(this.loop)
     if (document.hidden) return
     if (this.autoRotate && this.model) { this.model.rotation.y += 0.01; this.dirty = true }
-    if (this.breathing && this.body) { this.body.scale.y = 1 + Math.sin(performance.now() / 900) * 0.004; this.dirty = true }
     const moved = this.controls.update()
     if (!moved && !this.dirty) return
     this.dirty = false
@@ -305,9 +308,6 @@ export class MiniViewer {
     this.scene.background = background === null ? null : new THREE.Color(background)
     this.dirty = true
   }
-
-  /** Respiração sutil (escala do tronco). */
-  breathing = false
 
   /** Vista lateral (90°). */
   setSide() {

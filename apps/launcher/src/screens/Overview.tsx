@@ -21,6 +21,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.16.0', notes: ['Personagem do GTA completo, da cabeça aos pés, com cor única', 'Braços automáticos pela manga (Só Mãos, Manga Curta, Completo) ou escolha manual', 'Estúdio mais limpo: só o seletor de cor, sem Pele do GTA e Respiração'] },
   { version: '0.15.0', notes: ['Roupa no personagem na mesma origem e escala do corpo, sem encaixe manual', 'Manequim claro com cor que troca de verdade; texturas no Explorer com erro visível', 'Meus arquivos com nome, descrição, prévia 3D e Visualizar; aba Carros em preparação'] },
   { version: '0.14.0', notes: ['Leitor do GTA novo (CodeWalker.Core): catálogo, corpo real, texturas e .ymt do pack', 'Galeria com miniaturas, Ctrl+clique para combinar peças no personagem', 'Cloth Studio com variações A/B/C, Editar PSD, Editar UV e exportações'] },
   { version: '0.13.0', notes: ['Explorer sem estouro de memória: .rpf mapeado, só os archives de roupa, peça extraída ao clicar', 'Busca e páginas de 100 no backend; 3D renderiza só quando algo muda e libera a VRAM', 'Logo original na entrada; dentro do app só o nome'] },

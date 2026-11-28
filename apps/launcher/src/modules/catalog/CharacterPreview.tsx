@@ -7,7 +7,7 @@ import { errorMessage } from '../../messages'
 import { zip } from '../../animator/export/zip'
 import { MiniViewer } from '../../core/viewport/MiniViewer'
 import type { Gender, Slot } from '../clothing/names'
-import { SLOT_ANCHOR, coveredBody, loadBody } from '../clothing/body'
+import { ARMS_LABEL, SLOT_ANCHOR, autoArms, coveredBody, fullArmsGlb, loadBody, type Arms } from '../clothing/body'
 import { diffuse, modelGlb } from '../clothing/texture'
 
 export type Worn = { id: string; slot: Slot; ydd: Uint8Array; ytd?: Uint8Array; png?: Uint8Array }
@@ -29,9 +29,9 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
   const [onBody, setOnBody] = useState(true)
   const [spin, setSpin] = useState(false)
   const [light, setLight] = useState(1)
-  const [breath, setBreath] = useState(false)
   const [mannequin, setMannequin] = useState('#d6c7b2')
-  const [skin, setSkin] = useState(false)
+  const [arms, setArms] = useState<Arms>('auto')
+  const [armsUsed, setArmsUsed] = useState<Exclude<Arms, 'auto'> | null>(null)
   const [texError, setTexError] = useState<string | null>(null)
   const [bg, setBg] = useState('#0b0b0b')
   const [noBody, setNoBody] = useState(false)
@@ -47,7 +47,6 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
   useEffect(() => { if (viewer.current) viewer.current.onFace = onFace ?? (() => {}) }, [onFace])
   useEffect(() => { if (viewer.current) viewer.current.autoRotate = spin }, [spin])
   useEffect(() => { viewer.current?.setBrightness(light) }, [light])
-  useEffect(() => { if (viewer.current) viewer.current.breathing = breath }, [breath])
   useEffect(() => { viewer.current?.setColors(parseInt(mannequin.slice(1), 16), parseInt(bg.slice(1), 16)) }, [mannequin, bg, ready])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -80,14 +79,17 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
         let roots: THREE.Object3D[]
         let pieceStart = 0
         if (onBody) {
-          const body = await loadBody(gender).catch(() => null)
+          // Braços: manga longa → só mãos; curta → manga curta; regata → completo (ou o que o usuário escolher).
+          const top = [...models].reverse().find((x) => x.w.slot === 'jbib') ?? [...models].reverse().find((x) => x.w.slot === 'accs' || x.w.slot === 'task')
+          const style = arms !== 'auto' ? arms : top ? autoArms(top.m.glb, await fullArmsGlb(gender).catch(() => null)) : 'full'
+          setArmsUsed(style)
+          const body = await loadBody(gender, style).catch(() => null)
           if (cancelled) return
           setNoBody(!body)
           const hide = new Set(worn.map((w) => coveredBody(w.slot)).filter(Boolean))
           const parts = (body ?? []).filter((b) => !hide.has(b.slot))
-          v.bodyTextured = skin
+          v.bodyTextured = false
           roots = await v.loadOnBody(parts.map((b) => ({ glb: b.glb, yUp: b.yUp })), models.map((x) => ({ glb: x.m.glb, yUp: x.m.yUp, anchor: SLOT_ANCHOR[x.w.slot] ?? { y: 0.6, h: 0.3 } })))
-          if (skin) parts.forEach((b, i) => { const r = roots[i]; if (b.png && r) v.setTexture(b.png, r) })
           pieceStart = parts.length
         } else {
           // Isolado: a última peça escolhida, sozinha.
@@ -110,7 +112,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
       }
     })()
     return () => { cancelled = true }
-  }, [wornKey, onBody, gender, skin]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wornKey, onBody, gender, arms]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const view = (k: 'front' | 'back' | 'side') => {
     const v = viewer.current
@@ -147,15 +149,13 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
         <label className="flex shrink-0 items-center gap-1.5">Iluminação
           <input type="range" min={0.3} max={2.5} step={0.05} value={light} onChange={(e) => setLight(Number(e.target.value))} aria-label="Iluminação" className="w-20 accent-wine" />
         </label>
-        <label className="flex shrink-0 items-center gap-1" title="Cor do manequim (todas as partes do corpo)">Manequim<input type="color" value={mannequin} disabled={skin} onChange={(e) => setMannequin(e.target.value)} className="h-5 w-6 border border-sand/20 bg-black disabled:opacity-30" /></label>
-        <span className="flex shrink-0 border border-sand/15">
-          {['#d6c7b2', '#a8a8a8', '#6f6a64'].map((c) => (
-            <button key={c} type="button" aria-label={`Manequim ${c}`} disabled={skin} onClick={() => setMannequin(c)} className={`h-5 w-5 ${mannequin === c ? 'outline outline-1 outline-wine' : ''} disabled:opacity-30`} style={{ background: c }} />
-          ))}
-        </span>
-        <label className="flex shrink-0 items-center gap-1" title="Usar a pele original do GTA no corpo"><input type="checkbox" checked={skin} onChange={(e) => setSkin(e.target.checked)} className="size-3 accent-wine" />Pele do GTA</label>
-        <label className="flex shrink-0 items-center gap-1" title="Cor de fundo">Fundo<input type="color" value={bg} onChange={(e) => setBg(e.target.value)} className="h-5 w-6 border border-sand/20 bg-black" /></label>
-        <label className="flex shrink-0 items-center gap-1"><input type="checkbox" checked={breath} onChange={(e) => setBreath(e.target.checked)} className="size-3 accent-wine" />Respiração</label>
+        <label className="flex shrink-0 items-center gap-1" title="Cor do personagem (cabeça, tronco, braços, mãos, pernas e pés)">Cor<input type="color" value={mannequin} onChange={(e) => setMannequin(e.target.value)} className="h-5 w-6 cursor-pointer border border-sand/20 bg-black" /></label>
+        <label className="flex shrink-0 items-center gap-1" title="Cor de fundo">Fundo<input type="color" value={bg} onChange={(e) => setBg(e.target.value)} className="h-5 w-6 cursor-pointer border border-sand/20 bg-black" /></label>
+        <label className="flex shrink-0 items-center gap-1" title="Torso/braços (uppr) do personagem">Braços
+          <select value={arms} onChange={(e) => setArms(e.target.value as Arms)} disabled={!onBody} className="h-6 border border-sand/15 bg-black px-1 text-xs text-sand disabled:opacity-30">
+            {(Object.keys(ARMS_LABEL) as Arms[]).map((a) => <option key={a} value={a}>{a === 'auto' && armsUsed ? `Auto (${ARMS_LABEL[armsUsed]})` : ARMS_LABEL[a]}</option>)}
+          </select>
+        </label>
         {toolbarExtra}
         <button type="button" disabled={!ready} onClick={() => void print()} className={`${btn} ml-auto border-wine`}>Print PNG</button>
       </div>
