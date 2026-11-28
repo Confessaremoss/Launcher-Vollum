@@ -72,6 +72,11 @@ export type PicturesEffect = {
   spread: number
   lifetime: number
   gravity: number
+  /** Objeto 3D no lugar da imagem (nome do arquivo; os bytes ficam em effectModels). */
+  model?: string | null
+  /** Giro do objeto em volta do próprio eixo (°/s). */
+  modelSpin?: number
+  modelAxis?: Axis
 }
 
 export type TrailEffect = {

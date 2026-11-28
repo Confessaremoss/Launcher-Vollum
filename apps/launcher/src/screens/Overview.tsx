@@ -21,6 +21,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.10.0', notes: ['Gun Animator só para animar; Arma e Export com Arma, Anexos, Efeitos e Brilhos, exportando junto as animações', 'Efeitos > Imagens aceitam objeto 3D girando (.glb/.gltf/.obj/.fbx/.ydr)', 'Cloth Studio em 3 colunas, peça no personagem por slot e luz de estúdio clara'] },
   { version: '0.9.0', notes: ['VELLUM Explorer: pastas, .rpf com as chaves do seu GTA5.exe, prévia 3D de .ydd/.ydr, texturas do .ytd, catálogo das roupas base, export .ydd/.ytd + .obj + UV', 'Cloth Studio: peças por gênero e slot, variações, Ctrl+J, print PNG, UV, edição de textura com live-sync, projeto e export add-on', 'Cloud Vault local: upload, busca, filtros, baixar, restaurar e excluir'] },
   { version: '0.8.0', notes: ['Timeline exportada: anexos animados viram objetos presos à arma no client.lua', 'Gizmo G/R/S nos anexos, gravando chave ao soltar', 'Outliner: arma, ossos, peças e anexos (renomear, ocultar, vincular ao osso)'] },
   { version: '0.7.2', notes: ['Timeline de keyframes: posição, rotação e escala por peça ou anexo, Play/Pause/Loop, FPS, Linear ou Ease-in-out'] },

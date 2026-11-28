@@ -278,6 +278,12 @@ function Preview({ selected, setMsg }: { selected: Selected | null; setMsg: (s: 
             return { ...t, url: png ? URL.createObjectURL(new Blob([png], { type: 'image/png' })) : '' }
           }))
           if (!cancelled) setTextures(withUrls)
+          const diff = Math.max(0, info.findIndex((t) => /diff/i.test(t.name)))
+          const root = data.current.root
+          if (root && info.length) {
+            const png = await api.explorer.ytdTexture(ytd, diff, 'png').catch(() => null)
+            if (png && !cancelled) viewer.current?.setTexture(png, root)
+          }
         }
       } catch (e) { setMsg(errorMessage(e)) } finally { if (!cancelled) setLoading(false) }
     })()

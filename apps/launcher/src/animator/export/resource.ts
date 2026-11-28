@@ -46,6 +46,15 @@ export function componentModel(code: string, i: number): string {
 }
 const attachmentsOf = (p: Project): Attachment[] => p.attachments ?? []
 
+/** Efeitos de imagens que usam objeto 3D .ydr (vira modelo próprio no stream/). */
+export function effectModelsOf(p: Project, ydrs: ReadonlyMap<string, Uint8Array>): Array<{ e: Extract<Effect, { kind: 'pictures' }>; model: string }> {
+  const out: Array<{ e: Extract<Effect, { kind: 'pictures' }>; model: string }> = []
+  for (const e of p.effects) {
+    if (e.kind === 'pictures' && e.model && ydrs.has(e.id)) out.push({ e, model: `${modelName(p.weapon.code)}_fx${out.length + 1}`.slice(0, 40) })
+  }
+  return out
+}
+
 /** Anexos com chaves na timeline: viram objeto preso à arma e animado pelo client.lua. */
 export function animatedAttachments(p: Project): Array<{ a: Attachment; i: number; keys: Keyframe[] }> {
   const out: Array<{ a: Attachment; i: number; keys: Keyframe[] }> = []
@@ -217,7 +226,7 @@ export function componentsMeta(p: Project): string {
 `
 }
 
-export function archetypesMeta(p: Project): string {
+export function archetypesMeta(p: Project, fxModels: string[] = []): string {
   const m = modelName(p.weapon.code)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <CWeaponModelInfo__InitDataList>
@@ -233,6 +242,12 @@ export function archetypesMeta(p: Project): string {
       <txdName>${componentModel(p.weapon.code, i)}</txdName>
       <ptfxAssetName>NULL</ptfxAssetName>
       <lodDist value="500" />
+    </Item>`).join('')}${fxModels.map((m) => `
+    <Item>
+      <modelName>${m}</modelName>
+      <txdName>${m}</txdName>
+      <ptfxAssetName>NULL</ptfxAssetName>
+      <lodDist value="200" />
     </Item>`).join('')}
   </InitDatas>
 </CWeaponModelInfo__InitDataList>
@@ -340,13 +355,13 @@ export function pictureFile(e: Extract<Effect, { kind: 'pictures' }>): string {
 }
 
 /** Script client: desenha os efeitos em toda arma deste tipo perto do jogador (de todos os jogadores). */
-export function clientLua(p: Project): string {
+export function clientLua(p: Project, fxModels: ReadonlyMap<string, string> = new Map()): string {
   const code = weaponCode(p.weapon.code)
   const animated = new Set(animatedAttachments(p).map((x) => x.a.id))
   const fx = p.effects.map((e) => {
     const base = `id = ${lua(e.id)}, kind = ${lua(e.kind)}, anchor = ${anchorLua(e.anchor, p)}`
     if (e.kind === 'pictures')
-      return `  { ${base}, texture = ${lua(pictureFile(e))}, color = ${rgb(e.color)}, movement = ${lua(e.movement)}, count = ${Math.round(e.count)}, size = ${num(e.size)}, distance = ${num(e.distance)}, circleSpeed = ${num(e.circleSpeed)}, spin = ${num(e.spin)}, wobble = ${num(e.wobble)}, flicker = ${num(e.flicker)}, opacity = ${num(e.opacity)}, spread = ${num(e.spread)}, lifetime = ${num(e.lifetime)}, gravity = ${num(e.gravity)} },`
+      return `  { ${base}, texture = ${lua(pictureFile(e))}, model = ${fxModels.has(e.id) ? `\`${fxModels.get(e.id)}\`` : 'nil'}, modelSpin = ${num(e.modelSpin ?? 90)}, modelAxis = ${lua(e.modelAxis ?? 'y')}, color = ${rgb(e.color)}, movement = ${lua(e.movement)}, count = ${Math.round(e.count)}, size = ${num(e.size)}, distance = ${num(e.distance)}, circleSpeed = ${num(e.circleSpeed)}, spin = ${num(e.spin)}, wobble = ${num(e.wobble)}, flicker = ${num(e.flicker)}, opacity = ${num(e.opacity)}, spread = ${num(e.spread)}, lifetime = ${num(e.lifetime)}, gravity = ${num(e.gravity)} },`
     if (e.kind === 'trail') return `  { ${base}, colors = { ${e.colors.map(rgb).join(', ')} }, length = ${num(e.length)}, width = ${num(e.width, 4)} },`
     return `  { ${base}, colors = { ${e.colors.map(rgb).join(', ')} }, range = ${num(e.range)}, speed = ${num(e.bulletSpeed)}, tail = ${num(e.tail)} },`
   })
@@ -412,7 +427,34 @@ local function tick(ped, weapon, dt, t)
   local right = GetOffsetFromEntityInWorldCoords(weapon, 1.0, 0.0, 0.0) - GetEntityCoords(weapon)
   for _, e in ipairs(EFFECTS) do
     local origin = anchorPos(weapon, e.anchor)
-    if e.kind == 'pictures' and e.movement == 'circle' then
+    if e.kind == 'pictures' and e.movement == 'circle' and e.model then
+      s.objects = s.objects or {}
+      local list = s.objects[e.id]
+      if not list then
+        list = {}
+        RequestModel(e.model)
+        local timeout = GetGameTimer() + 3000
+        while not HasModelLoaded(e.model) and GetGameTimer() < timeout do Wait(0) end
+        if HasModelLoaded(e.model) then
+          for i = 1, e.count do
+            local obj = CreateObject(e.model, origin, false, false, false)
+            SetEntityCollision(obj, false, false)
+            list[i] = obj
+          end
+          SetModelAsNoLongerNeeded(e.model)
+        end
+        s.objects[e.id] = list
+      end
+      for i, obj in ipairs(list) do
+        local ang = math.rad(e.circleSpeed * t) + (i - 1) / e.count * math.pi * 2
+        local pos = origin + vec3(0.0, 0.0, math.cos(ang) * e.distance) + fwd * (math.sin(ang) * e.distance)
+        SetEntityCoordsNoOffset(obj, pos.x, pos.y, pos.z, false, false, false)
+        local a = (e.modelSpin * t + i * 40) % 360.0
+        if e.modelAxis == 'x' then SetEntityRotation(obj, a, 0.0, 0.0, 2, false)
+        elseif e.modelAxis == 'z' then SetEntityRotation(obj, 0.0, a, 0.0, 2, false)
+        else SetEntityRotation(obj, 0.0, 0.0, a, 2, false) end
+      end
+    elseif e.kind == 'pictures' and e.movement == 'circle' then
       for i = 0, e.count - 1 do
         local ang = math.rad(e.circleSpeed * t) + i / e.count * math.pi * 2
         local r = e.distance + math.sin(t * 2.3 + i) * e.wobble * e.distance * 0.3
@@ -499,6 +541,12 @@ CreateThread(function()
           tick(ped, weapon, dt, t)
         end
       else
+        local st = state[ped]
+        if st and st.objects then
+          for _, list in pairs(st.objects) do
+            for _, obj in ipairs(list) do if DoesEntityExist(obj) then DeleteEntity(obj) end end
+          end
+        end
         state[ped] = nil
       end
     end
@@ -649,14 +697,16 @@ Animação de peças e brilho vêm do próprio modelo (.ydr) nesta versão.
 }
 
 /** Todos os arquivos do resource. pictures = PNGs já gerados (nome sem extensão → bytes). */
-export function buildResource(p: Project, streams: StreamFile[], pictures: Map<string, Uint8Array>, attachmentStreams: Map<string, StreamFile[]> = new Map(), textures: Map<string, Uint8Array> = new Map()): ResourceFile[] {
+export function buildResource(p: Project, streams: StreamFile[], pictures: Map<string, Uint8Array>, attachmentStreams: Map<string, StreamFile[]> = new Map(), textures: Map<string, Uint8Array> = new Map(), effectYdr: ReadonlyMap<string, Uint8Array> = new Map()): ResourceFile[] {
   const root = resourceName(p.weapon.code)
+  const fx = effectModelsOf(p, effectYdr)
+  const fxNames = new Map(fx.map((x) => [x.e.id, x.model]))
   const files: ResourceFile[] = [
     { path: `${root}/fxmanifest.lua`, data: fxmanifest(p, pictures.size > 0) },
     { path: `${root}/meta/weapons.meta`, data: weaponsMeta(p) },
-    { path: `${root}/meta/weaponarchetypes.meta`, data: archetypesMeta(p) },
+    { path: `${root}/meta/weaponarchetypes.meta`, data: archetypesMeta(p, fx.map((x) => x.model)) },
     { path: `${root}/meta/weaponanimations.meta`, data: animationsMeta(p) },
-    { path: `${root}/client/vellum_fx.lua`, data: clientLua(p) },
+    { path: `${root}/client/vellum_fx.lua`, data: clientLua(p, fxNames) },
     { path: `${root}/LEIA-ME.txt`, data: readme(p, streams) },
     { path: `${root}/projeto.vellum`, data: JSON.stringify(p, null, 2) },
   ]
@@ -670,6 +720,7 @@ export function buildResource(p: Project, streams: StreamFile[], pictures: Map<s
       files.push({ path: `${root}/stream/${m}.${ext}`, data: f.data })
     }
   })
+  for (const x of fx) files.push({ path: `${root}/stream/${x.model}.ydr`, data: effectYdr.get(x.e.id)! })
   for (const [name, data] of textures) files.push({ path: `${root}/texturas/${name}.png`, data })
   return files
 }

@@ -33,6 +33,7 @@ type Tracer = { mesh: THREE.Mesh; dir: THREE.Vector3; travelled: number; range: 
 type FxState = {
   key: string
   sprites: THREE.Sprite[]
+  models: THREE.Object3D[]
   particles: Particle[]
   trail?: { mesh: THREE.Mesh; points: Array<{ p: THREE.Vector3; t: number }> }
   tracers: Tracer[]
@@ -79,6 +80,7 @@ export class Stage {
   private recoil = 0
   private fx = new Map<string, FxState>()
   private customImages = new Map<string, HTMLImageElement>()
+  private effectObjects = new Map<string, THREE.Object3D>()
   private resize: ResizeObserver
   private raf = 0
   private size = 1
@@ -703,6 +705,26 @@ export class Stage {
     this.emitVertexEditState()
   }
 
+  /** Objeto 3D (glb) que substitui a imagem do efeito; null volta para a imagem. */
+  async setEffectModel(effectId: string, glb: ArrayBuffer | null, name = '') {
+    this.effectObjects.delete(effectId)
+    if (glb) {
+      const ext = name.toLowerCase().split('.').pop() ?? 'glb'
+      const obj = ext === 'fbx' ? new FBXLoader().parse(glb, '') : ext === 'obj' ? new OBJLoader().parse(new TextDecoder().decode(glb)) : (await new GLTFLoader().parseAsync(glb, '')).scene
+      // Normaliza para 1 unidade, centrado: o tamanho do efeito decide a escala.
+      const box = new THREE.Box3().setFromObject(obj)
+      const len = box.getSize(new THREE.Vector3()).length() || 1
+      obj.position.sub(box.getCenter(new THREE.Vector3()))
+      const holder = new THREE.Group()
+      obj.scale.multiplyScalar(1 / len)
+      obj.position.multiplyScalar(1 / len)
+      holder.add(obj)
+      this.effectObjects.set(effectId, holder)
+    }
+    const s = this.fx.get(effectId)
+    if (s) { this.disposeFx(s); s.key = '' }
+  }
+
   setCustomImage(effectId: string, img: HTMLImageElement | null) {
     if (img) this.customImages.set(effectId, img)
     else this.customImages.delete(effectId)
@@ -1218,7 +1240,7 @@ export class Stage {
   private state(e: Effect): FxState {
     let s = this.fx.get(e.id)
     if (!s) {
-      s = { key: '', sprites: [], particles: [], tracers: [] }
+      s = { key: '', sprites: [], models: [], particles: [], tracers: [] }
       this.fx.set(e.id, s)
     }
     return s
@@ -1232,6 +1254,8 @@ export class Stage {
     }
     for (const tr of s.tracers) tr.mesh.removeFromParent()
     s.trail?.mesh.removeFromParent()
+    for (const m of s.models) m.removeFromParent()
+    s.models = []
     s.sprites = []
     s.particles = []
     s.tracers = []
@@ -1280,7 +1304,36 @@ export class Stage {
   }
 
   private updatePictures(e: PicturesEffect, s: FxState, dt: number, t: number) {
-    const key = [e.movement, e.count, e.picture, e.color, e.size].join('|')
+    const key = [e.movement, e.count, e.picture, e.color, e.size, e.model ?? ''].join('|')
+    const proto = e.model ? this.effectObjects.get(e.id) : undefined
+    if (e.movement === 'circle' && proto) {
+      if (s.key !== key || s.models.length !== e.count) {
+        this.disposeFx(s)
+        s.models = Array.from({ length: e.count }, () => { const o = proto.clone(true); this.scene.add(o); return o })
+        s.key = key
+      }
+      const c = this.anchorWorld(e.anchor)
+      const b = this.barrelLocal().transformDirection(this.root.matrixWorld)
+      const u = new THREE.Vector3(0, 1, 0)
+      if (Math.abs(u.dot(b)) > 0.9) u.set(0, 0, 1)
+      const v = new THREE.Vector3().crossVectors(b, u).normalize()
+      u.crossVectors(v, b).normalize()
+      const pose = this.timelineFrame !== null ? this.project?.timeline?.tracks.find((x) => x.target === `effect:${e.id}`) : undefined
+      const p = pose ? sampleTrack(pose.keys, this.timelineFrame ?? 0) : null
+      if (p) c.add(new THREE.Vector3(...p.pos))
+      const extraScale = p ? p.scale[0] : 1
+      const axis = AXIS[e.modelAxis ?? 'y']
+      s.models.forEach((m, i) => {
+        const ang = deg(e.circleSpeed) * t + (i / Math.max(1, e.count)) * Math.PI * 2
+        const r = e.count === 1 && e.distance === 0 ? 0 : e.distance + Math.sin(t * 2.3 + i) * e.wobble * e.distance * 0.3
+        m.position.copy(c).addScaledVector(u, Math.cos(ang) * r).addScaledVector(v, Math.sin(ang) * r)
+        m.quaternion.setFromAxisAngle(axis, deg(e.modelSpin ?? 90) * t + i)
+        if (p) m.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(deg(p.rot[0]), deg(p.rot[1]), deg(p.rot[2]))))
+        m.scale.setScalar(e.size * 2 * extraScale)
+      })
+      return
+    }
+    if (s.models.length) { for (const m of s.models) m.removeFromParent(); s.models = [] }
     if (e.movement === 'circle') {
       if (s.key !== key || s.sprites.length !== e.count) {
         this.disposeFx(s)

@@ -31,6 +31,7 @@ export function TimelinePanel({ project, update, stage, parts, selected, selecte
   const targets: Target[] = [
     ...parts.map((m) => ({ id: `part:${m}`, label: m })),
     ...(project.attachments ?? []).map((a) => ({ id: `attach:${a.id}`, label: `anexo · ${a.name}` })),
+    ...project.effects.filter((e) => e.kind === 'pictures' && e.model).map((e) => ({ id: `effect:${e.id}`, label: `efeito 3D · ${e.name}` })),
   ]
   useEffect(() => {
     if (selected) setTarget(`part:${selected}`)

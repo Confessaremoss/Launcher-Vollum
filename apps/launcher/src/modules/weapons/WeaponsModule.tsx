@@ -1,7 +1,7 @@
 export type WeaponsTool = 'weapons' | 'texture' | 'meta'
 
 const TOOLS: Array<[WeaponsTool, string]> = [
-  ['weapons', 'Arma'],
+  ['weapons', 'Arma e Export'],
   ['texture', 'Texturas'],
   ['meta', 'Meta & Inventory'],
 ]
