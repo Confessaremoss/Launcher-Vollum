@@ -8,7 +8,7 @@ import { errorMessage } from '../../messages'
 import { zip } from '../../animator/export/zip'
 import { MiniViewer } from '../../core/viewport/MiniViewer'
 import type { Gender, Slot } from '../clothing/names'
-import { ARMS_LABEL, SLOT_ANCHOR, autoArms, coveredBody, fullArmsGlb, loadBody, type Arms } from '../clothing/body'
+import { ARMS_LABEL, SLOT_ANCHOR, autoArms, coveredBody, fullArmsGlb, loadBody, loadLegFrame, type Arms } from '../clothing/body'
 import { diffuse, modelGlb } from '../clothing/texture'
 
 export type Worn = { id: string; slot: Slot; ydd: Uint8Array; ytd?: Uint8Array; png?: Uint8Array }
@@ -71,7 +71,8 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
         const models = await Promise.all(worn.map(async (w) => ({
           w,
           m: await modelGlb(w.ydd, w.ytd),
-          tex: w.png ? { png: w.png, dds: null, error: null, info: null } : w.ytd ? await diffuse(w.ytd) : null,
+          // Sem .ytd: tenta as texturas embutidas no próprio .ydd.
+          tex: w.png ? { png: w.png, dds: null, error: null, info: null } : await diffuse(w.ytd ?? w.ydd).catch(() => null),
         })))
         const texErrors = models.map((x) => x.tex?.error).filter(Boolean)
         setTexError(texErrors.length ? String(texErrors[0]) : null)
@@ -89,7 +90,11 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
           const hide = new Set(worn.map((w) => coveredBody(w.slot)).filter(Boolean))
           const parts = (body ?? []).filter((b) => !hide.has(b.slot))
           v.bodyTextured = false
-          roots = await v.loadOnBody(parts.map((b) => ({ glb: b.glb, yUp: b.yUp })), models.map((x) => ({ glb: x.m.glb, yUp: x.m.yUp, anchor: SLOT_ANCHOR[x.w.slot] ?? { y: 0.6, h: 0.3 } })))
+          // Manequim cru: pernas e pés lisos somem quando uma calça ou um sapato de verdade é vestido.
+          const frame = body ? await loadLegFrame(gender).catch(() => null) : null
+          if (cancelled) return
+          const bare = frame ? { frame, legs: !hide.has('lowr'), feet: !hide.has('feet') } : null
+          roots = await v.loadOnBody(parts.map((b) => ({ glb: b.glb, yUp: b.yUp })), models.map((x) => ({ glb: x.m.glb, yUp: x.m.yUp, anchor: SLOT_ANCHOR[x.w.slot] ?? { y: 0.6, h: 0.3 } })), bare)
           pieceStart = parts.length
         } else {
           // Isolado: a última peça escolhida, sozinha.
