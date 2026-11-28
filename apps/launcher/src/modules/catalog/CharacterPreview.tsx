@@ -93,10 +93,10 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
           // Manequim cru: pernas e pés lisos somem quando uma calça ou um sapato de verdade é vestido.
           const frame = body ? await loadLegFrame(gender).catch(() => null) : null
           if (cancelled) return
-          // Masculino: pernas e pés do jogo (sem short) + quadril liso. Feminino: pernas e pés lisos.
+          // Pernas e pés do jogo; o masculino (sem o short) ganha o quadril liso. Sem essas peças: pernas lisas geradas.
           const gameLegs = body ? hasGameLegs(body) : false
           const bare = frame ? (gameLegs
-            ? { frame, legs: false, feet: false, pelvis: !hide.has('lowr') }
+            ? { frame, legs: false, feet: false, pelvis: gender === 'mp_m_freemode_01' && !hide.has('lowr') }
             : { frame, legs: !hide.has('lowr'), feet: !hide.has('feet') }) : null
           roots = await v.loadOnBody(parts.map((b) => ({ glb: b.glb, yUp: b.yUp, strip: b.strip })), models.map((x) => ({ glb: x.m.glb, yUp: x.m.yUp, anchor: SLOT_ANCHOR[x.w.slot] ?? { y: 0.6, h: 0.3 } })), bare)
           pieceStart = parts.length

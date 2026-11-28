@@ -25,6 +25,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.23.0', notes: ['Manequim feminino com o corpo do jogo: head_045, braços, lowr_010 e feet_001'] },
   { version: '0.22.0', notes: ['Manequim masculino com pernas e pés do jogo (lowr_014 sem o short, feet_001) e quadril liso', 'Calça ou sapato vestido esconde a parte do manequim'] },
   { version: '0.21.0', notes: ['Texturas das roupas pelo BCnEncoder e PNG opaco: fim das peças pretas', 'Peças sem .ytd usam a textura embutida no .ydd; sem textura ficam cinza-claro', 'Planos auxiliares (quadrados pretos) removidos; galeria mostra o pacote de cada peça', 'Manequim cru: sem calça e sem sapato base, pernas e pés lisos'] },
   { version: '0.20.0', notes: ['Conta, Licenças e Dispositivos com seções e tabelas no padrão do design system', 'Meus arquivos: filtros sem quebra, cards com prévia e ações em ícone', 'Barra lateral com ícones finos; sliders, toggles e abas novos'] },
