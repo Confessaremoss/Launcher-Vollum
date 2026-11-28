@@ -54,6 +54,7 @@ export function HandlingModule({ onOpen }: { onOpen: (r: AppRoute) => void }) {
       const h = new Handling(handling.xml, handling.name)
       const out: Record<string, number> = {}
       for (const s of SECTIONS) for (const f of s.fields) { const v = h.get(f.key); if (v !== null) out[f.key] = v }
+      out.comY = h.vec('vecCentreOfMassOffset')[1]
       return out
     } catch { return {} }
   }, [handling])
@@ -133,7 +134,7 @@ export function HandlingModule({ onOpen }: { onOpen: (r: AppRoute) => void }) {
               <span className="text-sand/55">Ângulo de drift</span><span className="text-right text-sand">{(tele?.drift ?? 0).toFixed(1)}°</span>
               <span className="text-sand/55">Lateral</span><span className="text-right text-sand">{(tele?.lateralG ?? 0).toFixed(2)} g</span>
             </div>
-            <p className="pointer-events-none absolute bottom-3 right-3 font-mono text-[10px] text-sand/35">W A S D · Espaço freio de mão · Shift câmera livre · R reinicia · clique para dirigir</p>
+            <p className="pointer-events-none absolute bottom-3 right-3 font-mono text-[10px] text-sand/35">W A S D · Espaço freio de mão · C câmera ({tele?.cam === 'hood' ? 'capô' : tele?.cam === 'side' ? 'lateral' : tele?.cam === 'orbit' ? 'livre' : 'perseguição'}) · Shift livre · R reinicia · clique para dirigir</p>
           </div>
           <p className="shrink-0 border-t border-sand/10 px-3 py-1 text-[10px] text-sand/35">Física simplificada que usa os valores do handling.meta para comparar ajustes. Os números são referência; o resultado final é o do GTA V.</p>
         </section>

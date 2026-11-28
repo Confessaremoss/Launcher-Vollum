@@ -42,6 +42,7 @@ export function routeIcon(route: string, label = ''): string {
   if (route === 'vehicle' || label === 'Vehicle Explorer') return 'car'
   if (route === 'livery') return 'texture'
   if (route === 'handling') return 'gauge'
+  if (route === 'tattoo') return 'account'
   if (label === 'Handling & Texturas') return 'gauge'
   return route === 'overview' ? 'home' : route
 }

@@ -12,6 +12,7 @@ export type AppRoute =
   | 'vehicle'
   | 'livery'
   | 'handling'
+  | 'tattoo'
   | 'vault'
   | 'account'
   | 'licenses'
@@ -47,6 +48,11 @@ export const CATEGORIES: NavCategory[] = [
       { route: 'livery', label: 'Texture Studio', shortcut: '9' },
       { route: 'handling', label: 'Handling', shortcut: '0' },
     ],
+  },
+  {
+    id: 'tatuagens',
+    label: 'Tatuagens',
+    tools: [{ route: 'tattoo', label: 'Criador de Tatuagens' }],
   },
   {
     id: 'vault',
