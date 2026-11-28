@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api } from '../api'
 import { errorMessage } from '../messages'
 import { setGtaPath, skipGtaSetup } from '../app/environment'
-import { StudioBackdrop, Wordmark } from '../ui'
+import { StudioBackdrop, VellumLogo, Wordmark } from '../ui'
 
 export function GtaSetup({ onDone }: { onDone: () => void }) {
   const [path, setPath] = useState('')
@@ -36,7 +36,10 @@ export function GtaSetup({ onDone }: { onDone: () => void }) {
     <div className="relative grid h-full place-items-center overflow-hidden bg-black px-4">
       <StudioBackdrop />
       <div className="relative flex w-full max-w-[34rem] flex-col">
-        <Wordmark size="lg" sub="Configuração inicial" />
+        <div className="flex items-center gap-5">
+          <VellumLogo className="h-14 w-auto" />
+          <Wordmark size="lg" sub="Configuração inicial" />
+        </div>
         <div className="mt-10 border-t border-sand/10 pt-6">
           <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/45">01 · Pasta do GTA V</p>
           <p className="mt-3 text-sm leading-relaxed text-sand/75">

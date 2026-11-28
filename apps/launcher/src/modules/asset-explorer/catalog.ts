@@ -1,18 +1,12 @@
-// Catálogo de roupas: arquivos indexados do GTA V do usuário (cache local) + pastas de dump.
-// O índice fica em arquivos.json no diretório de dados do app; abrir de novo é instantâneo.
-import { api } from '../../api'
-import { buildCatalog, type CatalogItem } from './catalogBuild'
+// Catálogo de roupas: a busca e a paginação acontecem no Rust (índice em cache no disco).
+// Aqui só tipos e um atalho para pedir uma página.
+import { api, type CatalogEntry, type CatalogPage } from '../../api'
+import type { Gender, Slot } from '../clothing/names'
 
-export type { CatalogItem } from './catalogBuild'
+export type CatalogItem = CatalogEntry & { gender: Gender; slot: Slot }
 
-let cache: CatalogItem[] | null = null
+export const PAGE_SIZE = 100
 
-export async function loadCatalog(force = false): Promise<CatalogItem[]> {
-  if (cache && !force) return cache
-  cache = buildCatalog(await api.explorer.catalogFiles().catch(() => []))
-  return cache
-}
-
-export function invalidateCatalog() {
-  cache = null
+export async function queryCatalog(gender: Gender, slot: Slot | null, q: string, offset = 0, limit = PAGE_SIZE): Promise<CatalogPage & { items: CatalogItem[] }> {
+  return (await api.explorer.queryCatalog(gender, slot, q, offset, limit)) as CatalogPage & { items: CatalogItem[] }
 }

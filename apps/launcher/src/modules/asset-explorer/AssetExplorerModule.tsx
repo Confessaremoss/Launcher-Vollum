@@ -5,7 +5,7 @@ import { api } from '../../api'
 import { errorMessage } from '../../messages'
 import { listen } from '@tauri-apps/api/event'
 import { getGtaPath } from '../../app/environment'
-import { loadCatalog, type CatalogItem } from './catalog'
+import { PAGE_SIZE, queryCatalog, type CatalogItem } from './catalog'
 import { MiniViewer } from '../../core/viewport/MiniViewer'
 import { toObj, uvPng } from '../../core/export/meshExport'
 import { zip, type ZipEntry } from '../../animator/export/zip'
@@ -29,27 +29,50 @@ const CATS: Array<[Slot, string]> = [
   ['p_head', 'Chapéus'], ['p_eyes', 'Óculos'], ['p_ears', 'Brincos'], ['p_lwrist', 'Relógios'], ['p_rwrist', 'Pulseiras'],
 ]
 
-type Progress = { step: string; done: number; total: number; files: number; found: number }
+type Progress = { step: string; done: number; total: number; found: number }
 
-/** VELLUM Explorer: só o catálogo das roupas nativas do GTA V (e dumps), com prévia 3D ao clicar. */
+/** VELLUM Explorer: catálogo das roupas nativas do GTA V (e dumps). Busca/paginação no Rust, 3D só da peça clicada. */
 export function AssetExplorerModule() {
   const [progress, setProgress] = useState<Progress | null>(null)
   const [errors, setErrors] = useState<string[]>([])
   const [msg, setMsg] = useState<string | null>(null)
   const [selected, setSelected] = useState<Selected | null>(null)
   const [items, setItems] = useState<CatalogItem[]>([])
+  const [total, setTotal] = useState(0)
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  const [page, setPage] = useState(0)
   const [q, setQ] = useState('')
+  const [query, setQuery] = useState('')
   const [gender, setGender] = useState<Gender>('mp_m_freemode_01')
   const [slot, setSlot] = useState<Slot>('jbib')
   const [loaded, setLoaded] = useState(false)
   const [running, setRunning] = useState(false)
+  const [version, setVersion] = useState(0)
 
-  const load = async (force = false): Promise<number> => {
-    const list = await loadCatalog(force)
-    setItems(list)
-    setLoaded(true)
-    return list.length
-  }
+  // Busca com debounce de 250 ms.
+  useEffect(() => {
+    const t = setTimeout(() => { setQuery(q.trim()); setPage(0) }, 250)
+    return () => clearTimeout(t)
+  }, [q])
+
+  useEffect(() => {
+    let cancelled = false
+    void queryCatalog(gender, query ? null : slot, query, page * PAGE_SIZE, PAGE_SIZE)
+      .then((r) => {
+        if (cancelled) return
+        setItems(r.items)
+        setTotal(r.total)
+        setCounts(r.counts)
+        setLoaded(true)
+        // Categoria escolhida sem peça: vai para a primeira que tem.
+        if (!query && r.total === 0) {
+          const first = CATS.find(([c]) => (r.counts[c] ?? 0) > 0)
+          if (first && first[0] !== slot) setSlot(first[0])
+        }
+      })
+      .catch((e) => { if (!cancelled) setMsg(errorMessage(e)) })
+    return () => { cancelled = true }
+  }, [gender, slot, query, page, version]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const index = async () => {
     const gta = getGtaPath()
@@ -57,14 +80,15 @@ export function AssetExplorerModule() {
     setRunning(true)
     setErrors([])
     setMsg(null)
-    setProgress({ step: 'Lendo as chaves do GTA5.exe', done: 0, total: 1, files: 0, found: 0 })
-    const stop = await listen<Progress>('catalog-progress', (e) => setProgress(e.payload)).catch(() => () => {})
+    setProgress({ step: 'Lendo as chaves do GTA5.exe', done: 0, total: 1, found: 0 })
+    const stop = await listen<Progress>('scan-progress', (e) => setProgress(e.payload)).catch(() => () => {})
     try {
       if (!(await api.explorer.hasKeys())) await api.explorer.loadKeys(gta)
-      const report = await api.explorer.indexCatalog(gta)
-      const n = await load(true)
+      const report = await api.explorer.scanCatalog(gta)
       setErrors(report.errors)
-      setMsg(n ? `${n} roupas no catálogo (${report.archives} archives lidos).` : 'Nenhuma roupa freemode encontrada. Veja os erros abaixo.')
+      setMsg(report.found ? `${report.found.toLocaleString('pt-BR')} arquivos de roupa no catálogo (${report.archives} archives lidos).` : 'Nenhuma roupa freemode encontrada. Veja os erros abaixo.')
+      setPage(0)
+      setVersion((v) => v + 1)
     } catch (e) {
       setMsg(`Falhou: ${errorMessage(e)}`)
     } finally {
@@ -79,22 +103,22 @@ export function AssetExplorerModule() {
     if (!dir) return
     try {
       const n = await api.explorer.addDump(dir)
-      await load(true)
+      setVersion((v) => v + 1)
       setMsg(`${n} arquivos de roupa adicionados da pasta.`)
     } catch (e) { setMsg(errorMessage(e)) }
   }
 
-  // Cache primeiro (instantâneo). Vazio e GTA configurado: monta sozinho.
+  // Índice vazio e GTA configurado: monta sozinho (uma vez).
+  const autoTried = useRef(false)
   useEffect(() => {
-    void (async () => {
-      const n = await load().catch(() => 0)
-      if (n === 0 && getGtaPath()) await index()
-    })()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!loaded || autoTried.current) return
+    autoTried.current = true
+    const any = Object.values(counts).some((n) => n > 0)
+    if (!any && getGtaPath()) void index()
+  }, [loaded]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const query = q.trim().toLowerCase()
-  const mine = items.filter((i) => i.gender === gender)
-  const shown = mine.filter((i) => (query ? `${i.slot}_${pad3(i.drawable)} ${SLOT_LABEL[i.slot]} ${i.pack}`.toLowerCase().includes(query) : i.slot === slot))
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const genderTotal = Object.values(counts).reduce((a, b) => a + b, 0)
   const pick = (i: CatalogItem) => setSelected({
     name: i.ydd.name, src: { kind: 'dir', path: i.ydd.path }, ytdSrc: i.ytds[0] ? { kind: 'dir', path: i.ytds[0].path } : undefined,
     extraYtds: i.ytds.map((t) => ({ kind: 'dir', path: t.path })), gender: i.gender, slot: i.slot, drawable: i.drawable,
@@ -108,14 +132,14 @@ export function AssetExplorerModule() {
         <span className="hidden truncate font-mono text-[11px] text-sand/40 md:inline">roupas nativas do GTA V</span>
         <span className="ml-auto flex shrink-0 gap-1.5">
           <button type="button" onClick={() => void addDump()} disabled={running} className="h-7 whitespace-nowrap border border-sand/20 px-2.5 text-xs text-sand hover:border-wine disabled:opacity-30">+ Pasta de dump</button>
-          <button type="button" onClick={() => void index()} disabled={running} className="h-7 whitespace-nowrap border border-sand/20 px-2.5 text-xs text-sand hover:border-wine disabled:opacity-30">{items.length ? 'Reindexar GTA' : 'Montar catálogo'}</button>
+          <button type="button" onClick={() => void index()} disabled={running} className="h-7 whitespace-nowrap border border-sand/20 px-2.5 text-xs text-sand hover:border-wine disabled:opacity-30">{genderTotal ? 'Reindexar GTA' : 'Montar catálogo'}</button>
         </span>
       </header>
       {progress ? (
         <div role="status" className="border-b border-sand/10 px-3 py-2 text-xs text-sand">
           <div className="flex items-center gap-3">
             <span className="min-w-0 flex-1 truncate">Indexando {progress.step} ({Math.min(progress.done + 1, progress.total)}/{progress.total})</span>
-            <span className="shrink-0 font-mono text-sand/50">{progress.files ? `${progress.files.toLocaleString('pt-BR')} arquivos lidos · ` : ''}{progress.found.toLocaleString('pt-BR')} roupas</span>
+            <span className="shrink-0 font-mono text-sand/50">{progress.found.toLocaleString('pt-BR')} arquivos de roupa</span>
           </div>
           <div className="mt-1.5 h-px w-full bg-sand/10"><div className="h-px bg-wine transition-[width]" style={{ width: `${pct}%` }} /></div>
         </div>
@@ -131,20 +155,20 @@ export function AssetExplorerModule() {
         <aside className="flex w-[clamp(15rem,28vw,20rem)] shrink-0 flex-col border-r border-sand/10 bg-[#070707]">
           <div className="grid grid-cols-2 border-b border-sand/10" role="group" aria-label="Personagem">
             {GENDERS.map(([g, l]) => (
-              <button key={g} type="button" aria-pressed={gender === g} onClick={() => setGender(g)} className={`h-9 whitespace-nowrap text-xs ${gender === g ? 'bg-wine text-sand' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
+              <button key={g} type="button" aria-pressed={gender === g} onClick={() => { setGender(g); setPage(0) }} className={`h-9 whitespace-nowrap text-xs ${gender === g ? 'bg-wine text-sand' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
             ))}
           </div>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar (ex.: jbib_015, calça)" aria-label="Buscar roupas"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar (ex.: jbib_015, beach)" aria-label="Buscar roupas"
             className="h-9 border-b border-sand/10 bg-black px-3 text-xs text-sand outline-none placeholder:text-sand/30 focus:border-wine" />
           <div className="flex min-h-0 flex-1">
             {!query ? (
               <ul className="w-[42%] min-w-[7.5rem] shrink-0 overflow-y-auto border-r border-sand/10 py-1">
                 {CATS.map(([s, l]) => {
-                  const n = mine.filter((i) => i.slot === s).length
+                  const n = counts[s] ?? 0
                   if (!n && loaded) return null
                   return (
                     <li key={s}>
-                      <button type="button" onClick={() => setSlot(s)} className={`flex h-9 w-full flex-col justify-center border-l-2 px-2 text-left ${slot === s ? 'border-wine bg-wine/15 text-sand' : 'border-transparent text-sand/60 hover:text-sand'}`}>
+                      <button type="button" onClick={() => { setSlot(s); setPage(0) }} className={`flex h-9 w-full flex-col justify-center border-l-2 px-2 text-left ${slot === s ? 'border-wine bg-wine/15 text-sand' : 'border-transparent text-sand/60 hover:text-sand'}`}>
                         <span className="truncate text-xs">{l}</span>
                         <span className="whitespace-nowrap font-mono text-[10px] text-sand/35">{s} · {n}</span>
                       </button>
@@ -154,7 +178,7 @@ export function AssetExplorerModule() {
               </ul>
             ) : null}
             <ul className="min-h-0 min-w-0 flex-1 overflow-y-auto font-mono text-[11px]">
-              {shown.slice(0, 1500).map((i) => {
+              {items.map((i) => {
                 const active = selected?.src.kind === 'dir' && selected.src.path === i.ydd.path
                 return (
                   <li key={i.ydd.path}>
@@ -166,7 +190,7 @@ export function AssetExplorerModule() {
                   </li>
                 )
               })}
-              {loaded && items.length === 0 && !running ? (
+              {loaded && genderTotal === 0 && !running ? (
                 <li className="flex flex-col gap-2 px-3 py-4 font-sans text-xs text-sand/45">
                   {getGtaPath() ? 'Catálogo ainda não montado.' : 'Configure a pasta do GTA V no Início para carregar as roupas.'}
                   {getGtaPath() ? <button type="button" onClick={() => void index()} className="h-7 w-fit whitespace-nowrap border border-wine px-3 text-sand hover:bg-wine/30">Montar catálogo</button> : null}
@@ -174,7 +198,12 @@ export function AssetExplorerModule() {
               ) : null}
             </ul>
           </div>
-          <p className="truncate border-t border-sand/10 px-3 py-1 font-mono text-[10.5px] text-sand/35">{mine.length} peças {gender === 'mp_m_freemode_01' ? 'masculinas' : 'femininas'}</p>
+          <div className="flex h-8 shrink-0 items-center gap-2 border-t border-sand/10 px-3 font-mono text-[10.5px] text-sand/40">
+            <span className="min-w-0 flex-1 truncate">{total.toLocaleString('pt-BR')} peças</span>
+            <button type="button" disabled={page === 0} onClick={() => setPage((p) => p - 1)} className="shrink-0 px-1 hover:text-sand disabled:opacity-20">‹</button>
+            <span className="shrink-0 whitespace-nowrap">{page + 1}/{pages}</span>
+            <button type="button" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} className="shrink-0 px-1 hover:text-sand disabled:opacity-20">›</button>
+          </div>
         </aside>
         <Preview selected={selected} setMsg={setMsg} />
       </div>
@@ -203,6 +232,7 @@ function Preview({ selected, setMsg }: { selected: Selected | null; setMsg: (s: 
     setTextures([])
     viewer.current?.clear()
     data.current = {}
+    const urls: string[] = []
     void (async () => {
       try {
         const bytes = await readSource(selected.src)
@@ -215,9 +245,11 @@ function Preview({ selected, setMsg }: { selected: Selected | null; setMsg: (s: 
         } else data.current = { ytd }
         if (ytd) {
           const info = await api.explorer.ytdInfo(ytd)
-          const withUrls = await Promise.all(info.map(async (t, i) => {
+          const withUrls = await Promise.all(info.slice(0, 12).map(async (t, i) => {
             const png = await api.explorer.ytdTexture(ytd, i, 'png').catch(() => null)
-            return { ...t, url: png ? URL.createObjectURL(new Blob([png], { type: 'image/png' })) : '' }
+            const url = png ? URL.createObjectURL(new Blob([png], { type: 'image/png' })) : ''
+            if (url) urls.push(url)
+            return { ...t, url }
           }))
           if (!cancelled) setTextures(withUrls)
           const diff = Math.max(0, info.findIndex((t) => /diff/i.test(t.name)))
@@ -229,7 +261,7 @@ function Preview({ selected, setMsg }: { selected: Selected | null; setMsg: (s: 
         }
       } catch (e) { setMsg(errorMessage(e)) } finally { if (!cancelled) setLoading(false) }
     })()
-    return () => { cancelled = true }
+    return () => { cancelled = true; for (const u of urls) URL.revokeObjectURL(u) }
   }, [selected, setMsg])
 
   const saveZip = async (name: string, entries: ZipEntry[]) => {

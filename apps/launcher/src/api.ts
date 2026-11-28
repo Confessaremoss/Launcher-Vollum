@@ -18,6 +18,10 @@ export type BuildInfo = { siteUrl: string; testMode: boolean }
 export type SitePage = '/painel' | '/painel/seguranca' | '/painel/dispositivos' | '/painel/licencas' | '/precos' | '/cadastro' | '/download'
 
 /** Única ponte com o núcleo Rust. A interface nunca vê token, chave nem senha (a senha nem passa pelo Launcher). */
+export type CatalogFileRef = { name: string; path: string }
+export type CatalogEntry = { gender: string; slot: string; drawable: number; pack: string; source: 'gta' | 'dump'; ydd: CatalogFileRef; ytds: CatalogFileRef[] }
+export type CatalogPage = { total: number; items: CatalogEntry[]; counts: Record<string, number> }
+
 export const api = {
   sessionRestore: () => invoke<boolean>('session_restore'),
   buildInfo: () => invoke<BuildInfo>('build_info'),
@@ -67,10 +71,10 @@ export const api = {
     gtaCheck: (path: string) => invoke<boolean>('gta_check', { path }),
     rpfOpen: (path: string) => invoke<Array<{ path: string; size: number }>>('explorer_rpf_open', { path }),
     rpfRead: async (path: string, inner: string) => new Uint8Array(await invoke<ArrayBuffer>('explorer_rpf_read', { path, inner })),
-    indexCatalog: (gtaDir: string) => invoke<{ found: number; archives: number; errors: string[] }>('explorer_index_catalog', { gtaDir }),
-    catalogFiles: () => invoke<Array<{ gender: string; pack: string; name: string; path: string; source: 'gta' | 'dump' }>>('explorer_catalog_files'),
-    addDump: (path: string) => invoke<number>('explorer_add_dump', { path }),
-    removeDump: (pack: string) => invoke<void>('explorer_remove_dump', { pack }),
+    scanCatalog: (gtaDir: string) => invoke<{ found: number; archives: number; errors: string[] }>('catalog_scan', { gtaDir }),
+    queryCatalog: (gender: string, slot: string | null, q: string, offset: number, limit: number) =>
+      invoke<CatalogPage>('catalog_query', { gender, slot, q, offset, limit }),
+    addDump: (path: string) => invoke<number>('catalog_add_dump', { path }),
     catalogDir: () => invoke<string>('explorer_catalog_dir'),
     openForEdit: (name: string, png: Uint8Array) => invoke<string>('edit_texture_open', png, { headers: { 'x-file-name': name } }),
     modified: (path: string) => invoke<number>('file_modified', { path }),

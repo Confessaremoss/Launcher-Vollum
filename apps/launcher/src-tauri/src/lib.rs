@@ -3,6 +3,7 @@
 mod api;
 mod rage;
 mod explorer;
+mod catalog;
 mod device_key;
 mod guards;
 mod loopback;
@@ -384,8 +385,14 @@ async fn explorer_list_dir(path: String) -> CmdResult<Vec<explorer::DirEntry>> {
 }
 
 #[tauri::command]
-async fn explorer_read_file(path: String) -> CmdResult<tauri::ipc::Response> {
-    blocking(move || explorer::read_file(&path).map(tauri::ipc::Response::new)).await
+async fn explorer_read_file(app: tauri::AppHandle, path: String) -> CmdResult<tauri::ipc::Response> {
+    // rpf://: peça do catálogo, extraída do .rpf só agora (o pack dela vai para o cache).
+    let cache = catalog_cache(&app)?;
+    blocking(move || {
+        let bytes = if path.starts_with("rpf://") { catalog::read(&cache, &path) } else { explorer::read_file(&path) };
+        bytes.map(tauri::ipc::Response::new)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -419,33 +426,34 @@ async fn explorer_rpf_read(path: String, inner: String) -> CmdResult<tauri::ipc:
     blocking(move || explorer::rpf_read(&path, &inner).map(tauri::ipc::Response::new)).await
 }
 
+fn catalog_cache(app: &tauri::AppHandle) -> CmdResult<std::path::PathBuf> {
+    use tauri::Manager as _;
+    Ok(app.path().app_cache_dir().map_err(|_| ApiError::local("explorer_pasta"))?.join("catalogo"))
+}
+
 #[tauri::command]
-async fn explorer_index_catalog(app: tauri::AppHandle, gta_dir: String) -> CmdResult<explorer::CatalogReport> {
+async fn catalog_scan(app: tauri::AppHandle, gta_dir: String) -> CmdResult<catalog::ScanReport> {
     use tauri::Emitter as _;
-    let out = catalog_dir(&app)?;
+    let cache = catalog_cache(&app)?;
     blocking(move || {
-        let emit = |p: explorer::CatalogProgress| {
-            let _ = app.emit("catalog-progress", p);
+        let emit = |p: catalog::ScanProgress| {
+            let _ = app.emit("scan-progress", p);
         };
-        explorer::index_catalog(&gta_dir, &out, &emit)
+        catalog::scan(&gta_dir, &cache, &emit)
     })
     .await
 }
 
 #[tauri::command]
-fn explorer_catalog_files(app: tauri::AppHandle) -> CmdResult<Vec<explorer::CatalogFile>> {
-    Ok(explorer::catalog_files(&catalog_dir(&app)?))
+async fn catalog_query(app: tauri::AppHandle, gender: String, slot: Option<String>, q: String, offset: usize, limit: usize) -> CmdResult<catalog::CatalogPage> {
+    let cache = catalog_cache(&app)?;
+    blocking(move || catalog::query(&cache, &gender, slot.as_deref(), &q, offset, limit)).await
 }
 
 #[tauri::command]
-async fn explorer_add_dump(app: tauri::AppHandle, path: String) -> CmdResult<u32> {
-    let out = catalog_dir(&app)?;
-    blocking(move || explorer::add_dump(&path, &out)).await
-}
-
-#[tauri::command]
-fn explorer_remove_dump(app: tauri::AppHandle, pack: String) -> CmdResult<()> {
-    explorer::remove_dump(&pack, &catalog_dir(&app)?)
+async fn catalog_add_dump(app: tauri::AppHandle, path: String) -> CmdResult<u32> {
+    let cache = catalog_cache(&app)?;
+    blocking(move || catalog::add_dump(&cache, &path)).await
 }
 
 #[tauri::command]
@@ -551,11 +559,10 @@ pub fn run() {
             gta_check,
             explorer_rpf_open,
             explorer_rpf_read,
-            explorer_index_catalog,
+            catalog_scan,
+            catalog_query,
+            catalog_add_dump,
             explorer_catalog_dir,
-            explorer_catalog_files,
-            explorer_add_dump,
-            explorer_remove_dump,
             ytd_info,
             ytd_texture,
             edit_texture_open,
