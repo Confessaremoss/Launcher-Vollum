@@ -16,7 +16,7 @@ public static class Convert
 
     /// Recurso solto (arquivo .yft/.ydd/.ytd do disco, com cabeçalho RSC7 e comprimido) ou já
     /// extraído do .rpf (sem cabeçalho, descomprimido). GetFile(null, data) não descomprime.
-    static T LoadRes<T>(byte[] data) where T : class, PackedFile, new()
+    public static T LoadRes<T>(byte[] data) where T : class, PackedFile, new()
     {
         if (data.Length >= 16 && BitConverter.ToUInt32(data, 0) == RSC7)
         {
@@ -364,6 +364,9 @@ public class GlbWriter
         var pos = new float[n * 3];
         float[] nor = Has(VertexSemantics.Normal) ? new float[n * 3] : null;
         float[] uv = Has(VertexSemantics.TexCoord0) ? new float[n * 2] : null;
+        // UV1 (TexCoord1): canal de livery dos carros do GTA.
+        float[] uv1 = Has(VertexSemantics.TexCoord1) ? new float[n * 2] : null;
+        var uv1Type = uv1 != null ? info.GetComponentType((int)VertexSemantics.TexCoord1) : VertexComponentType.Nothing;
         var uvType = uv != null ? info.GetComponentType((int)VertexSemantics.TexCoord0) : VertexComponentType.Nothing;
         var norType = nor != null ? info.GetComponentType((int)VertexSemantics.Normal) : VertexComponentType.Nothing;
         for (int v = 0; v < n; v++)
@@ -391,10 +394,16 @@ public class GlbWriter
                 if (uvType == VertexComponentType.Half2) { var h = vd.GetHalf2(v, (int)VertexSemantics.TexCoord0); uv[v * 2] = h.X; uv[v * 2 + 1] = h.Y; }
                 else if (uvType == VertexComponentType.Float2) { var f = vd.GetVector2(v, (int)VertexSemantics.TexCoord0); uv[v * 2] = f.X; uv[v * 2 + 1] = f.Y; }
             }
+            if (uv1 != null)
+            {
+                if (uv1Type == VertexComponentType.Half2) { var h = vd.GetHalf2(v, (int)VertexSemantics.TexCoord1); uv1[v * 2] = h.X; uv1[v * 2 + 1] = h.Y; }
+                else if (uv1Type == VertexComponentType.Float2) { var f = vd.GetVector2(v, (int)VertexSemantics.TexCoord1); uv1[v * 2] = f.X; uv1[v * 2 + 1] = f.Y; }
+            }
         }
         var attrs = new Dictionary<string, int> { ["POSITION"] = Accessor(pos, 3, "VEC3", true) };
         if (nor != null && norType == VertexComponentType.Float3) attrs["NORMAL"] = Accessor(nor, 3, "VEC3", false);
         if (uv != null && (uvType == VertexComponentType.Half2 || uvType == VertexComponentType.Float2)) attrs["TEXCOORD_0"] = Accessor(uv, 2, "VEC2", false);
+        if (uv1 != null && (uv1Type == VertexComponentType.Half2 || uv1Type == VertexComponentType.Float2)) attrs["TEXCOORD_1"] = Accessor(uv1, 2, "VEC2", false);
 
         // Só triângulos completos e com índices dentro da malha (índice fora quebra o WebGL).
         var tris = new List<uint>(idx.Length);

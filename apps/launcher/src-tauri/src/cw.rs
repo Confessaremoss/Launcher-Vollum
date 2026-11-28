@@ -107,7 +107,7 @@ pub fn stash(cache: &Path, bytes: &[u8], ext: &str) -> Result<PathBuf, ApiError>
 /// .ydd/.ydr → .glb pelo CodeWalker (com cache por conteúdo).
 pub fn model(cache: &Path, bytes: &[u8], ext: &str) -> Result<Vec<u8>, ApiError> {
     let src = stash(cache, bytes, ext)?;
-    let out = cache.join("glb3").join(format!("{}.glb", digest(bytes)));
+    let out = cache.join("glb4").join(format!("{}.glb", digest(bytes)));
     if !out.is_file() {
         request(json!({ "cmd": "model", "file": src, "out": out }), &|_| {})?;
     }
@@ -128,4 +128,18 @@ pub fn textures(cache: &Path, bytes: &[u8]) -> Result<Value, ApiError> {
     let list = res.get("textures").cloned().unwrap_or(Value::Array(vec![]));
     let _ = std::fs::write(&list_file, serde_json::to_vec(&list).unwrap_or_default());
     Ok(list)
+}
+
+/// Estrutura do .yft para o Vehicle Editor (LODs e filhos da física).
+pub fn vehicle_info(cache: &Path, bytes: &[u8]) -> Result<Value, ApiError> {
+    let src = stash(cache, bytes, "yft")?;
+    request(json!({ "cmd": "vinfo", "file": src }), &|_| {})
+}
+
+/// Grava o .yft editado (remoções e materiais de vidro) e devolve os bytes.
+pub fn vehicle_edit(cache: &Path, bytes: &[u8], remove: Value, glass: Value) -> Result<Vec<u8>, ApiError> {
+    let src = stash(cache, bytes, "yft")?;
+    let out = cache.join("vedit").join(format!("{}.yft", digest(bytes)));
+    request(json!({ "cmd": "vedit", "file": src, "out": out, "remove": remove, "glass": glass }), &|_| {})?;
+    std::fs::read(out).map_err(|_| err("explorer_arquivo"))
 }

@@ -43,6 +43,9 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const [show, setShow] = useState<Show>('both')
   const [zoom, setZoom] = useState(1)
   const [uv, setUv] = useState<Float32Array>(new Float32Array())
+  // UV1 = canal de livery do GTA; UV0 = base (alguns mods usam).
+  const [channel, setChannel] = useState<0 | 1>(1)
+  const [hasUv1, setHasUv1] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [thumbs, setThumbs] = useState<Map<string, string>>(new Map())
@@ -75,13 +78,21 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
         urls.set(t.name, URL.createObjectURL(new Blob([new Uint8Array(png)], { type: 'image/png' })))
       }
       if (!off) setThumbs((old) => { for (const u of old.values()) URL.revokeObjectURL(u); return urls })
-      setUv(slot ? v.uvTriangles(slot) : new Float32Array())
+      if (slot) { const h = v.hasUv1(slot); setHasUv1(h); setUv(v.uvTriangles(slot, h ? channel : 0)) }
     })()
     if (!slot && vehicle.textures.length) setSlot((vehicle.textures.find((t) => LIVERY.test(t.name)) ?? vehicle.textures.find((t) => used.has(t.name.toLowerCase())) ?? vehicle.textures[0]!).name)
     return () => { off = true }
   }, [vehicle]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { if (slot && viewer.current) setUv(viewer.current.uvTriangles(slot)) }, [slot, vehicle])
+  useEffect(() => {
+    const v = viewer.current
+    if (!slot || !v) return
+    const h = v.hasUv1(slot)
+    setHasUv1(h)
+    // Livery (_sign_, livery) começa no UV1 quando existe; o resto no UV0.
+    const ch: 0 | 1 = h && channel === 1 ? 1 : 0
+    setUv(v.uvTriangles(slot, ch))
+  }, [slot, vehicle, channel])
 
   const current = textures.find((t) => t.name === slot)
   const replacedPng = slot ? replaced.get(slot.toLowerCase()) : undefined
@@ -130,12 +141,11 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(false) }
   }
 
-  /** Template UV transparente no tamanho da textura (mín. 2048) para editar no Photoshop. */
+  /** Template UV transparente 2048x2048 (ou maior, se a textura for maior) para editar no Photoshop. */
   const downloadUv = async () => {
     if (!slot || !current) return
-    const scale = Math.max(1, Math.ceil(2048 / Math.max(current.width || 1, current.height || 1)))
-    const w = (current.width || 2048) * scale
-    const h = (current.height || 2048) * scale
+    const w = Math.max(2048, current.width || 0)
+    const h = Math.max(2048, current.height || 0)
     const c = document.createElement('canvas')
     c.width = w
     c.height = h
@@ -215,6 +225,10 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
               <button type="button" onClick={() => setZoom((z) => Math.max(0.25, z / 1.25))} className={segItem(false)} aria-label="Diminuir zoom">−</button>
               <span className="flex min-w-[52px] items-center justify-center font-mono text-xs tabular-nums text-sand">{Math.round(zoom * 100)}%</span>
               <button type="button" onClick={() => setZoom((z) => Math.min(8, z * 1.25))} className={segItem(false)} aria-label="Aumentar zoom">+</button>
+            </div>
+            <div className={segGroup} role="group" aria-label="Canal UV">
+              <button type="button" aria-pressed={channel === 1 && hasUv1} disabled={!hasUv1} onClick={() => setChannel(1)} className={`${segItem(channel === 1 && hasUv1)} disabled:opacity-40`} title={hasUv1 ? 'TexCoord1: canal de livery' : 'Este slot não tem UV1'}>UV1 (Livery)</button>
+              <button type="button" aria-pressed={channel === 0 || !hasUv1} onClick={() => setChannel(0)} className={segItem(channel === 0 || !hasUv1)}>UV0 (Base)</button>
             </div>
             <span className="min-w-0 flex-1" />
             <span className="font-mono text-[11px] tabular-nums text-sand/55">{uv.length / 6} triângulos UV</span>

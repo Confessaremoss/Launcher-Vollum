@@ -475,6 +475,34 @@ async fn cw_model(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> Cm
 }
 
 #[tauri::command]
+async fn cw_vehicle_info(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<serde_json::Value> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    let bytes = bytes.clone();
+    let cache = catalog_cache(&app)?;
+    blocking(move || cw::vehicle_info(&cache, &bytes)).await
+}
+
+#[tauri::command]
+async fn cw_vehicle_edit(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<tauri::ipc::Response> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    let args: serde_json::Value = request
+        .headers()
+        .get("x-args")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| serde_json::from_str(s).ok())
+        .ok_or_else(|| ApiError::local("rage_invalido"))?;
+    let remove = args.get("remove").cloned().unwrap_or(serde_json::json!([]));
+    let glass = args.get("glass").cloned().unwrap_or(serde_json::json!([]));
+    let bytes = bytes.clone();
+    let cache = catalog_cache(&app)?;
+    blocking(move || cw::vehicle_edit(&cache, &bytes, remove, glass).map(tauri::ipc::Response::new)).await
+}
+
+#[tauri::command]
 async fn cw_textures(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<serde_json::Value> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err(ApiError::local("rage_invalido"));
@@ -639,6 +667,8 @@ pub fn run() {
             catalog_query,
             catalog_add_dump,
             cw_model,
+            cw_vehicle_info,
+            cw_vehicle_edit,
             cw_textures,
             cw_ymt,
             thumb_get,
