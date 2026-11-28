@@ -14,6 +14,22 @@ export type License = {
   where: 'none' | 'this' | 'other'
 }
 export type ConnectStart = { userCode: string; expiresIn: number; interval: number; opened: boolean; verificationUri: string }
+/** Ação de exportação: o custo em tokens (plano FREE) é decidido na API. */
+export type ExportAction = 'cloth' | 'texture' | 'handling' | 'tattoo' | 'vehicle' | 'weapon' | 'project' | 'raw'
+export type Tokens = { plan: Plan; unlimited: boolean; balance: number | null; allowance: number | null; watermark: boolean }
+/** Custos exibidos nos botões (espelho da API; quem decide é o servidor). */
+export const TOKEN_COST: Record<ExportAction, number | 'pro'> = { cloth: 15, texture: 10, handling: 10, tattoo: 10, vehicle: 'pro', weapon: 'pro', project: 0, raw: 0 }
+
+let tokenState: Tokens | null = null
+const tokenListeners = new Set<(t: Tokens | null) => void>()
+export const tokensNow = () => tokenState
+export function onTokens(fn: (t: Tokens | null) => void) { tokenListeners.add(fn); return () => { tokenListeners.delete(fn) } }
+export async function refreshTokens() {
+  try { tokenState = await invoke<Tokens>('tokens') } catch { /* sem sessão: mantém o último */ }
+  for (const fn of tokenListeners) fn(tokenState)
+  return tokenState
+}
+
 export type BuildInfo = { siteUrl: string; testMode: boolean }
 export type SitePage = '/painel' | '/painel/seguranca' | '/painel/dispositivos' | '/painel/licencas' | '/precos' | '/cadastro' | '/download'
 
@@ -40,8 +56,18 @@ export const api = {
   licenses: async () => (await invoke<{ licenses: License[] }>('licenses')).licenses,
   activateLicense: (licenseId: string) => invoke<void>('activate_license', { licenseId }),
   redeemKey: (key: string) => invoke<void>('redeem_key', { key }),
-  /** Salva o ZIP exportado em Downloads\\VELLUM e devolve o caminho. */
-  saveExport: (fileName: string, bytes: Uint8Array) => invoke<string>('save_export', bytes, { headers: { 'x-file-name': fileName } }),
+  /**
+   * Salva a exportação em Downloads\\VELLUM e devolve o caminho. O núcleo Rust debita os tokens da
+   * ação no servidor e, no plano FREE, aplica a marca d'água antes de gravar.
+   */
+  saveExport: async (fileName: string, bytes: Uint8Array, action: ExportAction) => {
+    try { return await invoke<string>('save_export', bytes, { headers: { 'x-file-name': fileName, 'x-action': action } }) } catch (e) {
+      const code = (e as { code?: unknown } | null)?.code
+      if (code === 'sem_tokens' || code === 'recurso_pro') window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: code }))
+      throw e
+    } finally { void refreshTokens() }
+  },
+  tokens: () => invoke<Tokens>('tokens'),
   ydrToGlb: async (ydr: Uint8Array, ytd?: Uint8Array) => {
     const header = new Uint8Array(4)
     new DataView(header.buffer).setUint32(0, ydr.length, true)
@@ -100,8 +126,15 @@ export const api = {
       return new Uint8Array(await invoke<ArrayBuffer>('cw_ytd_replace', body, { headers: { 'x-name': name } }))
     },
     vehicleInfo: (yft: Uint8Array) => invoke<VehicleInfo>('cw_vehicle_info', yft),
-    vehicleEdit: async (yft: Uint8Array, args: { remove: string[]; glass: Array<{ child: number; material: number }> }) =>
-      new Uint8Array(await invoke<ArrayBuffer>('cw_vehicle_edit', yft, { headers: { 'x-args': JSON.stringify(args) } })),
+    /** Com `hi`, edita o _hi.yft usando o .yft principal como referência (mesmas remoções e vidros). */
+    vehicleEdit: async (yft: Uint8Array, args: { remove: string[]; glass: Array<{ child: number; material: number }> }, hi?: Uint8Array) => {
+      if (!hi) return new Uint8Array(await invoke<ArrayBuffer>('cw_vehicle_edit', yft, { headers: { 'x-args': JSON.stringify(args) } }))
+      const body = new Uint8Array(4 + yft.length + hi.length)
+      new DataView(body.buffer).setUint32(0, yft.length, true)
+      body.set(yft, 4)
+      body.set(hi, 4 + yft.length)
+      return new Uint8Array(await invoke<ArrayBuffer>('cw_vehicle_edit', body, { headers: { 'x-args': JSON.stringify(args), 'x-ref': '1' } }))
+    },
     ymt: async (dlc: string, components: Array<{ comp: number; drawables: Array<{ textures: number }> }>) =>
       new Uint8Array(await invoke<ArrayBuffer>('cw_ymt', { dlc, components })),
   },

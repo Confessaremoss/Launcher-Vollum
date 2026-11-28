@@ -41,23 +41,62 @@ RegisterNetEvent('vellum_armor:smash', function(netId, index)
   if DoesEntityExist(veh) then SmashVehicleWindow(veh, index) end
 end)
 `
-  const server = `-- Gerado pelo VELLUM: total de impactos por vidro, guardado no servidor.
+  const server = `-- Gerado pelo VELLUM: total de impactos por vidro, guardado e validado no servidor.
+-- O cliente só "avisa" o vidro atingido; o servidor confere entidade, modelo, distância, arma,
+-- taxa por jogador e (por padrão) se houve um weaponDamageEvent real do mesmo jogador nesse carro.
+local MODEL = \`${model}\`
 local LIMITS = {
 ${entries.map(([bone, n]) => `  [${WINDOW_INDEX[bone]}] = ${Math.round(n)}, -- ${bone}`).join('\n')}
 }
-local hits = {}
-local last = {}
+local CONFIG = {
+  maxDistance = 150.0,   -- metros entre o atirador e o carro
+  maxPerSecond = 12,     -- avisos por jogador por segundo
+  requireDamageEvent = true, -- exige weaponDamageEvent do mesmo jogador no mesmo carro (anti-executor)
+  proofWindowMs = 1500,
+  log = true,
+}
+local hits, rate, proof = {}, {}, {}
+
+local function reject(src, why)
+  if CONFIG.log then print(('[vellum_armor] aviso recusado de %s: %s'):format(GetPlayerName(src) or src, why)) end
+end
+
+-- Prova de tiro: cada dano de arma real (sincronizado pelo jogo) libera um aviso por alguns instantes.
+AddEventHandler('weaponDamageEvent', function(sender, data)
+  local id = data and data.hitGlobalId
+  if not id then return end
+  local key = sender .. ':' .. id
+  local p = proof[key] or { n = 0, t = 0 }
+  p.n, p.t = math.min(p.n + 1, 30), GetGameTimer()
+  proof[key] = p
+end)
 
 RegisterNetEvent('vellum_armor:hit', function(netId, index)
   local src = source
+  if type(netId) ~= 'number' or type(index) ~= 'number' then return reject(src, 'parametros') end
   local limit = LIMITS[index]
-  if type(netId) ~= 'number' or not limit then return end
-  -- Trava simples: no máximo 20 impactos por segundo por jogador.
+  if not limit then return reject(src, 'vidro desconhecido') end
+  local veh = NetworkGetEntityFromNetworkId(netId)
+  if veh == 0 or not DoesEntityExist(veh) or GetEntityType(veh) ~= 2 then return reject(src, 'entidade inexistente') end
+  if GetEntityModel(veh) ~= MODEL then return reject(src, 'modelo diferente') end
+  local ped = GetPlayerPed(src)
+  if ped == 0 or not DoesEntityExist(ped) then return reject(src, 'sem ped') end
+  if #(GetEntityCoords(ped) - GetEntityCoords(veh)) > CONFIG.maxDistance then return reject(src, 'distante') end
+  if GetSelectedPedWeapon(ped) == \`WEAPON_UNARMED\` then return reject(src, 'desarmado') end
+
   local now = GetGameTimer()
-  last[src] = last[src] or { t = now, n = 0 }
-  if now - last[src].t > 1000 then last[src] = { t = now, n = 0 } end
-  last[src].n = last[src].n + 1
-  if last[src].n > 20 then return end
+  local r = rate[src]
+  if not r or now - r.t > 1000 then r = { t = now, n = 0 } end
+  r.n = r.n + 1
+  rate[src] = r
+  if r.n > CONFIG.maxPerSecond then return reject(src, 'taxa') end
+
+  if CONFIG.requireDamageEvent then
+    local p = proof[src .. ':' .. netId]
+    if not p or p.n <= 0 or now - p.t > CONFIG.proofWindowMs then return reject(src, 'sem dano real') end
+    p.n = p.n - 1
+  end
+
   local key = netId .. ':' .. index
   hits[key] = (hits[key] or 0) + 1
   if hits[key] >= limit then
@@ -66,12 +105,18 @@ RegisterNetEvent('vellum_armor:hit', function(netId, index)
   end
 end)
 
+AddEventHandler('playerDropped', function()
+  local src = source
+  rate[src] = nil
+  for k in pairs(proof) do if k:find('^' .. src .. ':') then proof[k] = nil end end
+end)
+
 AddEventHandler('entityRemoved', function(entity)
   local netId = NetworkGetNetworkIdFromEntity(entity)
   for index in pairs(LIMITS) do hits[netId .. ':' .. index] = nil end
 end)
 `
-  return [{ path: 'client/vellum_armor.lua', text: client }, { path: 'server/vellum_armor.lua', text: server }]
+  return [{ path: 'client/vellum_armor.lua', text: client }, { path: 'server/vellum_armor_sv.lua', text: server }]
 }
 
 /** fxmanifest do pacote: stream automático, metas registrados e scripts de blindagem se houver. */
@@ -90,5 +135,5 @@ ${metas.map((m) => `  'data/${m}',`).join('\n')}
 }
 
 ${lines.join('\n')}
-${withArmor ? "\nclient_script 'client/vellum_armor.lua'\nserver_script 'server/vellum_armor.lua'\n" : ''}`
+${withArmor ? "\nclient_script 'client/vellum_armor.lua'\nserver_script 'server/vellum_armor_sv.lua'\n" : ''}`
 }

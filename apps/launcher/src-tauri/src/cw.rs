@@ -136,11 +136,24 @@ pub fn vehicle_info(cache: &Path, bytes: &[u8]) -> Result<Value, ApiError> {
     request(json!({ "cmd": "vinfo", "file": src }), &|_| {})
 }
 
-/// Grava o .yft editado (remoções e materiais de vidro) e devolve os bytes.
-pub fn vehicle_edit(cache: &Path, bytes: &[u8], remove: Value, glass: Value) -> Result<Vec<u8>, ApiError> {
+/// Grava o .yft editado (remoções e materiais de vidro) e devolve os bytes. Com `reference`
+/// (o .yft principal), `bytes` é o _hi.yft: as mesmas edições casam por osso/shader/centro.
+pub fn vehicle_edit(cache: &Path, bytes: &[u8], reference: Option<&[u8]>, remove: Value, glass: Value) -> Result<Vec<u8>, ApiError> {
     let src = stash(cache, bytes, "yft")?;
     let out = cache.join("vedit").join(format!("{}.yft", digest(bytes)));
-    request(json!({ "cmd": "vedit", "file": src, "out": out, "remove": remove, "glass": glass }), &|_| {})?;
+    let mut req = json!({ "cmd": "vedit", "file": src, "out": out, "remove": remove, "glass": glass });
+    if let Some(r) = reference {
+        req["ref"] = json!(stash(cache, r, "yft")?);
+    }
+    request(req, &|_| {})?;
+    std::fs::read(out).map_err(|_| err("explorer_arquivo"))
+}
+
+/// Plano FREE: marca d'água em todas as texturas de cor do .ytd (regravadas com mipmaps).
+pub fn ytd_mark(cache: &Path, ytd: &[u8]) -> Result<Vec<u8>, ApiError> {
+    let src = stash(cache, ytd, "ytd")?;
+    let out = cache.join("ytdmark").join(format!("{}.ytd", digest(ytd)));
+    request(json!({ "cmd": "ytdmark", "file": src, "out": out }), &|_| {})?;
     std::fs::read(out).map_err(|_| err("explorer_arquivo"))
 }
 

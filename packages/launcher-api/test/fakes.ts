@@ -166,6 +166,15 @@ export class FakeStore implements StorePort {
     }
     return 'ok'
   }
+  wallets = new Map<string, number>()
+  ledger: Array<{ userId: string; action: string; cost: number }> = []
+  async spendTokens(userId: string, action: string, cost: number, allowance: number) {
+    const b = this.wallets.get(userId) ?? allowance
+    if (b < cost) { this.wallets.set(userId, b); return -1 }
+    this.wallets.set(userId, b - cost)
+    if (cost > 0) this.ledger.push({ userId, action, cost })
+    return b - cost
+  }
   async redeemKey(userId: string, keyHash: string) {
     const l = this.licenses.find((x) => x.keyHash === keyHash && x.userId === null && x.status === 'available')
     if (!l) return false

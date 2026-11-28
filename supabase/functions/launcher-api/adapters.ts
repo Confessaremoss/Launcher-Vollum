@@ -268,6 +268,9 @@ export function supabaseStore(db: SupabaseClient): StorePort {
     async activateLicense(userId, deviceId, licenseId) {
       return check(await db.rpc('launcher_activate_license', { p_user: userId, p_device: deviceId, p_license: licenseId })) as ActivateResult
     },
+    async spendTokens(userId, action, cost, allowance, periodDays) {
+      return check(await db.rpc('launcher_spend_tokens', { p_user: userId, p_action: action, p_cost: cost, p_allowance: allowance, p_period_days: periodDays })) as number
+    },
     async redeemKey(userId, keyHash) {
       const r = check(
         await db.from('licenses').update({ user_id: userId }).eq('key_hash', keyHash).is('user_id', null).eq('status', 'available').select('id'),

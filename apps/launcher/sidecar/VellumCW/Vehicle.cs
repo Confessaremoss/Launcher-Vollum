@@ -102,6 +102,13 @@ public static class VehicleEdit
         if (frag == null) return new { ok = false, error = $"{Path.GetFileName(file)}: .yft sem fragmento" };
         var drawables = Drawables(frag);
         int removed = 0, glass = 0;
+        // _hi.yft: os nomes (e os filhos da física) vêm do .yft principal ("ref"); aqui casa por
+        // osso + shader + texturas + centro em todos os LODs, e os vidros pelo osso (BoneTag).
+        var refFile = (string)req["ref"];
+        var refFrag = refFile != null ? Convert.LoadRes<YftFile>(File.ReadAllBytes(refFile))?.Fragment : frag;
+        if (refFrag == null) return new { ok = false, error = $"{Path.GetFileName(refFile)}: .yft de referência sem fragmento" };
+        bool byRef = refFile != null;
+        var refDrawables = Drawables(refFrag);
 
         // Remoção: a geometria marcada no High e as equivalentes (mesmo osso, shader e texturas,
         // centro perto) nos LODs Med, Low e VLow.
@@ -110,8 +117,8 @@ public static class VehicleEdit
         foreach (var name in names)
         {
             var p = ParseName(name);
-            if (p == null || p.Value.d >= drawables.Count) continue;
-            var high = drawables[p.Value.d].DrawableModels?.High;
+            if (p == null || p.Value.d >= refDrawables.Count) continue;
+            var high = refDrawables[p.Value.d].DrawableModels?.High;
             if (high == null || p.Value.m < 0 || p.Value.m >= high.Length) continue;
             var model = high[p.Value.m];
             if (model?.Geometries == null || p.Value.g < 0 || p.Value.g >= model.Geometries.Length) continue;
@@ -138,8 +145,8 @@ public static class VehicleEdit
                         if (g == null) continue;
                         foreach (var p in picked.Where(x => x.d == di))
                         {
-                            bool exact = li == 0 && p.m == mi && p.g == gi;
-                            if (exact || (li > 0 && Sig(m, g) == p.sig && SharpDX.Vector3.Distance(Center(g), p.c) <= p.tol)) { drop.Add(gi); break; }
+                            bool exact = !byRef && li == 0 && p.m == mi && p.g == gi;
+                            if (exact || ((li > 0 || byRef) && Sig(m, g) == p.sig && SharpDX.Vector3.Distance(Center(g), p.c) <= p.tol)) { drop.Add(gi); break; }
                         }
                     }
                     removed += drop.Count;
@@ -150,9 +157,17 @@ public static class VehicleEdit
 
         // Blindagem: material físico da colisão do vidro (120 fraco, 121 médio, 122 forte, 123 à prova de bala).
         var comp = frag.PhysicsLODGroup?.PhysicsLOD1?.Bound as BoundComposite;
+        var kids = frag.PhysicsLODGroup?.PhysicsLOD1?.Children?.data_items ?? Array.Empty<FragPhysTypeChild>();
+        var refKids = refFrag.PhysicsLODGroup?.PhysicsLOD1?.Children?.data_items ?? Array.Empty<FragPhysTypeChild>();
         foreach (var item in req["glass"]?.AsArray() ?? new JsonArray())
         {
             int child = (int)item["child"];
+            if (byRef)
+            {
+                if (child < 0 || child >= refKids.Length || refKids[child] == null) continue;
+                var tag = refKids[child].BoneTag;
+                child = Array.FindIndex(kids, k => k != null && k.BoneTag == tag);
+            }
             byte mat = (byte)(int)item["material"];
             var b = comp?.Children?.data_items != null && child >= 0 && child < comp.Children.data_items.Length ? comp.Children.data_items[child] as BoundGeometry : null;
             if (b?.Materials == null) continue;

@@ -9,6 +9,7 @@ import { Stage } from '../engine'
 import type { Project } from '../types'
 import { buildResource, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
 import { zip } from './zip'
+import { CostTag } from '../../app/plan'
 
 async function imageFromUrl(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -80,7 +81,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
       for (const [id, m] of effectModels) if (m.ydr) effectYdr.set(id, m.ydr)
       const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures, effectYdr)
       const bytes = zip(files)
-      setDone(await api.saveExport(`${resourceName(code)}.zip`, bytes))
+      setDone(await api.saveExport(`${resourceName(code)}.zip`, bytes, 'weapon'))
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -127,7 +128,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
 
           <div className="flex justify-end gap-2">
             <SmallButton onClick={onClose}>Fechar</SmallButton>
-            <SmallButton tone="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Gerando…' : 'Exportar addon (.zip)'}</SmallButton>
+            <SmallButton tone="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Gerando…' : 'Exportar addon (.zip)'}<CostTag action="weapon" /></SmallButton>
           </div>
         </div>
       </div>

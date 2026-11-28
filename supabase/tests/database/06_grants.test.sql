@@ -12,7 +12,7 @@ select is(
 select is(
   (select array_agg(table_name || ':' || privilege_type order by table_name, privilege_type)
      from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public'),
-  array['devices:SELECT', 'entitlements:SELECT', 'licenses:SELECT', 'my_entitlements:SELECT', 'products:SELECT', 'profiles:SELECT'],
+  array['devices:SELECT', 'entitlements:SELECT', 'licenses:SELECT', 'my_entitlements:SELECT', 'products:SELECT', 'profiles:SELECT', 'token_ledger:SELECT', 'token_wallets:SELECT'],
   'authenticated só lê (escritas por coluna estão abaixo)');
 
 select is(

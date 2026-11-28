@@ -136,7 +136,7 @@ export function AssetExplorerModule() {
       const png = await texturePng(current.ytd, diffuseIndex(texList), texList)
       if (png) entries.push({ path: `${base}/${base}_diff.png`, data: png })
     }
-    try { setMsg(`Salvo em ${await api.saveExport(`${base}.zip`, zip(entries))}`) } catch (e) { setMsg(errorMessage(e)) }
+    try { setMsg(`Salvo em ${await api.saveExport(`${base}.zip`, zip(entries), 'raw')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
 
   const wornForViewer: Worn[] = worn.map((w) => ({ id: w.item.ydd.path, slot: w.item.slot as Slot, ydd: w.ydd, ytd: w.ytd }))

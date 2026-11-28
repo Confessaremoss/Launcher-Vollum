@@ -217,7 +217,7 @@ public static class Convert
     }
 
     /// Mip 0 em RGBA8. Compressões BCn pelo BCnEncoder.Net; sem compressão lido direto.
-    static byte[] Pixels(Texture t)
+    public static byte[] Pixels(Texture t)
     {
         int w = t.Width, h = t.Height;
         var data = t.Data?.FullData;

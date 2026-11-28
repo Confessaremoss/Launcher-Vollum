@@ -14,6 +14,7 @@ import { buildClothResource, ymtSpec } from './resource'
 import { diffuseIndex, texturePng, ytdTextures, diffusePng, type TexInfo } from './texture'
 import { Gallery } from '../catalog/Gallery'
 import { CharacterPreview, type Worn } from '../catalog/CharacterPreview'
+import { CostTag } from '../../app/plan'
 
 const head = 'font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55'
 
@@ -188,7 +189,7 @@ export function ClothingModule() {
         try { ymts.set(g, await api.cw.ymt(project.collection, spec)) } catch (e) { ymtErrors.push(errorMessage(e)) }
       }
       const files = buildClothResource(project.pieces, project.collection, (p, i) => ready.get(`${p.id}:${i}`) ?? new Uint8Array(), ymts)
-      const where = await api.saveExport(`${project.collection}.zip`, zip(files))
+      const where = await api.saveExport(`${project.collection}.zip`, zip(files), 'cloth')
       setMsg(ymtErrors.length ? `Add-on salvo em ${where}, mas o .ymt falhou: ${ymtErrors[0]}` : `Add-on salvo em ${where} (fxmanifest, .meta, .ymt e stream/).`)
     } catch (e) { setMsg(errorMessage(e)) }
   }
@@ -198,12 +199,12 @@ export function ClothingModule() {
     const png = tex.png ?? await diffusePng(tex.data)
     if (!png) return setMsg('Não foi possível ler essa textura.')
     const base = tex.name.replace(/\.ytd$/i, '')
-    try { setMsg(`Salvo em ${await api.saveExport(`${base}.zip`, zip([{ path: `${base}.png`, data: png }, { path: tex.name, data: tex.data }]))}`) } catch (e) { setMsg(errorMessage(e)) }
+    try { setMsg(`Salvo em ${await api.saveExport(`${base}.zip`, zip([{ path: `${base}.png`, data: png }, { path: tex.name, data: tex.data }]), 'texture')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
   const exportUv = async () => {
     const r = pieceRoot.current
     if (!sel || !r) return
-    try { setMsg(`Salvo em ${await api.saveExport(`${sel.name}_uv.zip`, zip([{ path: `${sel.name}_uv.png`, data: await uvPng(r, 4096) }]))}`) } catch (e) { setMsg(errorMessage(e)) }
+    try { setMsg(`Salvo em ${await api.saveExport(`${sel.name}_uv.zip`, zip([{ path: `${sel.name}_uv.png`, data: await uvPng(r, 4096) }]), 'texture')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
   const exportObj = async () => {
     const r = pieceRoot.current
@@ -212,7 +213,7 @@ export function ClothingModule() {
     const entries: ZipEntry[] = [{ path: `${sel.name}.obj`, data: obj }, { path: `${sel.name}.mtl`, data: mtl }]
     const png = tex ? tex.png ?? await diffusePng(tex.data) : null
     if (png) entries.push({ path: `${sel.name}_diff.png`, data: png })
-    try { setMsg(`Salvo em ${await api.saveExport(`${sel.name}_obj.zip`, zip(entries))}`) } catch (e) { setMsg(errorMessage(e)) }
+    try { setMsg(`Salvo em ${await api.saveExport(`${sel.name}_obj.zip`, zip(entries), 'cloth')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
 
   // Editar PSD / textura: abre no editor padrão com a camada UV; cada Ctrl+S volta para o 3D.
@@ -263,7 +264,7 @@ export function ClothingModule() {
         if (t.png) files.push({ path: `${p.id}/${t.id}.png`, data: t.png })
       }
     }
-    try { setMsg(`Projeto salvo em ${await api.saveExport(`${project.collection}_projeto.zip`, zip(files))}`) } catch (e) { setMsg(errorMessage(e)) }
+    try { setMsg(`Projeto salvo em ${await api.saveExport(`${project.collection}_projeto.zip`, zip(files), 'project')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
   const openProject = async (f: File) => {
     try {
@@ -424,7 +425,7 @@ export function ClothingModule() {
               <span className={`text-[10px] ${collectionOk ? 'text-sand/35' : 'text-sand'}`}>só letras minúsculas e números, começando por letra</span>
             </label>
             <button type="button" onClick={() => void exportAddon()} disabled={!project.pieces.length} className={`${btn('primary', 'lg')} w-full`}>
-              Exportar addon ZIP
+              Exportar addon ZIP<CostTag action="cloth" />
             </button>
             <p className="text-center font-mono text-[10px] text-sand/35">fxmanifest · .meta · .ymt · stream/</p>
           </div>

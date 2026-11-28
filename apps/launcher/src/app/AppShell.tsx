@@ -16,6 +16,8 @@ import { VehicleEditor } from '../modules/vehicle/VehicleEditor'
 import { TextureStudio } from '../modules/vehicle/TextureStudio'
 import { HandlingModule } from '../modules/vehicle/HandlingModule'
 import { TattooModule } from '../modules/tattoo/TattooModule'
+import { refreshTokens } from '../api'
+import { PlanBadge, UpgradeModal } from './plan'
 import { GunAnimatorModule } from '../modules/gun-animator/GunAnimatorModule'
 import { WeaponsModule, type WeaponsTool } from '../modules/weapons/WeaponsModule'
 import { ACCOUNT_TOOLS, CATEGORIES, type AppRoute, type NavTool } from './moduleRegistry'
@@ -129,6 +131,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
           <div className="flex h-11 items-center gap-2 border-b border-sand/10 px-3">
             <Wordmark />
           </div>
+          <div className="border-b border-sand/10 px-2.5 py-2"><PlanBadge onClick={() => setRoute('licenses')} /></div>
           <nav aria-label="Ferramentas" className="flex flex-col py-2">
             {toolButton({ route: 'overview', label: 'Início' }, false)}
             {CATEGORIES.map((c) => {
@@ -193,7 +196,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
             {route === 'account' ? <main className="h-full overflow-y-auto"><Account onSessionLost={onSessionLost} onLogout={onLogout} /></main> : null}
             {route === 'licenses' ? (
               <main className="h-full overflow-y-auto">
-                <Licenses onSessionLost={onSessionLost} onChanged={onLicensesChanged} />
+                <Licenses onSessionLost={onSessionLost} onChanged={() => { onLicensesChanged(); void refreshTokens() }} />
               </main>
             ) : null}
             {route === 'devices' ? <main className="h-full overflow-y-auto"><Devices onSessionLost={onSessionLost} /></main> : null}
@@ -201,6 +204,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
         </div>
       </div>
       <StatusBar />
+      <UpgradeModal onLicenses={() => setRoute('licenses')} />
     </div>
   )
 }

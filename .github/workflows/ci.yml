@@ -99,6 +99,8 @@ jobs:
           test -f apps/launcher/src-tauri/binaries/cw/vellum-cw.exe
           # Teste rápido: o sidecar sobe e responde.
           echo '{"cmd":"ping"}' | apps/launcher/src-tauri/binaries/cw/vellum-cw.exe
+          # Round-trip ler → editar → salvar → reler (.ytd sintético; .yft/.ytd reais se VELLUM_FIXTURES existir).
+          apps/launcher/src-tauri/binaries/cw/vellum-cw.exe --selftest
       - name: Testes do núcleo Rust (formato de assinatura igual ao da API)
         working-directory: apps/launcher/src-tauri
         run: cargo test

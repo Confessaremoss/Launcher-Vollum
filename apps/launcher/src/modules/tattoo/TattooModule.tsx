@@ -163,7 +163,7 @@ export function TattooModule() {
       files.push({ path: `${resource}/${collectionOf(resource)}.xml`, data: enc.encode(overlaysXml(entries)) })
       files.push({ path: `${resource}/fxmanifest.lua`, data: enc.encode(fxmanifest(resource)) })
       for (const c of configs(resource, entries)) files.push({ path: `${resource}/${c.path}`, data: enc.encode(c.text) })
-      setMsg(`Tattoo pack salvo em ${await api.saveExport(`${resource}.zip`, zip(files))}`)
+      setMsg(`Tattoo pack salvo em ${await api.saveExport(`${resource}.zip`, zip(files), 'tattoo')}`)
     } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(false) }
   }
 

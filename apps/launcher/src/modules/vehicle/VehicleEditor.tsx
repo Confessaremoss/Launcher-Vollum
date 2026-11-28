@@ -12,9 +12,11 @@ import { GLASS, WHEEL, loadVehicle, vehicleStore, type LoadStep } from './store'
 import type { VehicleInfo } from '../../api'
 import { FULL_ARMOR, buildPack } from './packer'
 import { VehicleViewer, type CamView, type ViewMode } from './viewer'
+import { CostTag, isPro, useTokens } from '../../app/plan'
 
-type Tab = 'structure' | 'remove' | 'armor' | 'optimize' | 'export'
-const TABS: Array<[Tab, string]> = [['structure', 'Estrutura'], ['remove', 'Remover'], ['armor', 'Blindagem'], ['optimize', 'Otimizar'], ['export', 'Exportar']]
+type Tab = 'structure' | 'remove' | 'armor' | 'export'
+// Otimizar fica fora até existir implementação real (sem botão morto).
+const TABS: Array<[Tab, string]> = [['structure', 'Estrutura'], ['remove', 'Remover'], ['armor', 'Blindagem'], ['export', 'Exportar']]
 /** Material físico do vidro (materials.dat): 120 fraco, 121 médio, 122 forte, 123 à prova de bala. */
 /**
  * Nível de blindagem por vidro: 0 = original (120), 16 = vidro forte nativo (122), FULL = 123 sem
@@ -54,6 +56,8 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const [marked, setMarked] = useState<Set<string>>(new Set())
   const [info, setInfo] = useState<VehicleInfo | null>(null)
   const [glassSel, setGlassSel] = useState<Set<number>>(new Set())
+  const [manualGlass, setManualGlass] = useState(false)
+  const pro = isPro(useTokens())
   const [armor, setArmor] = useState<Map<number, number>>(new Map())
   const [exporting, setExporting] = useState(false)
   const [fine, setFine] = useState(48)
@@ -125,7 +129,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     if (!vehicle) return
     const files = [vehicle.yft, ...(vehicle.ytd ? [vehicle.ytd] : []), ...vehicle.metas].map((f) => ({ path: `${vehicle.name}/${f.name}`, data: f.data }))
     files.push({ path: `${vehicle.name}/vellum-vehicle.json`, data: new TextEncoder().encode(JSON.stringify({ version: 1, hidden: [...hidden] }, null, 2)) })
-    try { setMsg(`Projeto salvo em ${await api.saveExport(`${vehicle.name}_vellum.zip`, zip(files))}`) } catch (e) { setMsg(errorMessage(e)) }
+    try { setMsg(`Projeto salvo em ${await api.saveExport(`${vehicle.name}_vellum.zip`, zip(files), 'project')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
 
   const parts = vehicle?.parts ?? []
@@ -150,6 +154,13 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const isolate = () => { if (selected) setHiddenSet(new Set(parts.map((p) => p.name).filter((n) => n !== selected))) }
 
   const glassRows = (info?.physics ?? []).filter((p) => p.bound !== 'nenhum')
+  // Seleção manual: clique numa malha no viewport marca/desmarca o vidro do mesmo osso.
+  useEffect(() => {
+    if (!manualGlass || !selected) return
+    const bone = parts.find((p) => p.name === selected)?.bone
+    const row = glassRows.find((g) => g.bone === bone)
+    if (row) setGlassSel((sel) => { const x = new Set(sel); if (x.has(row.child)) x.delete(row.child); else x.add(row.child); return x })
+  }, [selected]) // eslint-disable-line react-hooks/exhaustive-deps
   const autoGlass = () => setGlassSel(new Set(glassRows.filter((p) => GLASS.test(p.bone)).map((p) => p.child)))
   const applyArmor = (level: number) => setArmor((a) => { const next = new Map(a); for (const c of glassSel) next.set(c, level); return next })
 
@@ -164,7 +175,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     setMsg(null)
     try {
       const pack = await buildPack(vehicle, vehicleStore.edits(), vehicleStore.handling(), vehicleStore.replaced())
-      setMsg(`Pacote FiveM salvo em ${await api.saveExport(`${vehicle.name}_vellum.zip`, pack)}`)
+      setMsg(`Pacote FiveM salvo em ${await api.saveExport(`${vehicle.name}_vellum.zip`, pack, 'vehicle')}`)
     } catch (e) { setMsg(errorMessage(e)) } finally { setExporting(false) }
   }
 
@@ -182,9 +193,9 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
         {vehicle ? <span className="min-w-0 truncate font-mono text-[11px] tabular-nums text-sand/55" title={vehicle.yft.name}>{vehicle.yft.name} · {parts.length} malhas</span> : null}
         <nav className="ml-auto flex h-full shrink-0" role="tablist">
           {TABS.map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={k === 'optimize' || !vehicle} onClick={() => setTab(k)} title={k === 'optimize' ? `${l}: em preparação` : l}
+            <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={!vehicle} onClick={() => setTab(k)} title={l}
               className={`whitespace-nowrap px-3 text-xs transition-colors disabled:text-sand/35 ${tab === k ? 'text-sand shadow-[inset_0_-1px_0_#800020]' : 'text-sand/55 hover:text-sand'}`}>
-              {l}{k === 'optimize' ? <span className="ml-1 font-mono text-[10px] text-sand/35">em breve</span> : null}
+              {l}
             </button>
           ))}
         </nav>
@@ -349,10 +360,11 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
               <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Armor editor · vidros</div>
               <div className="flex flex-col gap-2 p-3">
                 {!info ? <p className="text-sand/35">Lendo a física do .yft…</p> : null}
-                <div className="grid grid-cols-3 gap-1">
-                  <button type="button" className={btn()} disabled={!glassRows.length} onClick={autoGlass}>Detectar + selecionar</button>
-                  <button type="button" className={btn()} disabled={!glassSel.size} onClick={() => setGlassSel(new Set())}>Desmarcar</button>
-                  <button type="button" className={btn()} disabled={!glassSel.size} onClick={() => setHiddenSet(new Set(parts.filter((p) => !glassRows.some((g) => glassSel.has(g.child) && g.bone === p.bone)).map((p) => p.name)))}>Isolar</button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button type="button" className={`${btn()} col-span-2 h-7 shrink-0 whitespace-nowrap px-2.5 text-xs`} disabled={!glassRows.length} onClick={autoGlass} title="Seleciona os vidros (window_*, windscreen*) pela física do .yft">Detectar + selecionar</button>
+                  <button type="button" className={`${btn()} h-7 whitespace-nowrap px-2.5 text-xs`} disabled={!glassSel.size} onClick={() => setGlassSel(new Set())} title="Limpa a seleção de vidros">Desmarcar</button>
+                  <button type="button" className={`${btn()} h-7 whitespace-nowrap px-2.5 text-xs`} disabled={!glassSel.size} onClick={() => setHiddenSet(new Set(parts.filter((p) => !glassRows.some((g) => glassSel.has(g.child) && g.bone === p.bone)).map((p) => p.name)))} title="Esconde tudo menos os vidros selecionados">Isolar</button>
+                  <button type="button" aria-pressed={manualGlass} className={`${btn(manualGlass ? 'active' : 'secondary')} col-span-2 h-7 whitespace-nowrap px-2.5 text-xs`} disabled={!glassRows.length} onClick={() => setManualGlass((m) => !m)} title="Clique num vidro no viewport para marcar/desmarcar">Seleção manual{manualGlass ? ' · ativa' : ''}</button>
                 </div>
                 <ul className="flex max-h-56 flex-col overflow-y-auto border border-sand/10">
                   {glassRows.map((g) => (
@@ -369,7 +381,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Adicionar blindagem</p>
                 <div className="grid grid-cols-2 gap-1">
                   {ARMOR.map(([l, level, hint]) => (
-                    <button key={level} type="button" className={`${btn(level === FULL ? 'accent' : 'secondary')} ${level === FULL ? 'col-span-2' : ''}`} disabled={!glassSel.size} onClick={() => applyArmor(level)} title={hint}>{l}</button>
+                    <button key={level} type="button" className={`${btn(level === FULL ? 'accent' : 'secondary')} ${level === FULL ? 'col-span-2' : ''}`} disabled={!glassSel.size} onClick={() => applyArmor(level)} title={hint}>{l}{level >= 32 && !pro ? <span className="font-mono text-[10px] opacity-75">PRO</span> : null}</button>
                   ))}
                 </div>
                 <div className="grid h-7 grid-cols-[minmax(72px,38%)_1fr_44px] items-center gap-2">
@@ -399,8 +411,8 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                   <li key={l} className="flex h-6 items-center gap-2"><span className={`font-mono ${ok ? 'text-sand' : 'text-wine-hover'}`}>{ok ? '✓' : '!'}</span><span className="text-sand/75">{l}</span><span className="ml-auto truncate font-mono tabular-nums text-sand/55">{d}</span></li>
                 ))}
               </ul>
-              {vehicle?.hi ? <p className="mx-3 border-l-2 border-wine bg-wine/[0.18] px-2 py-1.5 text-[11px] text-sand/75">{vehicle.hi.name} vai sem edição (outra numeração de malhas).</p> : null}
-              <div className="p-3"><button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={!vehicle || exporting} onClick={() => void exportVehicle()}>{exporting ? 'Gravando…' : 'Exportar pacote FiveM (.zip)'}</button></div>
+              {vehicle?.hi ? <p className="mx-3 border-l-2 border-wine bg-wine/[0.18] px-2 py-1.5 text-[11px] text-sand/75">{vehicle.hi.name} recebe as mesmas remoções e vidros (casados por osso, shader e posição).</p> : null}
+              <div className="p-3"><button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={!vehicle || exporting} onClick={() => void exportVehicle()}>{exporting ? 'Gravando…' : 'Exportar pacote FiveM (.zip)'}<CostTag action="vehicle" /></button></div>
             </>
           ) : null}
           </div>

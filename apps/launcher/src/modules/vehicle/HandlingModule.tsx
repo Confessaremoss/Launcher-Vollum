@@ -1,14 +1,15 @@
 // Carros › Handling: editor do handling.meta + pista de testes com o próprio carro (.yft).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { zip } from '../../animator/export/zip'
 import { api } from '../../api'
 import { btn, segGroup, segItem } from '../../app/buttons'
 import { Icon } from '../../app/icons'
+import { CostTag } from '../../app/plan'
 import type { AppRoute } from '../../app/moduleRegistry'
 import { errorMessage } from '../../messages'
 import { StepHeader } from '../../ui'
 import { HandlingPanel } from './HandlingPanel'
 import { Handling, SECTIONS } from './handling'
-import { buildPack } from './packer'
 import { TestDrive, type AutoTest, type Telemetry } from './sim'
 import { vehicleStore } from './store'
 
@@ -66,8 +67,15 @@ export function HandlingModule({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     setBusy(true)
     setMsg(null)
     try {
-      const pack = await buildPack(vehicle, vehicleStore.edits(), vehicleStore.handling(), vehicleStore.replaced())
-      setMsg(`Pacote FiveM salvo em ${await api.saveExport(`${vehicle.name}_vellum.zip`, pack)}`)
+      // Só o handling.meta (o carro completo, com .yft editado, sai pelo Vehicle Editor).
+      const h = vehicleStore.handling()
+      if (!h) return
+      const root = `${vehicle.name}_handling`
+      const pack = zip([
+        { path: `${root}/data/handling.meta`, data: h.xml },
+        { path: `${root}/fxmanifest.lua`, data: `-- Gerado pelo VELLUM (handling)\nfx_version 'cerulean'\ngame 'gta5'\n\nfiles {\n  'data/handling.meta',\n}\n\ndata_file 'HANDLING_FILE' 'data/handling.meta'\n` },
+      ])
+      setMsg(`handling.meta salvo em ${await api.saveExport(`${root}.zip`, pack, 'handling')}`)
     } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(false) }
   }
 
@@ -90,7 +98,7 @@ export function HandlingModule({ onOpen }: { onOpen: (r: AppRoute) => void }) {
         <span className="min-w-0 truncate font-mono text-[11px] tabular-nums text-sand/55">{vehicle.yft.name} · {handling.name}</span>
         <span className="ml-auto flex shrink-0 gap-2">
           <button type="button" className={btn()} onClick={() => void navigator.clipboard.writeText(new Handling(handling.xml, handling.name).itemXml()).then(() => setMsg('Bloco CHandlingData copiado.')).catch(() => setMsg('Não foi possível copiar.'))}>Copiar XML (handling.meta)</button>
-          <button type="button" className={btn('primary')} disabled={busy} onClick={() => void exportPack()}><Icon name="download" className="h-3.5 w-3.5" />{busy ? 'Gerando…' : 'Exportar pronto para FiveM (.zip)'}</button>
+          <button type="button" className={btn('primary')} disabled={busy} onClick={() => void exportPack()}><Icon name="download" className="h-3.5 w-3.5" />{busy ? 'Gerando…' : 'Exportar handling.meta (.zip)'}<CostTag action="handling" /></button>
         </span>
       </header>
       {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
