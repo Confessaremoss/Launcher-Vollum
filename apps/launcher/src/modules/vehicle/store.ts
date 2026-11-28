@@ -1,0 +1,96 @@
+// Veículo aberto no módulo Carros, compartilhado entre o Vehicle Editor e o Texture Studio.
+import { api } from '../../api'
+import { unzipAny } from '../../animator/export/zip'
+import { ytdTextures, type TexInfo } from '../clothing/texture'
+
+export type VehiclePart = { name: string; bone: string; textures: string[]; tris: number }
+export type VehicleFile = { name: string; data: Uint8Array }
+export type Vehicle = {
+  name: string
+  yft: VehicleFile
+  ytd: VehicleFile | null
+  metas: VehicleFile[]
+  glb: ArrayBuffer
+  parts: VehiclePart[]
+  textures: TexInfo[]
+  /** Bytes totais dos arquivos do veículo. */
+  size: number
+}
+export type LoadStep = 'yft' | 'ytd' | 'preview'
+
+let current: Vehicle | null = null
+/** Texturas trocadas pelo usuário (nome do slot → PNG). */
+let replaced = new Map<string, Uint8Array>()
+const listeners = new Set<() => void>()
+const emit = () => { for (const l of listeners) l() }
+
+export const vehicleStore = {
+  get: () => current,
+  replaced: () => replaced,
+  subscribe: (l: () => void) => { listeners.add(l); return () => listeners.delete(l) },
+  set: (v: Vehicle | null) => { current = v; replaced = new Map(); emit() },
+  replace: (slot: string, png: Uint8Array) => { replaced = new Map(replaced).set(slot.toLowerCase(), png); emit() },
+}
+
+const base = (n: string) => n.split(/[\\/]/).pop() ?? n
+const ext = (n: string) => n.toLowerCase().split('.').pop() ?? ''
+
+/** Partes e texturas do shader de cada malha, lidas do JSON do glb (nomes e extras dos nós). */
+export function glbParts(glb: ArrayBuffer): VehiclePart[] {
+  try {
+    const view = new DataView(glb)
+    const len = view.getUint32(12, true)
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, len))) as {
+      nodes?: Array<{ name?: string; mesh?: number; extras?: { bone?: string; textures?: string[] } }>
+      meshes?: Array<{ primitives: Array<{ indices?: number }> }>
+      accessors?: Array<{ count: number }>
+    }
+    return (json.nodes ?? []).filter((n) => n.mesh !== undefined).map((n) => {
+      const idx = json.meshes?.[n.mesh!]?.primitives[0]?.indices
+      return { name: n.name ?? `malha ${n.mesh}`, bone: n.extras?.bone ?? '', textures: n.extras?.textures ?? [], tris: idx !== undefined ? Math.floor((json.accessors?.[idx]?.count ?? 0) / 3) : 0 }
+    })
+  } catch {
+    return []
+  }
+}
+
+/** Arquivos soltos ou .zip de addon → arquivos do veículo. */
+async function expand(files: File[]): Promise<VehicleFile[]> {
+  const out: VehicleFile[] = []
+  for (const f of files) {
+    const data = new Uint8Array(await f.arrayBuffer())
+    if (ext(f.name) === 'zip') {
+      for (const [name, bytes] of await unzipAny(data)) out.push({ name: base(name), data: bytes })
+    } else out.push({ name: f.name, data })
+  }
+  return out
+}
+
+/**
+ * Carrega o veículo: escolhe o .yft principal (o base, não o _hi), o .ytd do mesmo nome e os .meta;
+ * monta o glb pelo sidecar (CodeWalker) e lista as texturas.
+ */
+export async function loadVehicle(files: File[], onStep: (s: LoadStep) => void): Promise<Vehicle> {
+  onStep('yft')
+  const all = await expand(files)
+  const yfts = all.filter((f) => ext(f.name) === 'yft')
+  if (!yfts.length) throw new Error('Nenhum .yft encontrado. Envie o .yft do veículo (ou o .zip do addon).')
+  const yft = yfts.find((f) => !/_hi\.yft$/i.test(f.name)) ?? yfts[0]!
+  const name = yft.name.replace(/\.yft$/i, '')
+  onStep('ytd')
+  const ytds = all.filter((f) => ext(f.name) === 'ytd')
+  const ytd = ytds.find((f) => f.name.toLowerCase() === `${name.toLowerCase()}.ytd`) ?? ytds.find((f) => !/\+hi\.ytd$/i.test(f.name)) ?? ytds[0] ?? null
+  const metas = all.filter((f) => ext(f.name) === 'meta')
+  const textures = await ytdTextures(ytd?.data ?? yft.data).catch(() => [] as TexInfo[])
+  onStep('preview')
+  const glb = (await api.cw.model(yft.data, 'yft')).buffer as ArrayBuffer
+  const parts = glbParts(glb)
+  if (!parts.length) throw new Error('O .yft não tem malha legível no LOD principal.')
+  const v: Vehicle = { name, yft, ytd, metas, glb, parts, textures, size: all.reduce((s, f) => s + f.data.byteLength, 0) }
+  vehicleStore.set(v)
+  return v
+}
+
+/** Peças especiais pelo nome do osso do GTA. */
+export const WHEEL = /^wheel_[lr][fmr]\d?$|^wheel_[lr][fr]$/i
+export const GLASS = /^(window_[lr][fr]|windscreen(_r)?|window_[lr]m)$/i

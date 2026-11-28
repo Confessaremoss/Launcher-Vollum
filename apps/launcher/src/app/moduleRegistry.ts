@@ -9,6 +9,8 @@ export type AppRoute =
   | 'meta'
   | 'asset-explorer'
   | 'clothing'
+  | 'vehicle'
+  | 'livery'
   | 'vault'
   | 'account'
   | 'licenses'
@@ -40,8 +42,8 @@ export const CATEGORIES: NavCategory[] = [
     id: 'carros',
     label: 'Carros',
     tools: [
-      { route: 'overview', label: 'Vehicle Explorer', soon: true },
-      { route: 'overview', label: 'Handling & Texturas', soon: true },
+      { route: 'vehicle', label: 'Vehicle Editor', shortcut: '8' },
+      { route: 'livery', label: 'Texture Studio', shortcut: '9' },
     ],
   },
   {

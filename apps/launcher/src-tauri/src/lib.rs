@@ -468,7 +468,7 @@ async fn cw_model(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> Cm
         return Err(ApiError::local("rage_invalido"));
     };
     let ext = request.headers().get("x-ext").and_then(|v| v.to_str().ok()).unwrap_or("ydd");
-    let ext = if ext == "ydr" { "ydr" } else { "ydd" }.to_string();
+    let ext = match ext { "ydr" => "ydr", "yft" => "yft", _ => "ydd" }.to_string();
     let bytes = bytes.clone();
     let cache = catalog_cache(&app)?;
     blocking(move || cw::model(&cache, &bytes, &ext).map(tauri::ipc::Response::new)).await

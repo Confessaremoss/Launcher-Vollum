@@ -4,7 +4,7 @@ import { vault } from '../modules/vault/vaultStore'
 import { api } from '../api'
 import { Badge, Button, ErrorText, PageHeader } from '../ui'
 import { btn } from '../app/buttons'
-import { Icon } from '../app/icons'
+import { Icon, routeIcon } from '../app/icons'
 import { useLoad } from '../useLoad'
 import { projectStore } from '../animator/store'
 import type { Project } from '../animator/types'
@@ -21,10 +21,13 @@ const TOOLS: QuickTool[] = [
   { route: 'meta', group: 'Armas', name: 'Meta & Inventory', text: 'Arquivos .meta e item de inventário gerados.', keys: 'Ctrl 4' },
   { route: 'asset-explorer', group: 'Roupas', name: 'VELLUM Explorer', text: 'Navegar no GTA V, .rpf e dumps; catálogo das roupas base.', keys: 'Ctrl 5' },
   { route: 'clothing', group: 'Roupas', name: 'Cloth Studio', text: 'Montar coleções de roupa para FiveM.', keys: 'Ctrl 6' },
+  { route: 'vehicle', group: 'Carros', name: 'Vehicle Editor', text: 'Abrir .yft/.ytd/.meta ou o .zip do addon e ver a estrutura real.', keys: 'Ctrl 8' },
+  { route: 'livery', group: 'Carros', name: 'Texture Studio', text: 'Texturas do .ytd, UV map real por slot e livery no 3D.', keys: 'Ctrl 9' },
   { route: 'vault', group: 'Cloud Vault', name: 'Cloud Vault', text: 'Guardar e restaurar projetos, texturas e packs.', keys: 'Ctrl 7' },
 ]
 
 const NEWS = [
+  { version: '0.24.0', notes: ['Carros: Vehicle Editor (lê .yft, .ytd, .meta ou .zip; hierarquia, rodas e vidros, seleção no 3D)', 'Carros: Texture Studio com UV real por slot, livery no 3D, Baixar UVMap e .ytd novo', 'Manequim próprio: carregue seu .obj/.glb no Estúdio (fica só neste PC)'] },
   { version: '0.23.0', notes: ['Manequim feminino com o corpo do jogo: head_045, braços, lowr_010 e feet_001'] },
   { version: '0.22.0', notes: ['Manequim masculino com pernas e pés do jogo (lowr_014 sem o short, feet_001) e quadril liso', 'Calça ou sapato vestido esconde a parte do manequim'] },
   { version: '0.21.0', notes: ['Texturas das roupas pelo BCnEncoder e PNG opaco: fim das peças pretas', 'Peças sem .ytd usam a textura embutida no .ydd; sem textura ficam cinza-claro', 'Planos auxiliares (quadrados pretos) removidos; galeria mostra o pacote de cada peça', 'Manequim cru: sem calça e sem sapato base, pernas e pés lisos'] },
@@ -107,7 +110,7 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
                 <button key={t.route} type="button" disabled={t.soon} onClick={() => onOpen(t.route)}
                   className="group flex min-h-[104px] flex-col gap-1.5 rounded-none border border-sand/10 bg-ink-900 p-3.5 text-left transition-colors duration-150 hover:border-sand/30 hover:shadow-[inset_0_-1px_0_#800020] disabled:cursor-default disabled:opacity-40">
                   <span className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">
-                    <Icon name={t.route} className="h-3.5 w-3.5 text-sand/55" />
+                    <Icon name={routeIcon(t.route)} className="h-3.5 w-3.5 text-sand/55" />
                     <span className="min-w-0 flex-1 truncate">{t.group}</span>
                     {t.keys ? <kbd className="inline-flex h-4 shrink-0 items-center whitespace-nowrap rounded-[2px] border border-sand/20 px-1.5 font-mono text-[10px] normal-case tracking-wide text-sand/75">{t.keys}</kbd> : null}
                   </span>

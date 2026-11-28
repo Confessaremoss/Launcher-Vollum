@@ -30,16 +30,20 @@ export function glbExtent(glb: ArrayBuffer): { maxX: number; minY: number; maxY:
   }
 }
 
+/** Alcance do braço (maior |x|) do corpo freemode em pose A. */
+export const FREEMODE_REACH = 0.593
+
 /**
  * Braços automáticos pela peça de tronco: compara até onde a manga vai (|x| máximo) com o alcance
  * do braço completo. Manga longa → só mãos; manga curta → manga curta; regata → braço completo.
  */
 export function autoArms(sleeve: ArrayBuffer | null, fullArms: ArrayBuffer | null): Exclude<Arms, 'auto'> {
-  if (!sleeve || !fullArms) return 'full'
+  if (!sleeve) return 'full'
   const s = glbExtent(sleeve)
-  const f = glbExtent(fullArms)
-  if (!s || !f) return 'full'
-  const r = s.maxX / f.maxX
+  // Sem o braço do GTA no catálogo: alcance do corpo freemode em pose A (~0,59 m).
+  const reach = fullArms ? glbExtent(fullArms)?.maxX : FREEMODE_REACH
+  if (!s || !reach) return 'full'
+  const r = s.maxX / reach
   if (r >= 0.82) return 'hands'
   if (r >= 0.45) return 'short'
   return 'full'

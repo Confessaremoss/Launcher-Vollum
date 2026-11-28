@@ -87,7 +87,7 @@ export const api = {
   },
   /** Leitor do GTA pelo sidecar vellum-cw (CodeWalker.Core). */
   cw: {
-    model: async (bytes: Uint8Array, ext: 'ydd' | 'ydr' = 'ydd') => new Uint8Array(await invoke<ArrayBuffer>('cw_model', bytes, { headers: { 'x-ext': ext } })),
+    model: async (bytes: Uint8Array, ext: 'ydd' | 'ydr' | 'yft' = 'ydd') => new Uint8Array(await invoke<ArrayBuffer>('cw_model', bytes, { headers: { 'x-ext': ext } })),
     textures: (ytd: Uint8Array) => invoke<CwTexture[]>('cw_textures', ytd),
     ymt: async (dlc: string, components: Array<{ comp: number; drawables: Array<{ textures: number }> }>) =>
       new Uint8Array(await invoke<ArrayBuffer>('cw_ymt', { dlc, components })),

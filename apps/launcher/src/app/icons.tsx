@@ -39,7 +39,8 @@ export function Icon({ name, className = 'h-4 w-4' }: { name: IconName | string;
 
 /** Ícone de cada ferramenta da barra lateral. */
 export function routeIcon(route: string, label = ''): string {
-  if (label === 'Vehicle Explorer') return 'car'
+  if (route === 'vehicle' || label === 'Vehicle Explorer') return 'car'
+  if (route === 'livery') return 'texture'
   if (label === 'Handling & Texturas') return 'gauge'
   return route === 'overview' ? 'home' : route
 }
