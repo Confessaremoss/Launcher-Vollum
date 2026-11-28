@@ -5,14 +5,19 @@ import { api } from '../../api'
 import { queryCatalog } from '../asset-explorer/catalog'
 import { diffusePng, modelGlb } from './texture'
 import type { Gender, Slot } from './names'
-import { autoArms, glbExtent } from './bodyMath'
+import { autoArms, glbExtent, legFrame, type LegFrame } from './bodyMath'
 
 export { autoArms, glbExtent }
+export type { LegFrame }
 
 export type BodyPart = { slot: Slot; glb: ArrayBuffer; png: Uint8Array | null; yUp: boolean }
 
-/** Partes do corpo pelado: cabeça, tronco com braços e mãos (uppr), pernas e pés. */
-export const BODY_SLOTS: Slot[] = ['head', 'uppr', 'lowr', 'feet']
+/**
+ * Partes do GTA no manequim cru: só cabeça e tronco com braços/mãos (uppr). A calça (lowr_000) e o
+ * sapato (feet_000) base não aparecem: a cintura folgada atravessava qualquer blusa. Pernas e pés
+ * são lisos, gerados com as medidas deles (legFrame).
+ */
+export const BODY_SLOTS: Slot[] = ['head', 'uppr']
 
 /** Braços do personagem: qual drawable de uppr usar. */
 export type { Arms } from './bodyMath'
@@ -56,6 +61,12 @@ export async function loadBody(gender: Gender, arms: Exclude<Arms, 'auto'> = 'fu
     if (part) parts.push(part)
   }
   return parts.length ? parts : null
+}
+
+/** Medidas das pernas e pés lisos (lidas da calça e do sapato base, que não são exibidos). */
+export async function loadLegFrame(gender: Gender): Promise<LegFrame | null> {
+  const [lowr, feet] = await Promise.all([loadPart(gender, 'lowr', [0]), loadPart(gender, 'feet', [0])])
+  return legFrame(lowr?.glb ?? null, feet?.glb ?? null)
 }
 
 export function resetBodyCache() {

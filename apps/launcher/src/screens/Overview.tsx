@@ -25,6 +25,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.21.0', notes: ['Texturas das roupas pelo BCnEncoder e PNG opaco: fim das peças pretas', 'Peças sem .ytd usam a textura embutida no .ydd; sem textura ficam cinza-claro', 'Planos auxiliares (quadrados pretos) removidos; galeria mostra o pacote de cada peça', 'Manequim cru: sem calça e sem sapato base, pernas e pés lisos'] },
   { version: '0.20.0', notes: ['Conta, Licenças e Dispositivos com seções e tabelas no padrão do design system', 'Meus arquivos: filtros sem quebra, cards com prévia e ações em ícone', 'Barra lateral com ícones finos; sliders, toggles e abas novos'] },
   { version: '0.19.0', notes: ['Roupas do GTA com textura BC7 e cores certas (antes podiam ficar pretas)', 'Texturas mostra os mesmos objetos 3D girando do Gun Animator', 'Barra do personagem sem rolagem: luz, cores e braços no botão Estúdio', 'Instalador com metadados completos e SHA256SUMS na release'] },
   { version: '0.18.0', notes: ['Barra de status com a pasta do GTA V', 'Abaixo de 1440px: botões do topo viram ícone e os extras do viewport vão para Mais', 'Gun Animator: Sólido, Material e Wire; Texturas: Salvar com Ctrl+S'] },

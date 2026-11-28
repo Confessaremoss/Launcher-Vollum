@@ -11,7 +11,7 @@ import { unzip, zip, type ZipEntry } from '../../animator/export/zip'
 import { GENDERS, SLOT_LABEL, letter, pad3, parseClothName, validCollection, type Gender, type Slot } from './names'
 import { clothStore, drawableNumbers, duplicatePiece, newId, type ClothPiece, type ClothProject } from './store'
 import { buildClothResource, ymtSpec } from './resource'
-import { texturePng, ytdTextures, diffusePng, type TexInfo } from './texture'
+import { diffuseIndex, texturePng, ytdTextures, diffusePng, type TexInfo } from './texture'
 import { Gallery } from '../catalog/Gallery'
 import { CharacterPreview, type Worn } from '../catalog/CharacterPreview'
 
@@ -221,7 +221,7 @@ export function ClothingModule() {
     if (!sel || !tex || !r) return
     try {
       const base = `${sel.slot}_${sel.id}_${letter(texIndex)}`
-      const png = tex.png ?? await texturePng(tex.data, Math.max(0, texInfo.findIndex((t) => /diff/i.test(t.name))), texInfo)
+      const png = tex.png ?? await texturePng(tex.data, diffuseIndex(texInfo), texInfo)
       if (!png) throw new Error('textura')
       await api.explorer.openForEdit(`${base}_uv`, await uvPng(r, 2048))
       setWatching(await api.explorer.openForEdit(base, png))
@@ -288,7 +288,7 @@ export function ClothingModule() {
       <input type="file" accept={accept} multiple={multiple} className="hidden" onChange={(e) => { on(e.target.files); e.target.value = '' }} />
     </label>
   )
-  const activeTex = texInfo[Math.max(0, texInfo.findIndex((t) => /diff/i.test(t.name)))]
+  const activeTex = texInfo[diffuseIndex(texInfo)]
 
   return (
     <div className="flex h-full min-w-0 flex-col">

@@ -13,7 +13,7 @@ import { toObj, uvPng } from '../../core/export/meshExport'
 import { zip, type ZipEntry } from '../../animator/export/zip'
 import { SLOT_LABEL, pad3, type Gender, type Slot } from '../clothing/names'
 import { clothStore, newId } from '../clothing/store'
-import { texturePng, ytdTextures, type TexInfo } from '../clothing/texture'
+import { diffuseIndex, texturePng, ytdTextures, type TexInfo } from '../clothing/texture'
 import { Gallery } from '../catalog/Gallery'
 import { CharacterPreview, type Worn } from '../catalog/CharacterPreview'
 import { resetBodyCache } from '../clothing/body'
@@ -133,7 +133,7 @@ export function AssetExplorerModule() {
     ]
     for (const t of current.item.ytds) entries.push({ path: `${base}/${t.name}`, data: await api.explorer.readFile(t.path) })
     if (current.ytd) {
-      const png = await texturePng(current.ytd, Math.max(0, texList.findIndex((t) => /diff/i.test(t.name))), texList)
+      const png = await texturePng(current.ytd, diffuseIndex(texList), texList)
       if (png) entries.push({ path: `${base}/${base}_diff.png`, data: png })
     }
     try { setMsg(`Salvo em ${await api.saveExport(`${base}.zip`, zip(entries))}`) } catch (e) { setMsg(errorMessage(e)) }
@@ -221,12 +221,12 @@ export function AssetExplorerModule() {
                       ))}
                     </div>
                   ) : <p className="text-sand/35">Sem .ytd para esta peça.</p>}
-                  {texList[0] ? (
+                  {texList[diffuseIndex(texList)] ? (
                     <div className="flex min-w-0 items-center gap-2 rounded-[2px] border border-sand/10 bg-ink-800 p-2">
                       <span aria-hidden="true" className="h-7 w-7 shrink-0 border border-sand/10 bg-vp" />
                       <div className="flex min-w-0 flex-col">
                         <span className="text-[10px] text-sand/55">Textura ativa · {String.fromCharCode(65 + current.tex)}</span>
-                        <span className="truncate font-mono text-[11px] tabular-nums text-sand" title={`${texList[0].name} · ${texList[0].width}×${texList[0].height} · ${texList[0].format}`}>{texList[0].name} · {texList[0].width}×{texList[0].height}</span>
+                        <span className="truncate font-mono text-[11px] tabular-nums text-sand" title={`${texList[diffuseIndex(texList)]!.name} · ${texList[diffuseIndex(texList)]!.width}×${texList[diffuseIndex(texList)]!.height} · ${texList[diffuseIndex(texList)]!.format}`}>{texList[diffuseIndex(texList)]!.name} · {texList[diffuseIndex(texList)]!.width}×{texList[diffuseIndex(texList)]!.height}</span>
                       </div>
                     </div>
                   ) : null}

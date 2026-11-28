@@ -12,8 +12,8 @@ const queue: Array<{ key: string; item: CatalogEntry }> = []
 let running = false
 let renderer: THREE.WebGLRenderer | null = null
 
-// v2: miniaturas refeitas com BC7 e cores certas (as antigas podiam estar pretas).
-export const thumbKey = (i: CatalogEntry) => `v2${i.gender}${i.pack}${i.slot}${String(i.drawable).padStart(3, '0')}`.replace(/[^a-z0-9]/gi, '').slice(0, 64)
+// v3: miniaturas refeitas com PNG opaco e BCnEncoder (as antigas podiam estar pretas).
+export const thumbKey = (i: CatalogEntry) => `v3${i.gender}${i.pack}${i.slot}${String(i.drawable).padStart(3, '0')}`.replace(/[^a-z0-9]/gi, '').slice(0, 64)
 
 function getRenderer() {
   if (renderer) return renderer
@@ -47,7 +47,7 @@ export async function renderObjectThumb(obj: THREE.Object3D, png?: Uint8Array | 
     if (!m.isMesh) return
     if (m.geometry.getAttribute('color')) m.geometry.deleteAttribute('color')
     if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals()
-    if (tex || !m.material) m.material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: false, metalness: 0, roughness: 0.85, side: THREE.DoubleSide, map: tex })
+    if (tex || !m.material) m.material = new THREE.MeshStandardMaterial({ color: tex ? 0xffffff : 0xb8b8b8, vertexColors: false, metalness: 0, roughness: 0.85, side: THREE.DoubleSide, map: tex })
   })
   const box = new THREE.Box3().setFromObject(obj)
   const size = box.getSize(new THREE.Vector3())
@@ -78,7 +78,7 @@ async function render(item: CatalogEntry): Promise<Uint8Array | null> {
   const ydd = await api.explorer.readFile(item.ydd.path)
   const ytd = item.ytds[0] ? await api.explorer.readFile(item.ytds[0].path).catch(() => undefined) : undefined
   const { glb } = await modelGlb(ydd, ytd)
-  const png = ytd ? await diffusePng(ytd) : null
+  const png = await diffusePng(ytd ?? ydd).catch(() => null)
   const obj = (await new GLTFLoader().parseAsync(glb, '')).scene
   obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = undefined as unknown as THREE.Material })
   return renderObjectThumb(obj, png ?? null)

@@ -107,7 +107,7 @@ pub fn stash(cache: &Path, bytes: &[u8], ext: &str) -> Result<PathBuf, ApiError>
 /// .ydd/.ydr → .glb pelo CodeWalker (com cache por conteúdo).
 pub fn model(cache: &Path, bytes: &[u8], ext: &str) -> Result<Vec<u8>, ApiError> {
     let src = stash(cache, bytes, ext)?;
-    let out = cache.join("glb2").join(format!("{}.glb", digest(bytes)));
+    let out = cache.join("glb3").join(format!("{}.glb", digest(bytes)));
     if !out.is_file() {
         request(json!({ "cmd": "model", "file": src, "out": out }), &|_| {})?;
     }
@@ -117,7 +117,7 @@ pub fn model(cache: &Path, bytes: &[u8], ext: &str) -> Result<Vec<u8>, ApiError>
 /// Texturas do .ytd: lista com PNG já decodificado (DXT1/3/5, BC4/5, A8R8G8B8...).
 pub fn textures(cache: &Path, bytes: &[u8]) -> Result<Value, ApiError> {
     let src = stash(cache, bytes, "ytd")?;
-    let dir = cache.join("tex2").join(digest(bytes)); // tex2: PNG em RGBA e BC7 (o cache antigo tinha R/B trocados)
+    let dir = cache.join("tex3").join(digest(bytes)); // tex3: PNG opaco + cópia com alfa, BCnEncoder; descarta PNGs pretos antigos
     let list_file = dir.join("lista.json");
     if let Ok(b) = std::fs::read(&list_file) {
         if let Ok(v) = serde_json::from_slice::<Value>(&b) {

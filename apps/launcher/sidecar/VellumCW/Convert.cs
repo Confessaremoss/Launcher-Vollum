@@ -32,53 +32,85 @@ public static class Convert
     public static object Model(string file, string outFile)
     {
         var glb = new GlbWriter();
-        int meshes = 0;
+        int meshes = 0, skipped = 0;
         foreach (var d in DrawablesOf(file))
         {
             // LOD principal: High; se vier vazio (algumas peças só têm Med/Low), usa o próximo.
             var lods = d.DrawableModels;
             var models = new[] { lods?.High, lods?.Med, lods?.Low, lods?.VLow }.FirstOrDefault(x => x != null && x.Any(m => m?.Geometries?.Length > 0));
             if (models == null) continue;
-            foreach (var m in models)
+            var geos = models.Where(m => m?.Geometries != null).SelectMany(m => m.Geometries).Where(g => g != null).ToList();
+            // Planos auxiliares (sombra/decal: até 4 vértices ou 2 triângulos, achatados) viram um
+            // quadrado chapado na frente da roupa. Só saem quando há outra malha de verdade.
+            var real = geos.Where(g => !GlbWriter.IsAuxPlane(g)).ToList();
+            if (real.Count > 0) { skipped += geos.Count - real.Count; geos = real; }
+            foreach (var g in geos)
             {
-                if (m?.Geometries == null) continue;
-                foreach (var g in m.Geometries)
-                {
-                    if (glb.AddGeometry(g)) meshes++;
-                }
+                if (glb.AddGeometry(g)) meshes++;
             }
         }
         if (meshes == 0) return new { ok = false, error = $"{Path.GetFileName(file)}: nenhuma malha legível (arquivo vazio, corrompido ou só com LOD sem geometria)" };
         Directory.CreateDirectory(Path.GetDirectoryName(outFile));
         File.WriteAllBytes(outFile, glb.Build());
-        return new { ok = true, file = outFile, meshes };
+        return new { ok = true, file = outFile, meshes, skipped };
+    }
+
+    /// Texturas do .ytd ou, se o arquivo for .ydd/.ydr, as embutidas no ShaderGroup.TextureDictionary.
+    static Texture[] TexturesOf(byte[] data)
+    {
+        uint version = data.Length >= 8 ? BitConverter.ToUInt32(data, 4) : 0;
+        if (version == 13)
+            return RpfFile.GetFile<YtdFile>(null, data)?.TextureDict?.Textures?.data_items ?? Array.Empty<Texture>();
+        var list = new List<Texture>();
+        try
+        {
+            var ydd = RpfFile.GetFile<YddFile>(null, data);
+            foreach (var d in ydd?.Dict?.Values ?? Enumerable.Empty<Drawable>())
+                list.AddRange(d?.ShaderGroup?.TextureDictionary?.Textures?.data_items ?? Array.Empty<Texture>());
+        }
+        catch { }
+        if (list.Count == 0)
+        {
+            try
+            {
+                var ydr = RpfFile.GetFile<YdrFile>(null, data);
+                list.AddRange(ydr?.Drawable?.ShaderGroup?.TextureDictionary?.Textures?.data_items ?? Array.Empty<Texture>());
+            }
+            catch { }
+        }
+        return list.ToArray();
     }
 
     public static object Textures(string file, string outDir)
     {
         var data = File.ReadAllBytes(file);
-        var ytd = RpfFile.GetFile<YtdFile>(null, data);
-        var list = ytd?.TextureDict?.Textures?.data_items;
-        if (list == null) return new { ok = false, error = "o .ytd não tem texturas" };
+        var list = TexturesOf(data);
+        if (list.Length == 0) return new { ok = false, error = "o arquivo não tem texturas (nem .ytd nem embutidas)" };
         Directory.CreateDirectory(outDir);
         var result = new List<object>();
         for (int i = 0; i < list.Length; i++)
         {
             var t = list[i];
-            string png = null;
+            string png = null, pngAlpha = null;
             string error = null;
             try
             {
                 var px = Pixels(t);
                 if (px == null) error = $"formato {t.Format} não decodificado";
-                else if (IsEmpty(px)) error = "textura vazia (todos os pixels zerados)";
+                else if (IsBlank(px)) error = "a textura saiu zerada (RGB 0) — leitura falhou";
                 else
                 {
+                    // Cópia com alfa original (exportação) e cópia opaca (visualização): o navegador
+                    // pré-multiplica o alfa e pixel com alfa 0 perde a cor, a peça ficava preta.
+                    pngAlpha = Path.Combine(outDir, $"{i}_alpha.png");
+                    File.WriteAllBytes(pngAlpha, Png.Encode(px, t.Width, t.Height));
+                    var opaque = (byte[])px.Clone();
+                    for (int k = 3; k < opaque.Length; k += 4) opaque[k] = 255;
                     png = Path.Combine(outDir, $"{i}.png");
-                    File.WriteAllBytes(png, Png.Encode(px, t.Width, t.Height));
+                    File.WriteAllBytes(png, Png.Encode(opaque, t.Width, t.Height));
                 }
             }
-            catch (Exception e) { png = null; error = e.Message; }
+            catch (Exception e) { png = null; pngAlpha = null; error = e.Message; }
             string dds = null;
             try
             {
@@ -86,30 +118,86 @@ public static class Convert
                 if (bytes != null) { dds = Path.Combine(outDir, $"{i}.dds"); File.WriteAllBytes(dds, bytes); }
             }
             catch { dds = null; }
-            result.Add(new { name = t.Name, width = (int)t.Width, height = (int)t.Height, format = t.Format.ToString().Replace("D3DFMT_", ""), levels = (int)t.Levels, png, dds, error });
+            result.Add(new { name = t.Name, width = (int)t.Width, height = (int)t.Height, format = t.Format.ToString().Replace("D3DFMT_", ""), levels = (int)t.Levels, png, pngAlpha, dds, error });
         }
         return new { ok = true, textures = result };
     }
 
-    /// Mip 0 em RGBA8. BC7 pelo decodificador próprio; o resto pelo CodeWalker, que devolve BGRA.
+    /// Mip 0 em RGBA8. Compressões BCn pelo BCnEncoder.Net; sem compressão lido direto.
     static byte[] Pixels(Texture t)
     {
         int w = t.Width, h = t.Height;
-        if (t.Format == TextureFormat.D3DFMT_BC7) return Bc7.Decode(t.Data?.FullData, w, h);
-        var px = DDSIO.GetPixels(t, 0);
-        if (px == null || px.Length < w * h * 4) return null;
-        if (t.Format != TextureFormat.D3DFMT_A8)
-            for (int i = 0; i < w * h * 4; i += 4) (px[i], px[i + 2]) = (px[i + 2], px[i]);
-        if (t.Format == TextureFormat.D3DFMT_X8R8G8B8)
-            for (int i = 3; i < w * h * 4; i += 4) px[i] = 255;
-        return px;
+        var data = t.Data?.FullData;
+        if (data == null || w <= 0 || h <= 0) return null;
+        BCnEncoder.Shared.CompressionFormat? bc = t.Format switch
+        {
+            TextureFormat.D3DFMT_DXT1 => BCnEncoder.Shared.CompressionFormat.Bc1WithAlpha,
+            TextureFormat.D3DFMT_DXT3 => BCnEncoder.Shared.CompressionFormat.Bc2,
+            TextureFormat.D3DFMT_DXT5 => BCnEncoder.Shared.CompressionFormat.Bc3,
+            TextureFormat.D3DFMT_ATI1 => BCnEncoder.Shared.CompressionFormat.Bc4,
+            TextureFormat.D3DFMT_ATI2 => BCnEncoder.Shared.CompressionFormat.Bc5,
+            TextureFormat.D3DFMT_BC7 => BCnEncoder.Shared.CompressionFormat.Bc7,
+            _ => null,
+        };
+        if (bc != null)
+        {
+            int blockBytes = bc == BCnEncoder.Shared.CompressionFormat.Bc1WithAlpha || bc == BCnEncoder.Shared.CompressionFormat.Bc4 ? 8 : 16;
+            int size = ((w + 3) / 4) * ((h + 3) / 4) * blockBytes;
+            if (data.Length < size) return null;
+            var mip0 = new byte[size];
+            Buffer.BlockCopy(data, 0, mip0, 0, size);
+            BCnEncoder.Shared.ColorRgba32[] colors;
+            try { colors = new BCnEncoder.Decoder.BcDecoder().DecodeRaw(mip0, w, h, bc.Value); }
+            catch when (t.Format == TextureFormat.D3DFMT_BC7) { return Bc7.Decode(mip0, w, h); }
+            var px = new byte[w * h * 4];
+            for (int i = 0; i < w * h && i < colors.Length; i++)
+            {
+                px[i * 4] = colors[i].r; px[i * 4 + 1] = colors[i].g; px[i * 4 + 2] = colors[i].b; px[i * 4 + 3] = colors[i].a;
+            }
+            // BC4/BC5 só têm 1–2 canais: alfa cheio para não sumir.
+            if (bc == BCnEncoder.Shared.CompressionFormat.Bc4 || bc == BCnEncoder.Shared.CompressionFormat.Bc5)
+                for (int i = 3; i < px.Length; i += 4) px[i] = 255;
+            return px;
+        }
+        // Sem compressão: linha a linha respeitando o stride real.
+        int stride = t.Stride > 0 ? t.Stride : w * 4;
+        switch (t.Format)
+        {
+            case TextureFormat.D3DFMT_A8R8G8B8:
+            case TextureFormat.D3DFMT_X8R8G8B8:
+            case TextureFormat.D3DFMT_A8B8G8R8:
+            {
+                if (data.Length < stride * (h - 1) + w * 4) return null;
+                var px = new byte[w * h * 4];
+                bool bgra = t.Format != TextureFormat.D3DFMT_A8B8G8R8;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int s = y * stride + x * 4, d = (y * w + x) * 4;
+                        px[d] = data[s + (bgra ? 2 : 0)]; px[d + 1] = data[s + 1]; px[d + 2] = data[s + (bgra ? 0 : 2)];
+                        px[d + 3] = t.Format == TextureFormat.D3DFMT_X8R8G8B8 ? (byte)255 : data[s + 3];
+                    }
+                return px;
+            }
+            default:
+            {
+                // L8, A8, A1R5G5B5: o CodeWalker devolve BGRA.
+                var px = DDSIO.GetPixels(t, 0);
+                if (px == null || px.Length < w * h * 4) return null;
+                if (t.Format != TextureFormat.D3DFMT_A8)
+                    for (int i = 0; i < w * h * 4; i += 4) (px[i], px[i + 2]) = (px[i + 2], px[i]);
+                return px;
+            }
+        }
     }
 
-    static bool IsEmpty(byte[] px)
+    /// RGB todo zerado = leitura falhou (não salva PNG preto).
+    static bool IsBlank(byte[] px)
     {
-        for (int i = 0; i < px.Length; i++) if (px[i] != 0) return false;
+        for (int i = 0; i < px.Length; i += 4) if (px[i] != 0 || px[i + 1] != 0 || px[i + 2] != 0) return false;
         return true;
     }
+
 }
 
 /// glTF binário mínimo: uma malha por geometria, material vazio (o VELLUM aplica o PBR de estúdio).
@@ -147,6 +235,25 @@ public class GlbWriter
         }
         else accessors.Add(new { bufferView = view, componentType = 5126, count, type });
         return accessors.Count - 1;
+    }
+
+    /// Plano auxiliar: até 4 vértices ou 2 triângulos e caixa quase sem espessura num eixo.
+    public static bool IsAuxPlane(DrawableGeometry g)
+    {
+        var vd = g?.VertexData;
+        var idx = g?.IndexBuffer?.Indices;
+        if (vd == null || idx == null) return false;
+        if (vd.VertexCount > 4 && idx.Length / 3 > 2) return false;
+        float[] min = { float.MaxValue, float.MaxValue, float.MaxValue }, max = { float.MinValue, float.MinValue, float.MinValue };
+        for (int v = 0; v < vd.VertexCount; v++)
+        {
+            var p = vd.GetVector3(v, (int)VertexSemantics.Position);
+            float[] c = { p.X, p.Y, p.Z };
+            for (int k = 0; k < 3; k++) { if (c[k] < min[k]) min[k] = c[k]; if (c[k] > max[k]) max[k] = c[k]; }
+        }
+        float sx = max[0] - min[0], sy = max[1] - min[1], sz = max[2] - min[2];
+        float big = Math.Max(sx, Math.Max(sy, sz)), small = Math.Min(sx, Math.Min(sy, sz));
+        return big > 0 && small <= big * 0.02f;
     }
 
     public bool AddGeometry(DrawableGeometry g)

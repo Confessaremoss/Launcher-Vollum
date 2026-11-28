@@ -2,7 +2,7 @@
 export type Arms = 'auto' | 'full' | 'short' | 'hands'
 
 /** Maior |x| e altura dos vértices de um glb (lido do min/max do POSITION, sem montar a malha). */
-export function glbExtent(glb: ArrayBuffer): { maxX: number; minY: number; maxY: number } | null {
+export function glbExtent(glb: ArrayBuffer): { maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } | null {
   try {
     const view = new DataView(glb)
     const len = view.getUint32(12, true)
@@ -13,14 +13,18 @@ export function glbExtent(glb: ArrayBuffer): { maxX: number; minY: number; maxY:
     let maxX = 0
     let minY = Infinity
     let maxY = -Infinity
+    let minZ = Infinity
+    let maxZ = -Infinity
     for (const m of json.meshes ?? []) for (const p of m.primitives) {
       const a = p.attributes.POSITION !== undefined ? json.accessors?.[p.attributes.POSITION] : undefined
       if (!a?.min || !a.max) continue
       maxX = Math.max(maxX, Math.abs(a.min[0] ?? 0), Math.abs(a.max[0] ?? 0))
       minY = Math.min(minY, a.min[1] ?? 0)
       maxY = Math.max(maxY, a.max[1] ?? 0)
+      minZ = Math.min(minZ, a.min[2] ?? 0)
+      maxZ = Math.max(maxZ, a.max[2] ?? 0)
     }
-    return maxX > 0 ? { maxX, minY, maxY } : null
+    return maxX > 0 ? { maxX, minY, maxY, minZ: Number.isFinite(minZ) ? minZ : 0, maxZ: Number.isFinite(maxZ) ? maxZ : 0 } : null
   } catch {
     return null
   }
@@ -41,3 +45,24 @@ export function autoArms(sleeve: ArrayBuffer | null, fullArms: ArrayBuffer | nul
   return 'full'
 }
 
+
+/** Medidas das pernas e pés do manequim cru, tiradas da calça e do sapato base do GTA (que não aparecem). */
+export type LegFrame = { waistY: number; ankleY: number; soleY: number; hipX: number; legZ: number; footZ: number; footLen: number }
+
+export function legFrame(lowr: ArrayBuffer | null, feet: ArrayBuffer | null): LegFrame | null {
+  const l = lowr ? glbExtent(lowr) : null
+  if (!l) return null
+  const f = feet ? glbExtent(feet) : null
+  const soleY = f ? f.minY : l.minY - 0.08
+  const ankleY = f ? Math.min(f.maxY, l.minY + 0.1) : l.minY
+  return {
+    waistY: l.maxY,
+    ankleY,
+    soleY,
+    // A calça base é folgada: o quadril liso fica bem mais estreito que ela.
+    hipX: Math.min(l.maxX * 0.62, 0.17),
+    legZ: (l.minZ + l.maxZ) / 2,
+    footZ: f ? (f.minZ + f.maxZ) / 2 : (l.minZ + l.maxZ) / 2,
+    footLen: f ? Math.max(0.16, Math.min(0.3, f.maxZ - f.minZ)) : 0.24,
+  }
+}

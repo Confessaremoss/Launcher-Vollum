@@ -22,7 +22,8 @@ function studioMaterials(root: THREE.Object3D) {
     if (!mesh.isMesh) return
     cleanGeometry(mesh.geometry)
     // Opaco: muitas texturas do GTA guardam outra coisa no alfa e deixariam a peça invisível.
-    mesh.material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: false, metalness: 0, roughness: 0.85, side: THREE.DoubleSide })
+    // Sem textura: cinza neutro claro (#B8B8B8), nunca preto, para o relevo aparecer.
+    mesh.material = new THREE.MeshStandardMaterial({ color: 0xb8b8b8, vertexColors: false, metalness: 0, roughness: 0.85, side: THREE.DoubleSide })
   })
 }
 
@@ -55,6 +56,49 @@ export function isZUp(obj: THREE.Object3D): boolean {
   return size.z > size.y * 1.2
 }
 
+
+/** Medidas das pernas lisas (ver legFrame em bodyMath). */
+export type LegFrame = { waistY: number; ankleY: number; soleY: number; hipX: number; legZ: number; footZ: number; footLen: number }
+
+/**
+ * Pernas, quadril e pés lisos do manequim cru (sem calça e sem sapato), no espaço do corpo do GTA.
+ * Justos: a calça ou o sapato de verdade vestem por cima sem atravessar.
+ */
+function bareLegs(f: LegFrame, legs: boolean, feet: boolean): THREE.Group {
+  const g = new THREE.Group()
+  g.name = 'pernas-lisas'
+  const mat = new THREE.MeshStandardMaterial({ color: 0xd6c7b2, roughness: 0.85, metalness: 0, side: THREE.DoubleSide })
+  const add = (geo: THREE.BufferGeometry, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => {
+    const m = new THREE.Mesh(geo, mat)
+    m.position.set(x, y, z)
+    m.scale.set(sx, sy, sz)
+    g.add(m)
+  }
+  const legX = f.hipX * 0.52
+  const hipY = f.waistY - 0.1
+  const kneeY = hipY - (hipY - f.ankleY) * 0.5
+  if (legs) {
+    // Quadril: elipsoide justo logo abaixo da cintura.
+    add(new THREE.SphereGeometry(1, 32, 20), 0, hipY + 0.02, f.legZ, f.hipX * 0.95, 0.12, 0.1)
+    for (const side of [-1, 1]) {
+      const thigh = new THREE.CylinderGeometry(0.075, 0.056, hipY - kneeY, 24, 1, true)
+      add(thigh, side * legX, (hipY + kneeY) / 2, f.legZ)
+      add(new THREE.SphereGeometry(0.057, 20, 14), side * legX, kneeY, f.legZ)
+      const calf = new THREE.CylinderGeometry(0.056, 0.036, kneeY - f.ankleY, 24, 1, true)
+      add(calf, side * legX, (kneeY + f.ankleY) / 2, f.legZ)
+      add(new THREE.SphereGeometry(0.037, 16, 12), side * legX, f.ankleY, f.legZ)
+    }
+  }
+  if (feet) {
+    for (const side of [-1, 1]) {
+      // Pé descalço: cápsula deitada na direção dos dedos (o centro do sapato base diz para onde é a frente).
+      const foot = new THREE.CapsuleGeometry(0.04, Math.max(0.05, f.footLen - 0.08), 8, 16)
+      foot.rotateX(Math.PI / 2)
+      add(foot, side * legX, f.soleY + 0.035, f.footZ, 1, 0.85, 1)
+    }
+  }
+  return g
+}
 
 /** Manequim simples (1,8 m, pés no chão) para quando o corpo do jogo não está no catálogo. */
 function mannequin(): THREE.Group {
@@ -264,7 +308,11 @@ export class MiniViewer {
    * espaço do esqueleto, então caem no lugar sozinhas. Só o manequim provisório (sem corpo do jogo)
    * usa o encaixe aproximado por slot. Devolve as raízes: corpo... e depois as peças, na ordem pedida.
    */
-  async loadOnBody(body: Array<{ glb: ArrayBuffer; yUp: boolean }>, pieces: Array<{ glb: ArrayBuffer; yUp: boolean; anchor: { y: number; h: number } }>): Promise<THREE.Object3D[]> {
+  async loadOnBody(
+    body: Array<{ glb: ArrayBuffer; yUp: boolean }>,
+    pieces: Array<{ glb: ArrayBuffer; yUp: boolean; anchor: { y: number; h: number } }>,
+    bare?: { frame: LegFrame; legs: boolean; feet: boolean } | null,
+  ): Promise<THREE.Object3D[]> {
     this.clear()
     const pivot = new THREE.Group()
     const roots: THREE.Object3D[] = []
@@ -277,6 +325,7 @@ export class MiniViewer {
     const bodyGroup = new THREE.Group()
     bodyGroup.name = 'corpo'
     for (const b of body) { const o = await parse(b.glb, b.yUp); bodyGroup.add(o); roots.push(o) }
+    if (body.length && bare && (bare.legs || bare.feet)) bodyGroup.add(bareLegs(bare.frame, bare.legs, bare.feet))
     const usingMannequin = body.length === 0
     if (usingMannequin) bodyGroup.add(mannequin())
     pivot.add(bodyGroup)
@@ -390,7 +439,7 @@ export class MiniViewer {
       tex.needsUpdate = true
       root.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
-        if (m && 'map' in m) { m.map?.dispose(); m.map = tex; m.needsUpdate = true }
+        if (m && 'map' in m) { m.map?.dispose(); m.map = tex; m.color?.set(0xffffff); m.vertexColors = false; m.metalness = 0; m.roughness = 0.85; m.side = THREE.DoubleSide; m.needsUpdate = true }
       })
       this.dirty = true
     } catch { /* formato que a GPU não aceita: fica sem textura */ }
@@ -408,7 +457,7 @@ export class MiniViewer {
       tex.needsUpdate = true
       root.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
-        if (m && 'map' in m) { m.map?.dispose(); m.map = tex; m.needsUpdate = true }
+        if (m && 'map' in m) { m.map?.dispose(); m.map = tex; m.color?.set(0xffffff); m.vertexColors = false; m.metalness = 0; m.roughness = 0.85; m.side = THREE.DoubleSide; m.needsUpdate = true }
       })
       URL.revokeObjectURL(url)
       this.dirty = true

@@ -1,7 +1,7 @@
 // Modelos e texturas das roupas: primeiro pelo sidecar (CodeWalker), senão pelo leitor Rust antigo.
 import { api } from '../../api'
 
-export type TexInfo = { name: string; width: number; height: number; format: string; levels: number; png: string | null; dds: string | null; error?: string | null }
+export type TexInfo = { name: string; width: number; height: number; format: string; levels: number; png: string | null; pngAlpha?: string | null; dds: string | null; error?: string | null }
 
 const toBuffer = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer
 
@@ -24,19 +24,29 @@ export async function ytdTextures(ytd: Uint8Array): Promise<TexInfo[]> {
   }
 }
 
-/** PNG de uma textura do .ytd. */
+/** Índice da textura difusa: nome com "diff"; senão a primeira que não é normal (_n) nem specular (_s). */
+export function diffuseIndex(list: TexInfo[]): number {
+  const diff = list.findIndex((t) => /diff/i.test(t.name))
+  if (diff >= 0) return diff
+  const plain = list.findIndex((t) => !/(_n|_s|_normal|_spec)$/i.test(t.name) && !/normal|spec/i.test(t.name))
+  return Math.max(0, plain)
+}
+
+/** PNG de uma textura do .ytd (com o alfa original: é o que vai para a exportação). */
 export async function texturePng(ytd: Uint8Array, index: number, list?: TexInfo[]): Promise<Uint8Array | null> {
   const t = (list ?? await ytdTextures(ytd))[index]
-  if (t?.png) return api.explorer.readFile(t.png).catch(() => null)
+  const file = t?.pngAlpha ?? t?.png
+  if (file) return api.explorer.readFile(file).catch(() => null)
   return api.explorer.ytdTexture(ytd, index, 'png').catch(() => null)
 }
 
-/** PNG da textura difusa (a que tem "diff" no nome; senão a primeira). */
+/** PNG opaco da textura difusa, para o 3D e as miniaturas. Aceita .ytd ou o próprio .ydd (texturas embutidas). */
 export async function diffusePng(ytd: Uint8Array): Promise<Uint8Array | null> {
   const list = await ytdTextures(ytd)
   if (!list.length) return null
-  const i = Math.max(0, list.findIndex((t) => /diff/i.test(t.name)))
-  return texturePng(ytd, i, list)
+  const t = list[diffuseIndex(list)]!
+  if (t.png) return api.explorer.readFile(t.png).catch(() => null)
+  return api.explorer.ytdTexture(ytd, diffuseIndex(list), 'png').catch(() => null)
 }
 
 export type Diffuse = { png: Uint8Array | null; dds: Uint8Array | null; error: string | null; info: TexInfo | null }
@@ -51,8 +61,7 @@ export async function diffuse(ytd: Uint8Array): Promise<Diffuse> {
     return { png, dds: null, error: png ? null : String((e as { detail?: string }).detail ?? 'falha ao ler o .ytd'), info: null }
   }
   if (!list.length) return { png: null, dds: null, error: 'o .ytd não tem texturas', info: null }
-  const i = Math.max(0, list.findIndex((t) => /diff/i.test(t.name)))
-  const t = list[i]!
+  const t = list[diffuseIndex(list)]!
   const png = t.png ? await api.explorer.readFile(t.png).catch(() => null) : null
   const dds = !png && t.dds ? await api.explorer.readFile(t.dds).catch(() => null) : null
   return { png, dds, error: png || dds ? null : `${t.name}: ${t.error ?? `formato ${t.format} não decodificado`}`, info: t }
