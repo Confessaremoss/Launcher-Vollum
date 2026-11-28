@@ -8,7 +8,7 @@ import { errorMessage } from '../../messages'
 import { zip } from '../../animator/export/zip'
 import { MiniViewer } from '../../core/viewport/MiniViewer'
 import type { Gender, Slot } from '../clothing/names'
-import { ARMS_LABEL, SLOT_ANCHOR, autoArms, coveredBody, fullArmsGlb, loadBody, loadLegFrame, type Arms } from '../clothing/body'
+import { ARMS_LABEL, SLOT_ANCHOR, autoArms, coveredBody, fullArmsGlb, hasGameLegs, loadBody, loadLegFrame, type Arms } from '../clothing/body'
 import { diffuse, modelGlb } from '../clothing/texture'
 
 export type Worn = { id: string; slot: Slot; ydd: Uint8Array; ytd?: Uint8Array; png?: Uint8Array }
@@ -93,8 +93,12 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
           // Manequim cru: pernas e pés lisos somem quando uma calça ou um sapato de verdade é vestido.
           const frame = body ? await loadLegFrame(gender).catch(() => null) : null
           if (cancelled) return
-          const bare = frame ? { frame, legs: !hide.has('lowr'), feet: !hide.has('feet') } : null
-          roots = await v.loadOnBody(parts.map((b) => ({ glb: b.glb, yUp: b.yUp })), models.map((x) => ({ glb: x.m.glb, yUp: x.m.yUp, anchor: SLOT_ANCHOR[x.w.slot] ?? { y: 0.6, h: 0.3 } })), bare)
+          // Masculino: pernas e pés do jogo (sem short) + quadril liso. Feminino: pernas e pés lisos.
+          const gameLegs = body ? hasGameLegs(body) : false
+          const bare = frame ? (gameLegs
+            ? { frame, legs: false, feet: false, pelvis: !hide.has('lowr') }
+            : { frame, legs: !hide.has('lowr'), feet: !hide.has('feet') }) : null
+          roots = await v.loadOnBody(parts.map((b) => ({ glb: b.glb, yUp: b.yUp, strip: b.strip })), models.map((x) => ({ glb: x.m.glb, yUp: x.m.yUp, anchor: SLOT_ANCHOR[x.w.slot] ?? { y: 0.6, h: 0.3 } })), bare)
           pieceStart = parts.length
         } else {
           // Isolado: a última peça escolhida, sozinha.
