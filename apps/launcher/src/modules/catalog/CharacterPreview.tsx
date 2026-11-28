@@ -61,7 +61,20 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
 
   // Manequim próprio do usuário (arquivo do PC dele), por gênero.
   const [custom, setCustom] = useState<CustomMannequin | null>(null)
-  useEffect(() => { let off = false; void getMannequin(gender).then((m) => { if (!off) setCustom(m) }); return () => { off = true } }, [gender])
+  const [genderTick, setGenderTick] = useState(0)
+  // Sem manequim próprio: o masculino usa o oficial do VELLUM (public/models/mannequin_male.obj).
+  useEffect(() => {
+    let off = false
+    void (async () => {
+      const own = await getMannequin(gender)
+      if (own) { if (!off) setCustom(own); return }
+      if (gender !== 'mp_m_freemode_01') { if (!off) setCustom(null); return }
+      const res = await fetch(new URL('/models/mannequin_male.obj', window.location.href)).catch(() => null)
+      const data = res?.ok ? await res.arrayBuffer() : null
+      if (!off) setCustom(data ? { gender, name: 'mannequin_male.obj', kind: 'obj', data } : null)
+    })()
+    return () => { off = true }
+  }, [gender, genderTick])
   const pickMannequin = async (f: File | undefined) => {
     if (!f) return
     try { setCustom(await saveMannequin(gender, f)); setMsg(`Manequim "${f.name}" carregado neste PC.`) } catch (e) { setMsg(errorMessage(e)) }
@@ -195,7 +208,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
                   <span className="truncate">{custom ? custom.name : 'Carregar .obj/.glb'}</span>
                   <input type="file" accept=".obj,.glb" className="hidden" onChange={(e) => { void pickMannequin(e.target.files?.[0]); e.target.value = '' }} />
                 </label>
-                {custom ? <button type="button" className={btn('secondary', 'icon')} title="Voltar ao corpo do GTA" aria-label="Voltar ao corpo do GTA" onClick={() => void clearMannequin(gender).then(() => setCustom(null))}>×</button> : null}
+                {custom && custom.name !== 'mannequin_male.obj' ? <button type="button" className={btn('secondary', 'icon')} title="Voltar ao manequim padrão" aria-label="Voltar ao manequim padrão" onClick={() => void clearMannequin(gender).then(() => getMannequin(gender)).then(() => setGenderTick((t) => t + 1))}>×</button> : null}
               </span>
             </div>
             <label className="grid grid-cols-[72px_1fr] items-center gap-2" title="Torso/braços (uppr) do personagem">Braços

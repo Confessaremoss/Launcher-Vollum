@@ -119,6 +119,7 @@ async function customBody(c: CustomBody): Promise<THREE.Object3D> {
   })
   // Braço em pose A: ombro ~36% do alcance, cotovelo ~60%, mãos a partir de ~83%.
   const [from, to] = c.arms === 'hands' ? [0.36, 0.83] : c.arms === 'short' ? [0.36, 0.6] : [2, 2]
+  let pelvis: { waistY: number; hipX: number; z: number } | null = null
   root.traverse((o) => {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
@@ -131,7 +132,11 @@ async function customBody(c: CustomBody): Promise<THREE.Object3D> {
       }
       return partOf(mesh.name || mats[0]?.name || '')
     }
-    // Short do masculino: ilha da cintura da malha de pernas (lowr).
+    // Short do masculino: ilha da cintura da malha de pernas (lowr). O quadril liso entra no lugar.
+    if (partOf(mesh.name) === 'lowr') {
+      const b = new THREE.Box3().setFromBufferAttribute(mesh.geometry.getAttribute('position') as THREE.BufferAttribute)
+      pelvis = { waistY: b.max.y, hipX: Math.min(Math.max(Math.abs(b.min.x), b.max.x) * 0.62, 0.17), z: (b.min.z + b.max.z) / 2 }
+    }
     if (partOf(mesh.name) === 'lowr' && mesh.geometry.getIndex()) {
       const pos = mesh.geometry.getAttribute('position')!
       const keep = stripShorts(pos.array as ArrayLike<number>, mesh.geometry.getIndex()!.array as ArrayLike<number>)
@@ -145,6 +150,15 @@ async function customBody(c: CustomBody): Promise<THREE.Object3D> {
       return (part === 'uppr' || part === '') && cx >= armX * from && cx <= armX * to
     }, partFor)
   })
+  // Quadril liso (justo, sem volume de short) fechando a cintura onde o short saiu.
+  if (pelvis && !c.hide.has('lowr')) {
+    const p = pelvis as { waistY: number; hipX: number; z: number }
+    const hip = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshStandardMaterial())
+    hip.name = 'quadril-liso'
+    hip.position.set(0, p.waistY - 0.1, p.z)
+    hip.scale.set(p.hipX * 0.95, 0.12, 0.1)
+    root.add(hip)
+  }
   // Dedos para o mesmo lado das roupas do GTA (o export do 3ds Max/Blender pode virar 180°).
   if (c.toeZ !== null) {
     let feetZ = 0

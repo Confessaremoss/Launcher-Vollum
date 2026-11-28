@@ -103,6 +103,7 @@ export class VehicleViewer {
       this.meshes.set(name, mesh)
     })
     this.root = new THREE.Group()
+    this.root.position.y = this.raise
     this.root.add(scene)
     this.scene.add(this.root)
     const box = new THREE.Box3().setFromObject(scene)
@@ -192,6 +193,28 @@ export class VehicleViewer {
   /** Tem UV1 (canal de livery) em alguma malha do slot? */
   hasUv1(slot: string): boolean {
     return [...this.meshes.values()].some((m) => this.usesSlot(m, slot) && !!m.geometry.getAttribute('uv1'))
+  }
+
+  private raise = 0
+  private marker: THREE.Mesh | null = null
+
+  /** fSuspensionRaise: sobe/desce a carroceria (metros). */
+  setRaise(m: number) {
+    this.raise = m
+    if (this.root) this.root.position.y = m
+    this.dirty = true
+  }
+
+  /** Marcador do vecCentreOfMassOffset (eixos do GTA: X lado, Y frente, Z cima). */
+  setMarker(v: [number, number, number] | null) {
+    if (!v) { this.marker?.removeFromParent(); this.marker = null; this.dirty = true; return }
+    if (!this.marker) {
+      this.marker = new THREE.Mesh(new THREE.SphereGeometry(this.size * 0.012, 16, 12), new THREE.MeshBasicMaterial({ color: 0x800020, depthTest: false }))
+      this.marker.renderOrder = 10
+      this.scene.add(this.marker)
+    }
+    this.marker.position.set(v[0], v[2] + this.raise, -v[1])
+    this.dirty = true
   }
 
   /** Foca a câmera na peça (tecla F). */
