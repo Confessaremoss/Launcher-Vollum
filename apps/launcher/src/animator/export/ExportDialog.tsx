@@ -4,7 +4,7 @@ import { api } from '../../api'
 import { errorMessage } from '../../messages'
 import { SmallButton } from '../controls'
 import { pictureCanvas } from '../pictures'
-import { attachmentFiles } from '../store'
+import { attachmentFiles, effectModels } from '../store'
 import { Stage } from '../engine'
 import type { Project } from '../types'
 import { buildResource, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
@@ -76,7 +76,9 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
         const ytd = await api.buildYtd(list)
         nextStreams.push({ name: `${m}.ytd`, data: ytd })
       }
-      const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures)
+      const effectYdr = new Map<string, Uint8Array>()
+      for (const [id, m] of effectModels) if (m.ydr) effectYdr.set(id, m.ydr)
+      const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures, effectYdr)
       const bytes = zip(files)
       setDone(await api.saveExport(`${resourceName(code)}.zip`, bytes))
     } catch (e) {

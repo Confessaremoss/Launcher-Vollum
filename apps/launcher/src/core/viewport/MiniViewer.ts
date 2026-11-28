@@ -4,13 +4,27 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
+/** O glb vindo do .ydd/.ydr não traz material: troca por um PBR claro (sem metal, sem cor de vértice escura). */
+function studioMaterials(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    mesh.material = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.75, side: THREE.DoubleSide, transparent: true, alphaTest: 0.05 })
+  })
+}
+
 export class MiniViewer {
   private renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100)
   private controls: OrbitControls
-  private key = new THREE.DirectionalLight(0xffffff, 2.4)
-  private fill = new THREE.HemisphereLight(0xecd3b5, 0x120406, 0.6)
+  // Luz de estúdio: ambiente + céu/chão + key, fill e rim. Padrão claro para ler a textura.
+  private ambient = new THREE.AmbientLight(0xffffff, 0.55)
+  private hemi = new THREE.HemisphereLight(0xfff6ec, 0x2a2224, 0.9)
+  private key = new THREE.DirectionalLight(0xffffff, 2.2)
+  private fill = new THREE.DirectionalLight(0xfff1e0, 1.1)
+  private rim = new THREE.DirectionalLight(0xffffff, 1.4)
+  private brightness = 1
   private model: THREE.Object3D | null = null
   private raf = 0
   private resize: ResizeObserver
@@ -25,10 +39,14 @@ export class MiniViewer {
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.setClearColor(0x000000, 0)
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.15
     host.appendChild(this.renderer.domElement)
     this.renderer.domElement.className = 'block h-full w-full'
-    this.key.position.set(2, 3, 2)
-    this.scene.add(this.key, this.fill)
+    this.key.position.set(2.5, 3, 3)
+    this.fill.position.set(-3, 1.5, 2)
+    this.rim.position.set(0, 2.5, -3.5)
+    this.scene.add(this.ambient, this.hemi, this.key, this.fill, this.rim)
     this.camera.position.set(0, 0.2, 2.4)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
     this.controls.enableDamping = true
@@ -96,9 +114,10 @@ export class MiniViewer {
     this.renderer.render(this.scene, this.camera)
   }
 
-  setLight(intensity: number, on = true) {
-    this.key.intensity = on ? intensity : 0
-    this.fill.intensity = on ? intensity * 0.25 : 0.15
+  /** Brilho geral do estúdio (1 = padrão). Mexe na exposição e nas luzes juntas. */
+  setBrightness(value: number) {
+    this.brightness = Math.max(0.1, value)
+    this.renderer.toneMappingExposure = 1.15 * this.brightness
   }
 
   clear() {
@@ -110,6 +129,7 @@ export class MiniViewer {
     this.clear()
     const gltf = await new GLTFLoader().parseAsync(buffer, '')
     const obj = gltf.scene
+    studioMaterials(obj)
     const box = new THREE.Box3().setFromObject(obj)
     const size = box.getSize(new THREE.Vector3()).length() || 1
     const centre = box.getCenter(new THREE.Vector3())
@@ -124,6 +144,35 @@ export class MiniViewer {
     this.camera.far = size * 50
     this.camera.updateProjectionMatrix()
     return obj
+  }
+
+  /** Várias malhas no mesmo espaço do ped (sem recentrar): cada peça cai no lugar do slot. */
+  async loadParts(buffers: ArrayBuffer[], dim: ReadonlySet<number> = new Set()): Promise<THREE.Object3D[]> {
+    this.clear()
+    const pivot = new THREE.Group()
+    const roots: THREE.Object3D[] = []
+    for (const [i, b] of buffers.entries()) {
+      const obj = (await new GLTFLoader().parseAsync(b, '')).scene
+      studioMaterials(obj)
+      if (dim.has(i)) obj.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+        if (m && 'color' in m) { m.transparent = true; m.opacity = 0.9 }
+      })
+      pivot.add(obj)
+      roots.push(obj)
+    }
+    const box = new THREE.Box3().setFromObject(pivot)
+    const size = box.getSize(new THREE.Vector3()).length() || 1
+    const centre = box.getCenter(new THREE.Vector3())
+    pivot.position.sub(centre)
+    this.scene.add(pivot)
+    this.model = pivot
+    this.controls.target.set(0, 0, 0)
+    this.camera.position.set(0, size * 0.05, size * 1.1)
+    this.camera.near = size / 200
+    this.camera.far = size * 50
+    this.camera.updateProjectionMatrix()
+    return roots
   }
 
   /** Vista de frente (0) ou de costas (180) antes da captura. */
@@ -145,13 +194,15 @@ export class MiniViewer {
   }
 
   /** Troca a textura de todas as malhas (live-sync do editor externo). */
-  setTexture(png: Uint8Array) {
-    if (!this.model) return
+  setTexture(png: Uint8Array, target?: THREE.Object3D) {
+    const root = target ?? this.model
+    if (!root) return
     const url = URL.createObjectURL(new Blob([new Uint8Array(png)], { type: "image/png" }))
     new THREE.TextureLoader().load(url, (tex) => {
       tex.flipY = false
       tex.colorSpace = THREE.SRGBColorSpace
-      this.model?.traverse((o) => {
+      tex.anisotropy = 8
+      root.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
         if (m && 'map' in m) { m.map = tex; m.needsUpdate = true }
       })

@@ -93,3 +93,18 @@ test('unzip lê o que o zip grava', async () => {
   assert.equal(new TextDecoder().decode(files.get('a/b.txt')), 'oi')
   assert.deepEqual([...files.get('c.bin')!], [1, 2, 3])
 })
+
+test('objeto 3D .ydr do efeito vai para o stream, archetype e client.lua', async () => {
+  const p = newProject()
+  p.weapon.code = 'WEAPON_TESTE'
+  const e = newEffect('pictures')
+  if (e.kind !== 'pictures') throw new Error()
+  e.model = 'caveira.ydr'
+  p.effects = [e]
+  const files = buildResource(p, [], new Map(), new Map(), new Map(), new Map([[e.id, new Uint8Array([9])]]))
+  const paths = files.map((f) => f.path)
+  assert.ok(paths.some((x) => /stream\/.*_fx1\.ydr$/.test(x)))
+  const lua = String(files.find((f) => f.path.endsWith('vellum_fx.lua'))!.data)
+  assert.match(lua, /model = `[a-z0-9_]+_fx1`/)
+  assert.match(String(files.find((f) => f.path.endsWith('weaponarchetypes.meta'))!.data), /_fx1<\/modelName>/)
+})

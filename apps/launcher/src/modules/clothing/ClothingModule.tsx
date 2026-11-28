@@ -1,79 +1,76 @@
-// VELLUM Cloth Studio: coleção de roupas add-on (padrão grzyClothTool) com prévia 3D,
-// inspetor UV, edição de textura no editor externo com live-sync e export da resource.
+// VELLUM Cloth Studio em 3 colunas: 1) peças e slots, 2) prévia 3D (no personagem ou isolada),
+// 3) texturas e exportar. Padrão de add-on do grzyClothTool.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { api } from '../../api'
 import { errorMessage } from '../../messages'
 import { MiniViewer } from '../../core/viewport/MiniViewer'
 import { drawUv, uvPng, uvTriangles } from '../../core/export/meshExport'
 import { unzip, zip, type ZipEntry } from '../../animator/export/zip'
-import { COMPONENTS, GENDERS, PROPS, SLOT_LABEL, letter, pad3, parseClothName, validCollection, type Gender, type Slot } from './names'
+import { GENDERS, SLOT_LABEL, pad3, parseClothName, validCollection, type Gender, type Slot } from './names'
 import { clothStore, drawableNumbers, duplicatePiece, newId, type ClothPiece, type ClothProject } from './store'
 import { buildClothResource } from './resource'
+import { coveredBody, loadBody } from './body'
 
-const SLOTS: Slot[] = [...COMPONENTS, ...PROPS]
-const input = 'h-7 border border-sand/15 bg-black px-2 text-xs text-sand outline-none focus:border-wine'
+// Rótulos diretos, na ordem que mais se usa.
+const CATEGORIES: Array<[Slot, string]> = [
+  ['jbib', 'Jaquetas'], ['accs', 'Camisetas'], ['task', 'Coletes'], ['lowr', 'Calças'], ['feet', 'Calçados'],
+  ['berd', 'Máscaras'], ['hair', 'Cabelos'], ['head', 'Cabeças'], ['hand', 'Mãos e bolsas'], ['teef', 'Acessórios de pescoço'],
+  ['decl', 'Decalques'], ['uppr', 'Braços'],
+  ['p_head', 'Chapéus'], ['p_eyes', 'Óculos'], ['p_ears', 'Brincos'], ['p_lwrist', 'Relógios'], ['p_rwrist', 'Pulseiras'],
+]
 const btn = 'h-7 border border-sand/20 px-2.5 text-xs text-sand hover:border-wine disabled:opacity-30'
+const num2 = (n: number) => String(n + 1).padStart(2, '0')
 
 export function ClothingModule() {
   const project = useSyncExternalStore(clothStore.subscribe, clothStore.get)
   const update = clothStore.update
+  const [gender, setGender] = useState<Gender>('mp_m_freemode_01')
+  const [slot, setSlot] = useState<Slot>('jbib')
   const [selId, setSelId] = useState<string | null>(null)
   const [texIndex, setTexIndex] = useState(0)
-  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
-  const [genderFilter, setGenderFilter] = useState<Gender | 'all'>('all')
-  const [addGender, setAddGender] = useState<Gender>('mp_m_freemode_01')
-  const [addSlot, setAddSlot] = useState<Slot>('jbib')
   const [msg, setMsg] = useState<string | null>(null)
   const numbers = useMemo(() => drawableNumbers(project.pieces), [project.pieces])
-  const visible = project.pieces.filter((p) => genderFilter === 'all' || p.gender === genderFilter)
+  const inGender = project.pieces.filter((p) => p.gender === gender)
+  const inSlot = inGender.filter((p) => p.slot === slot)
   const sel = project.pieces.find((p) => p.id === selId) ?? null
   const collectionOk = validCollection(project.collection)
-
   const setPiece = (id: string, fn: (p: ClothPiece) => ClothPiece) => update((p) => ({ ...p, pieces: p.pieces.map((x) => (x.id === id ? fn(x) : x)) }))
 
-  // Ctrl+J duplica, Delete remove.
+  const duplicate = () => {
+    if (!sel) return
+    const copy = duplicatePiece(sel)
+    update((p) => { const i = p.pieces.findIndex((x) => x.id === sel.id); const list = [...p.pieces]; list.splice(i + 1, 0, copy); return { ...p, pieces: list } })
+    setSelId(copy.id)
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target
       if (el instanceof HTMLElement && el.matches('input,textarea,select')) return
-      if (!sel) return
-      if (e.ctrlKey && e.key.toLowerCase() === 'j') {
-        e.preventDefault()
-        const copy = duplicatePiece(sel)
-        update((p) => { const i = p.pieces.findIndex((x) => x.id === sel.id); const list = [...p.pieces]; list.splice(i + 1, 0, copy); return { ...p, pieces: list } })
-        setSelId(copy.id)
-      } else if (e.key === 'Delete') {
-        update((p) => ({ ...p, pieces: p.pieces.filter((x) => x.id !== sel.id) }))
-        setSelId(null)
-      }
+      if (e.ctrlKey && e.key.toLowerCase() === 'j') { e.preventDefault(); duplicate() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [sel, update])
+  })
 
   const addFiles = async (files: FileList | null) => {
-    if (!files) return
-    const list = Array.from(files)
+    const list = Array.from(files ?? [])
     const ydds = list.filter((f) => /\.ydd$/i.test(f.name))
     const ytds = list.filter((f) => /\.ytd$/i.test(f.name))
-    if (!ydds.length) return setMsg('Escolha pelo menos um .ydd (e as .ytd dele).')
+    if (!ydds.length) return setMsg('Escolha o .ydd da peça (pode marcar as .ytd junto).')
     const added: ClothPiece[] = []
     for (const f of ydds) {
       const parsed = parseClothName(f.name)
       const mine = ytds.filter((t) => { const q = parseClothName(t.name); return parsed && q ? q.slot === parsed.slot && q.drawable === parsed.drawable : ydds.length === 1 })
       added.push({
-        id: newId(),
-        name: f.name.replace(/\.ydd$/i, ''),
-        gender: parsed?.gender ?? addGender,
-        slot: parsed?.slot ?? addSlot,
+        id: newId(), name: f.name.replace(/\.ydd$/i, ''), gender: parsed?.gender ?? gender, slot: parsed?.slot ?? slot,
         ydd: { name: f.name, data: new Uint8Array(await f.arrayBuffer()) },
         textures: await Promise.all(mine.map(async (t) => ({ id: newId(), name: t.name, data: new Uint8Array(await t.arrayBuffer()) }))),
         flags: 0,
       })
     }
     update((p) => ({ ...p, pieces: [...p.pieces, ...added] }))
-    setSelId(added[0]?.id ?? null)
-    setMsg(`${added.length} peça(s) adicionada(s).`)
+    const first = added[0]
+    if (first) { setGender(first.gender); setSlot(first.slot); setSelId(first.id); setTexIndex(0) }
   }
 
   const textureBytes = async (p: ClothPiece, i: number): Promise<Uint8Array> => {
@@ -85,22 +82,18 @@ export function ClothingModule() {
   }
 
   const exportResource = async () => {
-    if (!collectionOk) return setMsg('Prefixo da coleção inválido: só letras minúsculas e números, começando por letra.')
-    const pieces = project.pieces.filter((p) => checked.size === 0 || checked.has(p.id))
-    if (!pieces.length) return setMsg('Nenhuma peça para exportar.')
+    if (!collectionOk) return setMsg('Nome do pack inválido: só letras minúsculas e números, começando por letra.')
+    if (!project.pieces.length) return setMsg('Adicione pelo menos uma peça.')
     try {
       const ready = new Map<string, Uint8Array>()
-      for (const p of pieces) for (let i = 0; i < p.textures.length; i++) ready.set(`${p.id}:${i}`, await textureBytes(p, i))
-      const files = buildClothResource(pieces, project.collection, (p, i) => ready.get(`${p.id}:${i}`) ?? new Uint8Array())
-      setMsg(`Resource salva em ${await api.saveExport(`${project.collection}.zip`, zip(files))}. Falta o .ymt: veja o LEIA-ME.`)
+      for (const p of project.pieces) for (let i = 0; i < p.textures.length; i++) ready.set(`${p.id}:${i}`, await textureBytes(p, i))
+      const files = buildClothResource(project.pieces, project.collection, (p, i) => ready.get(`${p.id}:${i}`) ?? new Uint8Array())
+      setMsg(`Add-on salvo em ${await api.saveExport(`${project.collection}.zip`, zip(files))}. Falta o .ymt: veja o LEIA-ME.`)
     } catch (e) { setMsg(errorMessage(e)) }
   }
 
   const saveProject = async () => {
-    const meta = {
-      version: 1, collection: project.collection,
-      pieces: project.pieces.map((p) => ({ ...p, ydd: { name: p.ydd.name }, textures: p.textures.map((t) => ({ id: t.id, name: t.name, edited: !!t.png })) })),
-    }
+    const meta = { version: 1, collection: project.collection, pieces: project.pieces.map((p) => ({ ...p, ydd: { name: p.ydd.name }, textures: p.textures.map((t) => ({ id: t.id, name: t.name, edited: !!t.png })) })) }
     const files: ZipEntry[] = [{ path: 'projeto.json', data: JSON.stringify(meta, null, 2) }]
     for (const p of project.pieces) {
       files.push({ path: `${p.id}/${p.ydd.name}`, data: p.ydd.data })
@@ -126,137 +119,145 @@ export function ClothingModule() {
       clothStore.set({ version: 1, collection: meta.collection, pieces } satisfies ClothProject)
       setSelId(pieces[0]?.id ?? null)
       setMsg(`Projeto aberto: ${pieces.length} peças.`)
-    } catch { setMsg('Arquivo de projeto inválido (use o _projeto.zip salvo pelo Cloth Studio).') }
+    } catch { setMsg('Arquivo inválido. Use o _projeto.zip salvo pelo Cloth Studio.') }
   }
+
+  const addTextures = async (files: FileList | null) => {
+    if (!sel) return
+    const add = await Promise.all(Array.from(files ?? []).filter((f) => /\.ytd$/i.test(f.name)).map(async (f) => ({ id: newId(), name: f.name, data: new Uint8Array(await f.arrayBuffer()) })))
+    setPiece(sel.id, (p) => ({ ...p, textures: [...p.textures, ...add] }))
+  }
+
+  const editRef = useRef<(() => void) | null>(null)
 
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-sand/10 px-3">
         <span className="text-[13px] font-semibold text-sand">Cloth Studio</span>
-        <label className="ml-3 flex items-center gap-1.5 text-[11px] text-sand/55">
-          Coleção
-          <input value={project.collection} onChange={(e) => update((p) => ({ ...p, collection: e.target.value }))} aria-invalid={!collectionOk}
-            className={`${input} w-36 font-mono ${collectionOk ? '' : 'border-wine text-champagne'}`} />
-        </label>
-        {!collectionOk ? <span className="text-[11px] text-champagne">só a-z e 0-9, começando por letra</span> : null}
         <span className="ml-auto flex gap-1.5">
-          <label className={`${btn} inline-flex cursor-pointer items-center`}>Abrir projeto<input type="file" accept=".zip" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void openProject(f); e.target.value = '' }} /></label>
-          <button type="button" className={btn} onClick={() => void saveProject()} disabled={!project.pieces.length}>Salvar projeto</button>
-          <button type="button" className={`${btn} border-wine bg-wine hover:bg-[#99002a]`} onClick={() => void exportResource()} disabled={!project.pieces.length}>
-            Exportar add-on{checked.size ? ` (${checked.size})` : ''}
-          </button>
+          <label className={`${btn} inline-flex cursor-pointer items-center border-transparent text-sand/60`}>Abrir projeto<input type="file" accept=".zip" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void openProject(f); e.target.value = '' }} /></label>
+          <button type="button" className={`${btn} border-transparent text-sand/60`} onClick={() => void saveProject()} disabled={!project.pieces.length}>Salvar projeto</button>
         </span>
       </header>
       {msg ? <p role="status" className="flex border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75">{msg}<button type="button" className="ml-auto text-sand/40 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
 
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-72 shrink-0 flex-col border-r border-sand/10 bg-[#070707]">
-          <div className="flex flex-col gap-1.5 border-b border-sand/10 p-2">
-            <div className="flex gap-1">
-              <select value={addGender} onChange={(e) => setAddGender(e.target.value as Gender)} aria-label="Gênero da peça nova" className={`${input} flex-1`}>
-                {GENDERS.map(([g, l]) => <option key={g} value={g}>{l}</option>)}
-              </select>
-              <select value={addSlot} onChange={(e) => setAddSlot(e.target.value as Slot)} aria-label="Slot da peça nova" className={`${input} flex-1`}>
-                {SLOTS.map((s) => <option key={s} value={s}>{s} · {SLOT_LABEL[s]}</option>)}
-              </select>
-            </div>
-            <label className={`${btn} inline-flex cursor-pointer items-center justify-center`}>
-              Adicionar .ydd + .ytd
-              <input type="file" accept=".ydd,.ytd" multiple className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = '' }} />
-            </label>
-            <p className="text-[10.5px] text-sand/35">Nome do jogo (jbib_000_u.ydd) já define slot e gênero. Ou mande do Explorer.</p>
-          </div>
-          <div className="flex items-center gap-1 border-b border-sand/10 px-2 py-1.5 text-[11px]">
-            {([['all', 'Todos'], ...GENDERS] as Array<[Gender | 'all', string]>).map(([g, l]) => (
-              <button key={g} type="button" onClick={() => setGenderFilter(g)} className={`h-6 px-2 ${genderFilter === g ? 'bg-wine text-sand' : 'text-sand/50 hover:text-sand'}`}>{l}</button>
+        {/* 1. Peças e slots */}
+        <aside className="flex w-64 shrink-0 flex-col border-r border-sand/10 bg-[#070707]">
+          <h2 className="px-3 pt-3 font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">1. Peças e slots</h2>
+          <div className="m-3 mb-2 grid grid-cols-2 border border-sand/15" role="group" aria-label="Personagem">
+            {GENDERS.map(([g, l]) => (
+              <button key={g} type="button" aria-pressed={gender === g} onClick={() => { setGender(g); setSelId(null) }} className={`h-8 text-xs ${gender === g ? 'bg-wine text-sand' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
             ))}
-            <button type="button" onClick={() => setChecked(new Set(visible.map((p) => p.id)))} className="ml-auto h-6 px-1.5 text-sand/50 hover:text-sand">Selecionar visíveis</button>
-            {checked.size ? <button type="button" onClick={() => setChecked(new Set())} className="h-6 px-1.5 text-sand/40 hover:text-sand">limpar</button> : null}
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto">
-            {visible.map((p) => (
-              <li key={p.id} className={`flex h-7 items-center gap-2 border-b border-sand/5 px-2 font-mono text-[11px] ${p.id === selId ? 'bg-wine/25 text-sand' : 'text-sand/65 hover:bg-sand/5'}`}>
-                <input type="checkbox" checked={checked.has(p.id)} aria-label={`Exportar ${p.name}`} className="size-3 accent-wine"
-                  onChange={(e) => setChecked((c) => { const n = new Set(c); if (e.target.checked) n.add(p.id); else n.delete(p.id); return n })} />
-                <button type="button" onClick={() => { setSelId(p.id); setTexIndex(0) }} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                  <span className="w-3 text-sand/40">{p.gender === 'mp_m_freemode_01' ? 'M' : 'F'}</span>
-                  <span className="w-20">{p.slot}_{pad3(numbers.get(p.id) ?? 0)}</span>
-                  <span className="truncate font-sans text-sand/40">{p.name}</span>
-                </button>
-                <span className="text-sand/30">{p.textures.length}</span>
-              </li>
-            ))}
-            {project.pieces.length === 0 ? <li className="px-3 py-4 text-xs text-sand/35">Nenhuma peça. Adicione .ydd/.ytd ou envie do VELLUM Explorer.</li> : null}
+            {CATEGORIES.map(([s, label]) => {
+              const count = inGender.filter((p) => p.slot === s).length
+              const open = slot === s
+              return (
+                <li key={s}>
+                  <button type="button" onClick={() => setSlot(s)} aria-expanded={open}
+                    className={`flex h-8 w-full items-center gap-2 border-l-2 px-3 text-left text-xs ${open ? 'border-wine bg-wine/15 text-sand' : 'border-transparent text-sand/65 hover:bg-sand/5 hover:text-sand'}`}>
+                    {label} <span className="font-mono text-[10.5px] text-sand/35">[{s}]</span>
+                    <span className="ml-auto font-mono text-[10.5px] text-sand/40">{count || ''}</span>
+                  </button>
+                  {open ? (
+                    <ul className="border-b border-sand/10 pb-1">
+                      {inSlot.map((p) => (
+                        <li key={p.id}>
+                          <button type="button" onClick={() => { setSelId(p.id); setTexIndex(0) }}
+                            className={`flex h-7 w-full items-center gap-2 pl-7 pr-3 text-left font-mono text-[11px] ${p.id === selId ? 'bg-sand/10 text-sand' : 'text-sand/55 hover:text-sand'}`}>
+                            <span>{pad3(numbers.get(p.id) ?? 0)}</span>
+                            <span className="truncate font-sans text-sand/45">{p.name}</span>
+                          </button>
+                        </li>
+                      ))}
+                      {inSlot.length === 0 ? <li className="py-1.5 pl-7 text-[11px] text-sand/30">Nenhuma peça aqui.</li> : null}
+                    </ul>
+                  ) : null}
+                </li>
+              )
+            })}
           </ul>
-          <p className="border-t border-sand/10 px-2 py-1 font-mono text-[10.5px] text-sand/35"><kbd>Ctrl J</kbd> duplica · <kbd>Del</kbd> remove</p>
+          <label className={`${btn} m-3 inline-flex h-9 cursor-pointer items-center justify-center border-sand/30`}>
+            + Adicionar Peça (.ydd)
+            <input type="file" accept=".ydd,.ytd" multiple className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = '' }} />
+          </label>
         </aside>
 
-        <Viewer piece={sel} texIndex={texIndex} setMsg={setMsg} onTexturePng={(png) => sel && setPiece(sel.id, (p) => ({ ...p, textures: p.textures.map((t, i) => (i === texIndex ? { ...t, png } : t)) }))} />
+        {/* 2. Preview 3D */}
+        <Preview piece={sel} texIndex={texIndex} setMsg={setMsg} editRef={editRef}
+          onTexturePng={(png) => sel && setPiece(sel.id, (p) => ({ ...p, textures: p.textures.map((t, i) => (i === texIndex ? { ...t, png } : t)) }))} />
 
-        <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-[#070707] text-xs">
-          {sel ? (
-            <div className="flex flex-col gap-3 p-3">
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">Propriedades</p>
-              <label className="flex flex-col gap-1 text-sand/55">Nome<input value={sel.name} onChange={(e) => setPiece(sel.id, (p) => ({ ...p, name: e.target.value }))} className={input} /></label>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="flex flex-col gap-1 text-sand/55">Gênero
-                  <select value={sel.gender} onChange={(e) => setPiece(sel.id, (p) => ({ ...p, gender: e.target.value as Gender }))} className={input}>
-                    {GENDERS.map(([g, l]) => <option key={g} value={g}>{l}</option>)}
-                  </select>
+        {/* 3. Texturas e exportar */}
+        <aside className="flex w-72 shrink-0 flex-col border-l border-sand/10 bg-[#070707] text-xs">
+          <h2 className="px-3 pt-3 font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">3. Texturas e exportar</h2>
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
+            {sel ? (
+              <>
+                <input value={sel.name} onChange={(e) => setPiece(sel.id, (p) => ({ ...p, name: e.target.value }))} aria-label="Nome da peça"
+                  className="h-8 border border-sand/15 bg-black px-2 text-sm text-sand outline-none focus:border-wine" />
+                <p className="font-mono text-[11px] text-sand/45">{SLOT_LABEL[sel.slot]} · {sel.slot}_{pad3(numbers.get(sel.id) ?? 0)}</p>
+                <ul className="mt-1 flex flex-col border border-sand/10">
+                  {sel.textures.map((t, i) => (
+                    <li key={t.id} className={`flex h-8 items-center gap-2 border-b border-sand/5 px-2 last:border-0 ${i === texIndex ? 'bg-wine/20' : 'hover:bg-sand/5'}`}>
+                      <button type="button" onClick={() => setTexIndex(i)} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sand">
+                        Textura {num2(i)}{t.png ? <span className="text-[10px] text-champagne">editada</span> : null}
+                      </button>
+                      <button type="button" onClick={() => setPiece(sel.id, (p) => ({ ...p, textures: p.textures.filter((x) => x.id !== t.id) }))} className="text-[10.5px] text-sand/35 hover:text-sand">tirar</button>
+                    </li>
+                  ))}
+                  {sel.textures.length === 0 ? <li className="px-2 py-2 text-sand/35">Sem textura ainda.</li> : null}
+                </ul>
+                <label className={`${btn} inline-flex cursor-pointer items-center justify-center`}>
+                  + Nova Textura (.ytd)
+                  <input type="file" accept=".ytd" multiple className="hidden" onChange={(e) => { void addTextures(e.target.files); e.target.value = '' }} />
                 </label>
-                <label className="flex flex-col gap-1 text-sand/55">Slot
-                  <select value={sel.slot} onChange={(e) => setPiece(sel.id, (p) => ({ ...p, slot: e.target.value as Slot }))} className={input}>
-                    {SLOTS.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </label>
-              </div>
-              <p className="font-mono text-[11px] text-sand/50">Drawable {pad3(numbers.get(sel.id) ?? 0)} (automático pela ordem)</p>
-              <label className="flex flex-col gap-1 text-sand/55">pedComponentFlags
-                <input type="number" min={0} value={sel.flags} onChange={(e) => setPiece(sel.id, (p) => ({ ...p, flags: Math.max(0, Number(e.target.value) || 0) }))} className={`${input} font-mono`} />
-              </label>
-              <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">Variações de textura</p>
-              <ul className="flex flex-col border border-sand/10">
-                {sel.textures.map((t, i) => (
-                  <li key={t.id} className={`flex h-7 items-center gap-2 border-b border-sand/5 px-2 last:border-0 ${i === texIndex ? 'bg-wine/20' : ''}`}>
-                    <button type="button" onClick={() => setTexIndex(i)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                      <span className="font-mono text-sand">{letter(i)}</span>
-                      <span className="truncate text-sand/50">{t.name}</span>
-                      {t.png ? <span className="text-[10px] text-champagne">editada</span> : null}
-                    </button>
-                    <button type="button" onClick={() => setPiece(sel.id, (p) => ({ ...p, textures: p.textures.filter((x) => x.id !== t.id) }))} className="text-[10px] text-sand/35 hover:text-sand">remover</button>
-                  </li>
-                ))}
-                {sel.textures.length === 0 ? <li className="px-2 py-2 text-sand/35">Sem textura.</li> : null}
-              </ul>
-              <label className={`${btn} inline-flex cursor-pointer items-center justify-center`}>
-                + Variação (.ytd)
-                <input type="file" accept=".ytd" multiple className="hidden" onChange={async (e) => {
-                  const files = Array.from(e.target.files ?? [])
-                  e.target.value = ''
-                  const add = await Promise.all(files.map(async (f) => ({ id: newId(), name: f.name, data: new Uint8Array(await f.arrayBuffer()) })))
-                  setPiece(sel.id, (p) => ({ ...p, textures: [...p.textures, ...add] }))
-                }} />
-              </label>
-            </div>
-          ) : <p className="p-3 text-sand/35">Selecione uma peça.</p>}
+                <button type="button" className={btn} disabled={!sel.textures.length} onClick={() => editRef.current?.()}>Editar UV / Photoshop</button>
+                <button type="button" className={btn} onClick={duplicate}>Duplicar Peça <kbd className="font-mono text-sand/40">Ctrl+J</kbd></button>
+                <button type="button" className={`${btn} border-transparent text-sand/45`} onClick={() => { update((p) => ({ ...p, pieces: p.pieces.filter((x) => x.id !== sel.id) })); setSelId(null) }}>Remover peça</button>
+              </>
+            ) : <p className="text-sand/35">Escolha uma peça na coluna 1.</p>}
+          </div>
+          <div className="flex flex-col gap-2 border-t border-sand/10 p-3">
+            <label className="flex flex-col gap-1 text-sand/60">
+              Nome do Pack (Prefixo)
+              <input value={project.collection} onChange={(e) => update((p) => ({ ...p, collection: e.target.value }))} aria-invalid={!collectionOk}
+                className={`h-8 border bg-black px-2 font-mono text-sm text-sand outline-none ${collectionOk ? 'border-sand/15 focus:border-wine' : 'border-wine text-champagne'}`} />
+              <span className={`text-[10.5px] ${collectionOk ? 'text-sand/35' : 'text-champagne'}`}>só letras minúsculas e números, começando por letra</span>
+            </label>
+            <button type="button" onClick={() => void exportResource()} disabled={!project.pieces.length}
+              className="h-10 border border-wine bg-wine text-sm font-medium text-sand hover:bg-[#99002a] disabled:opacity-30">
+              Exportar Add-on FiveM
+            </button>
+            <p className="text-[10.5px] text-sand/35">{project.pieces.length} peças no pack · o .ymt ainda precisa ser gerado fora (veja o LEIA-ME)</p>
+          </div>
         </aside>
       </div>
     </div>
   )
 }
 
-function Viewer({ piece, texIndex, setMsg, onTexturePng }: { piece: ClothPiece | null; texIndex: number; setMsg: (s: string | null) => void; onTexturePng: (png: Uint8Array) => void }) {
+function Preview({ piece, texIndex, setMsg, onTexturePng, editRef }: {
+  piece: ClothPiece | null
+  texIndex: number
+  setMsg: (s: string | null) => void
+  onTexturePng: (png: Uint8Array) => void
+  editRef: { current: (() => void) | null }
+}) {
   const host = useRef<HTMLDivElement>(null)
   const uvCanvas = useRef<HTMLCanvasElement>(null)
   const viewer = useRef<MiniViewer | null>(null)
-  const root = useRef<import('three').Object3D | null>(null)
+  const pieceRoot = useRef<import('three').Object3D | null>(null)
+  const tris = useRef<Float32Array[]>([])
+  const [onBody, setOnBody] = useState(true)
+  const [noBody, setNoBody] = useState(false)
   const [spin, setSpin] = useState(false)
-  const [light, setLight] = useState(2.4)
-  const [lightOn, setLightOn] = useState(true)
+  const [light, setLight] = useState(1)
+  const [showUv, setShowUv] = useState(false)
   const [face, setFace] = useState<number | null>(null)
   const [watching, setWatching] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
-  const tris = useRef<Float32Array[]>([])
 
   useEffect(() => {
     if (!host.current) return
@@ -266,18 +267,17 @@ function Viewer({ piece, texIndex, setMsg, onTexturePng }: { piece: ClothPiece |
     return () => v.dispose()
   }, [])
   useEffect(() => { if (viewer.current) viewer.current.autoRotate = spin }, [spin])
-  useEffect(() => { viewer.current?.setLight(light, lightOn) }, [light, lightOn])
+  useEffect(() => { viewer.current?.setBrightness(light) }, [light])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target
-      if (el instanceof HTMLElement && el.matches('input,textarea,select,button')) return
+      if (el instanceof HTMLElement && el.matches('input,textarea,select')) return
       if (e.code === 'Space') { e.preventDefault(); setSpin((s) => !s) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Carrega a peça com a variação escolhida.
   const tex = piece?.textures[texIndex]
   useEffect(() => {
     let cancelled = false
@@ -285,27 +285,42 @@ function Viewer({ piece, texIndex, setMsg, onTexturePng }: { piece: ClothPiece |
     setFace(null)
     setWatching(null)
     viewer.current?.clear()
-    root.current = null
+    pieceRoot.current = null
     if (!piece) return
     void (async () => {
       try {
         const glb = await api.ydrToGlb(piece.ydd.data, tex?.data)
-        if (cancelled) return
-        const obj = await viewer.current?.loadGlb(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer)
-        root.current = obj ?? null
-        tris.current = obj ? uvTriangles(obj) : []
-        if (tex?.png) viewer.current?.setTexture(tex.png)
+        const buf = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer
+        const png = tex ? tex.png ?? await api.explorer.ytdTexture(tex.data, 0, 'png').catch(() => null) : null
+        const body = onBody ? await loadBody(piece.gender).catch(() => null) : null
+        const v = viewer.current
+        if (cancelled || !v) return
+        setNoBody(onBody && !body)
+        let root: import('three').Object3D | undefined
+        if (body) {
+          // Mesmo espaço do ped: a peça cai no lugar do slot. A parte do corpo coberta sai.
+          const hide = coveredBody(piece.slot)
+          const parts = body.filter((b) => b.slot !== hide)
+          const roots = await v.loadParts([...parts.map((b) => b.glb), buf])
+          parts.forEach((b, i) => { const r = roots[i]; if (b.png && r) v.setTexture(b.png, r) })
+          root = roots[roots.length - 1]
+        } else {
+          root = await v.loadGlb(buf)
+        }
+        pieceRoot.current = root ?? null
+        tris.current = root ? uvTriangles(root) : []
+        if (png && root) v.setTexture(png, root)
         setLoaded(true)
       } catch (e) { if (!cancelled) setMsg(errorMessage(e)) }
     })()
     return () => { cancelled = true }
-  }, [piece?.id, piece?.ydd, tex?.id, tex?.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [piece?.id, piece?.ydd, piece?.gender, piece?.slot, tex?.id, tex?.data, onBody]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (uvCanvas.current) drawUv(uvCanvas.current, loaded ? tris.current : [], { size: 512, highlight: face === null ? undefined : new Set([face]) })
-  }, [loaded, face])
+    if (showUv && uvCanvas.current) drawUv(uvCanvas.current, loaded ? tris.current : [], { size: 512, highlight: face === null ? undefined : new Set([face]) })
+  }, [loaded, face, showUv])
 
-  // Live-sync: o editor externo salvou (Ctrl+S) → recarrega a textura no 3D.
+  // Live-sync: o editor externo salvou (Ctrl+S) → a textura nova aparece no 3D.
   useEffect(() => {
     if (!watching) return
     let last = 0
@@ -315,7 +330,7 @@ function Viewer({ piece, texIndex, setMsg, onTexturePng }: { piece: ClothPiece |
         const m = await api.explorer.modified(watching)
         if (last && m !== last) {
           const png = await api.explorer.readFile(watching)
-          viewer.current?.setTexture(png)
+          if (pieceRoot.current) viewer.current?.setTexture(png, pieceRoot.current)
           onTexturePng(png)
         }
         last = m
@@ -326,16 +341,19 @@ function Viewer({ piece, texIndex, setMsg, onTexturePng }: { piece: ClothPiece |
     return () => { stop = true }
   }, [watching]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const editTexture = async () => {
-    if (!piece || !tex || !root.current) return
-    try {
-      const base = `${piece.slot}_${piece.id}_${letter(texIndex)}`
-      const png = tex.png ?? await api.explorer.ytdTexture(tex.data, 0, 'png')
-      await api.explorer.openForEdit(`${base}_uv`, await uvPng(root.current, 2048))
-      const path = await api.explorer.openForEdit(base, png)
-      setWatching(path)
-      setMsg(`Editando ${path}. Coloque o ${base}_uv.png como camada por cima. Cada Ctrl+S atualiza o 3D.`)
-    } catch (e) { setMsg(errorMessage(e)) }
+  editRef.current = () => {
+    if (!piece || !tex || !pieceRoot.current) return
+    const root = pieceRoot.current
+    void (async () => {
+      try {
+        const base = `${piece.slot}_${piece.id}_${texIndex + 1}`
+        const png = tex.png ?? await api.explorer.ytdTexture(tex.data, 0, 'png')
+        await api.explorer.openForEdit(`${base}_uv`, await uvPng(root, 2048))
+        const path = await api.explorer.openForEdit(base, png)
+        setWatching(path)
+        setMsg(`Abrimos a textura e o ${base}_uv.png. Coloque o UV como camada por cima; cada Ctrl+S atualiza o 3D.`)
+      } catch (e) { setMsg(errorMessage(e)) }
+    })()
   }
 
   const capture = async (view: 'front' | 'back' | 'current') => {
@@ -350,28 +368,44 @@ function Viewer({ piece, texIndex, setMsg, onTexturePng }: { piece: ClothPiece |
     } catch (e) { setMsg(errorMessage(e)) }
   }
 
+  const seg = (on: boolean) => `h-7 px-3 text-xs ${on ? 'bg-wine text-sand' : 'text-sand/55 hover:text-sand'}`
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-sand/10 px-2 text-[11px] text-sand/60">
-        <button type="button" onClick={() => setSpin((s) => !s)} aria-pressed={spin} className={`${btn} ${spin ? 'border-wine bg-wine/40' : ''}`}>Girar <kbd className="font-mono text-sand/40">Espaço</kbd></button>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={lightOn} onChange={(e) => setLightOn(e.target.checked)} className="size-3 accent-wine" />Luz</label>
-        <input type="range" min={0} max={6} step={0.1} value={light} onChange={(e) => setLight(Number(e.target.value))} aria-label="Intensidade da luz" className="w-24 accent-wine" />
-        <span className="mx-1 h-4 w-px bg-sand/15" />
-        <span>Print PNG:</span>
-        {(['front', 'back', 'current'] as const).map((v) => (
-          <button key={v} type="button" disabled={!loaded} onClick={() => void capture(v)} className={btn}>{v === 'front' ? 'Frente' : v === 'back' ? 'Verso' : 'Ângulo atual'}</button>
-        ))}
-        <button type="button" disabled={!loaded || !tex} onClick={() => void editTexture()} className={`${btn} ml-auto border-wine`}>Editar textura</button>
-        {watching ? <span className="flex items-center gap-1 text-sand"><span aria-hidden="true" className="size-1.5 bg-wine" />live-sync</span> : null}
-      </div>
-      <div className="flex min-h-0 flex-1">
-        <div ref={host} className="relative min-w-0 flex-1 bg-black" />
-        <div className="flex w-[17rem] shrink-0 flex-col border-l border-sand/10 bg-[#070707]">
-          <p className="flex h-7 items-center px-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">UV {face !== null ? `· face ${face}` : ''}</p>
-          <canvas ref={uvCanvas} width={512} height={512} className="aspect-square w-full border-y border-sand/10 bg-black" aria-label="Mapa UV" />
-          <p className="p-2 text-[10.5px] text-sand/35">Clique numa face no 3D para destacar no UV. Esquerdo gira, scroll zoom, meio move, Shift+meio sobe/desce.</p>
+    <section className="flex min-w-0 flex-1 flex-col" aria-label="2. Preview 3D">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-sand/10 px-3 text-xs text-sand/60">
+        <span className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-sand/45">2. Preview 3D</span>
+        <div className="ml-2 flex border border-sand/15" role="group" aria-label="Modo">
+          <button type="button" aria-pressed={onBody} onClick={() => setOnBody(true)} className={seg(onBody)}>No Personagem</button>
+          <button type="button" aria-pressed={!onBody} onClick={() => setOnBody(false)} className={seg(!onBody)}>Isolado</button>
         </div>
+        <button type="button" aria-pressed={spin} onClick={() => setSpin((s) => !s)} className={`${btn} ${spin ? 'border-wine bg-wine/40' : ''}`}>Girar <kbd className="font-mono text-sand/40">Espaço</kbd></button>
+        <label className="flex items-center gap-1.5">Luz
+          <input type="range" min={0.3} max={2.5} step={0.05} value={light} onChange={(e) => setLight(Number(e.target.value))} aria-label="Brilho do estúdio" className="w-28 accent-wine" />
+        </label>
+        <span className="ml-auto flex items-center gap-1">
+          <button type="button" aria-pressed={showUv} onClick={() => setShowUv((s) => !s)} className={btn}>UV</button>
+          <span className="ml-2">Tirar Print PNG</span>
+          {(['front', 'back', 'current'] as const).map((v) => (
+            <button key={v} type="button" disabled={!loaded} onClick={() => void capture(v)} className={btn}>{v === 'front' ? 'Frente' : v === 'back' ? 'Costas' : 'Atual'}</button>
+          ))}
+        </span>
       </div>
-    </div>
+      <div className="relative flex min-h-0 flex-1">
+        <div ref={host} className="relative min-w-0 flex-1 bg-[#0b0b0b]" />
+        {!piece ? <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-sand/35">Escolha ou adicione uma peça na coluna 1.</p> : null}
+        {noBody && onBody && piece ? (
+          <p className="absolute left-3 top-3 max-w-sm border border-sand/15 bg-black/85 px-3 py-2 text-[11px] text-sand/70">
+            Para ver no personagem, indexe as roupas base em VELLUM Explorer › Catálogo (uma vez). Por enquanto a peça aparece isolada.
+          </p>
+        ) : null}
+        {watching ? <span className="absolute right-3 top-3 flex items-center gap-1.5 border border-wine bg-black/85 px-2 py-1 text-[11px] text-sand"><span aria-hidden="true" className="size-1.5 bg-wine" />live-sync com o editor</span> : null}
+        {showUv ? (
+          <div className="flex w-[17rem] shrink-0 flex-col border-l border-sand/10 bg-[#070707]">
+            <p className="flex h-7 items-center px-2 font-mono text-[10.5px] text-sand/45">UV {face !== null ? `· face ${face}` : '· clique numa face no 3D'}</p>
+            <canvas ref={uvCanvas} width={512} height={512} className="aspect-square w-full border-y border-sand/10 bg-black" aria-label="Mapa UV" />
+          </div>
+        ) : null}
+      </div>
+      <p className="border-t border-sand/10 px-3 py-1 text-[10.5px] text-sand/35">Arrastar gira · scroll zoom · botão do meio move · Shift + meio sobe/desce</p>
+    </section>
   )
 }

@@ -23,7 +23,7 @@ export const CATEGORIES: NavCategory[] = [
     label: 'Armas',
     tools: [
       { route: 'animator', label: 'Gun Animator', shortcut: '1' },
-      { route: 'weapons', label: 'Arma e export', shortcut: '2' },
+      { route: 'weapons', label: 'Arma e Export', shortcut: '2' },
       { route: 'texture', label: 'Texturas', shortcut: '3' },
       { route: 'meta', label: 'Meta & Inventory', shortcut: '4' },
     ],

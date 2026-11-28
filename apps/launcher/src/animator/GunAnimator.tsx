@@ -7,7 +7,7 @@ import { PICTURES, pictureThumb } from './pictures'
 import { ExportDialog } from './export/ExportDialog'
 import { TimelinePanel } from './TimelinePanel'
 import { Outliner } from './Outliner'
-import { attachmentFiles, modelStore, projectStore } from './store'
+import { attachmentFiles, effectModels, modelStore, projectStore } from './store'
 import { pushRecent } from '../app/recent'
 import {
   ATTACHMENT_KINDS, BASE_WEAPONS, GTA_BONES, LOOP_MOTIONS, MOTION_LABEL, newAttachment, newEffect, newMotion,
@@ -17,7 +17,9 @@ import {
 type Tab = 'animate' | 'weapon' | 'attach' | 'effects' | 'glow'
 type Placing = { kind: 'effect'; id: string } | { kind: 'attach'; id: string } | { kind: 'pivot'; mesh: string } | null
 
-const TABS: Array<[Tab, string]> = [['animate', 'Animar'], ['weapon', 'Arma'], ['attach', 'Anexos'], ['effects', 'Efeitos'], ['glow', 'Brilho']]
+// Gun Animator: só animação. Arma e Export: configurar e exportar (puxa as animações do Gun Animator).
+const ANIMATOR_TABS: Array<[Tab, string]> = [['animate', 'Animar peças']]
+const WEAPON_TABS: Array<[Tab, string]> = [['weapon', 'Arma'], ['attach', 'Anexos'], ['effects', 'Efeitos'], ['glow', 'Brilhos']]
 const STATES: Array<[PreviewState, string]> = [['walk', 'Andar'], ['sprint', 'Correr'], ['turn', 'Virar'], ['aim', 'Mirar'], ['fire', 'Atirar'], ['reload', 'Recarregar'], ['jolt', 'Tranco']]
 
 function download(name: string, text: string) {
@@ -250,7 +252,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
       {/* Topo */}
       <header className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-sand/10 bg-[#070707] px-3">
         <div className="flex min-w-0 items-center gap-3">
-          <p className="text-sm font-semibold text-sand">{focus === 'weapon' ? 'Armas' : 'Gun Animator'}</p>
+          <p className="text-sm font-semibold text-sand">{focus === 'weapon' ? 'Arma e Export' : 'Gun Animator'}</p>
           {info ? (
             <p className="truncate text-xs text-ink/45">
               {info.name} · {info.triangles.toLocaleString('pt-BR')} triângulos · {info.materials} materiais · {info.parts.length} peças
@@ -262,7 +264,9 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
           <FileButton label="Abrir projeto" accept=".vellum,.json" onFile={openProject} />
           <SmallButton onClick={() => saveProject(project)}>Salvar · Ctrl+S</SmallButton>
           <SmallButton onClick={() => void exportEditedModel()} disabled={!info}>Exportar GLB</SmallButton>
-          <SmallButton tone="primary" onClick={() => setExporting(true)}>Exportar arma</SmallButton>
+          {focus === 'weapon' ? (
+            <SmallButton tone="primary" onClick={() => setExporting(true)} title="Leva junto tudo o que foi animado no Gun Animator">Exportar arma + animações</SmallButton>
+          ) : null}
         </div>
       </header>
 
@@ -273,7 +277,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
           <Section title="Peças animadas" hint="Escolha uma peça no modelo e clique em Animar peça.">
             {project.parts.length === 0 ? <p className="text-xs text-ink/35">Nenhuma ainda.</p> : null}
             {project.parts.map((p) => (
-              <button key={p.mesh} type="button" onClick={() => { setSelected(p.mesh); setTab('animate') }}
+              <button key={p.mesh} type="button" onClick={() => { setSelected(p.mesh); if (focus === 'animate') setTab('animate') }}
                 className={`truncate rounded-sm px-2 py-1 text-left font-mono text-[11px] ${selected === p.mesh ? 'bg-wine/30 text-sand' : 'text-ink/70 hover:bg-sand/5'}`}>
                 {p.mesh} <span className="text-ink/35">· {p.motions.length}</span>
               </button>
@@ -387,7 +391,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
         {/* Painel */}
         <aside className="flex w-72 shrink-0 flex-col border-l border-sand/10 bg-[#070707]">
           <nav className="flex border-b border-sand/10">
-            {TABS.map(([t, l]) => (
+            {(focus === 'weapon' ? WEAPON_TABS : ANIMATOR_TABS).map(([t, l]) => (
               <button key={t} type="button" onClick={() => setTab(t)}
                 className={`flex-1 py-2.5 text-xs font-medium transition ${tab === t ? 'border-b-2 border-wine text-sand' : 'text-ink/50 hover:text-sand'}`}>
                 {l}
@@ -412,13 +416,18 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
                 remove={(id) => update((p) => ({ ...p, effects: p.effects.filter((e) => e.id !== id) }))}
                 setEffect={setEffect}
                 place={(id) => setPlacing({ kind: 'effect', id })}
-                setImage={(id, img) => stage.current?.setCustomImage(id, img)} />
+                setImage={(id, img) => stage.current?.setCustomImage(id, img)}
+                setModel={(id, m) => {
+                  if (m) effectModels.set(id, m)
+                  else effectModels.delete(id)
+                  void stage.current?.setEffectModel(id, m?.glb ?? null, m?.name)
+                }} />
             )}
             {tab === 'glow' && <GlowPanel selected={selected} part={part} onAdd={addPart} setPart={setPart} />}
           </div>
         </aside>
       </div>
-      <TimelinePanel project={project} update={update} stage={stage.current} parts={info?.parts ?? []} selected={selected} selectedAttach={selAttach} active={active} onNeedPart={addPart} />
+      {focus === 'animate' ? <TimelinePanel project={project} update={update} stage={stage.current} parts={info?.parts ?? []} selected={selected} selectedAttach={selAttach} active={active} onNeedPart={addPart} /> : null}
     </div>
   )
 }
@@ -579,7 +588,7 @@ function anchorValue(a: Anchor): string {
   return a.kind === 'gun' ? 'gun' : a.kind === 'part' ? `part:${a.mesh}` : 'point'
 }
 
-function EffectsPanel({ project, parts, open, setOpen, add, remove, setEffect, place, setImage }: {
+function EffectsPanel({ project, parts, open, setOpen, add, remove, setEffect, place, setImage, setModel }: {
   project: Project
   parts: string[]
   open: string | null
@@ -589,6 +598,7 @@ function EffectsPanel({ project, parts, open, setOpen, add, remove, setEffect, p
   setEffect: (id: string, fn: (e: Effect) => Effect) => void
   place: (id: string) => void
   setImage: (id: string, img: HTMLImageElement | null) => void
+  setModel: (id: string, m: { name: string; glb: ArrayBuffer; ydr: Uint8Array | null } | null) => void
 }) {
   return (
     <>
@@ -612,7 +622,7 @@ function EffectsPanel({ project, parts, open, setOpen, add, remove, setEffect, p
                 options={[['gun', 'Centro da arma'], ['point', 'Ponto escolhido'], ...parts.map((p): [string, string] => [`part:${p}`, `Peça: ${p}`])]}
                 onChange={(v) => setEffect(e.id, (x) => ({ ...x, anchor: v === 'gun' ? { kind: 'gun' } : v === 'point' ? { kind: 'point', at: x.anchor.kind === 'point' ? x.anchor.at : [0, 0, 0] } : { kind: 'part', mesh: v.slice(5) } }))} />
               <SmallButton onClick={() => place(e.id)}>◎ Clicar no modelo para posicionar</SmallButton>
-              {e.kind === 'pictures' && <PicturesFields e={e} set={(fn) => setEffect(e.id, (x) => fn(x as typeof e))} setImage={(img) => setImage(e.id, img)} />}
+              {e.kind === 'pictures' && <PicturesFields e={e} set={(fn) => setEffect(e.id, (x) => fn(x as typeof e))} setImage={(img) => setImage(e.id, img)} setModel={(m) => setModel(e.id, m)} />}
               {e.kind === 'trail' && (
                 <>
                   <Label>Cores</Label>
@@ -640,13 +650,47 @@ function EffectsPanel({ project, parts, open, setOpen, add, remove, setEffect, p
   )
 }
 
-function PicturesFields({ e, set, setImage }: {
+function PicturesFields({ e, set, setImage, setModel }: {
   e: Extract<Effect, { kind: 'pictures' }>
   set: (fn: (x: Extract<Effect, { kind: 'pictures' }>) => Effect) => void
   setImage: (img: HTMLImageElement | null) => void
+  setModel: (m: { name: string; glb: ArrayBuffer; ydr: Uint8Array | null } | null) => void
 }) {
+  const [modelError, setModelError] = useState<string | null>(null)
+  const pickModel = async (f: File) => {
+    setModelError(null)
+    try {
+      if (/\.ydr$/i.test(f.name)) {
+        const ydr = new Uint8Array(await f.arrayBuffer())
+        const glb = await api.ydrToGlb(ydr)
+        setModel({ name: f.name.replace(/\.ydr$/i, '.glb'), glb: glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer, ydr })
+      } else {
+        setModel({ name: f.name, glb: await f.arrayBuffer(), ydr: null })
+      }
+      set((x) => ({ ...x, model: f.name, movement: 'circle', modelSpin: x.modelSpin ?? 90, modelAxis: x.modelAxis ?? 'y' }))
+    } catch {
+      setModelError('Não foi possível abrir esse modelo.')
+    }
+  }
   return (
     <>
+      <Label>Objeto 3D no lugar da imagem</Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="inline-flex h-8 cursor-pointer items-center rounded-sm border border-sand/20 px-3 text-xs text-sand hover:border-wine">
+          {e.model ? 'Trocar objeto 3D' : 'Abrir .glb / .gltf / .obj / .fbx / .ydr'}
+          <input type="file" accept=".glb,.gltf,.obj,.fbx,.ydr" className="hidden" onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void pickModel(f) }} />
+        </label>
+        {e.model ? <SmallButton onClick={() => { setModel(null); set((x) => ({ ...x, model: null })) }}>Voltar para imagem</SmallButton> : null}
+      </div>
+      {e.model ? (
+        <>
+          <p className="font-mono text-[11px] text-sand">{e.model}{/\.ydr$/i.test(e.model) ? '' : ' · só na prévia (no jogo precisa de .ydr)'}</p>
+          <Slider label="Giro no próprio eixo" unit="°/s" min={-720} max={720} step={5} value={e.modelSpin ?? 90} onChange={(v) => set((x) => ({ ...x, modelSpin: v }))} />
+          <Pick label="Eixo do giro" value={e.modelAxis ?? 'y'} options={[['x', 'X'], ['y', 'Y'], ['z', 'Z']]} onChange={(v) => set((x) => ({ ...x, modelAxis: v }))} />
+          <p className="text-[11px] text-ink/45">Distância 0 com 1 objeto deixa ele girando parado no ponto. A timeline do Gun Animator também anima este efeito.</p>
+        </>
+      ) : null}
+      {modelError ? <p className="text-xs text-champagne">{modelError}</p> : null}
       <Label>Cor (branco mantém as cores da imagem)</Label>
       <Colors value={[e.color]} onChange={(c) => set((x) => ({ ...x, color: c[0] ?? '#ffffff' }))} />
       <Label>Imagem</Label>
@@ -679,7 +723,7 @@ function PicturesFields({ e, set, setImage }: {
       <Slider label="Tamanho" unit=" m" min={0.01} max={0.3} step={0.005} value={e.size} onChange={(v) => set((x) => ({ ...x, size: v }))} />
       {e.movement === 'circle' ? (
         <>
-          <Slider label="Distância da arma" unit=" m" min={0.02} max={1} step={0.005} value={e.distance} onChange={(v) => set((x) => ({ ...x, distance: v }))} />
+          <Slider label="Distância da arma" unit=" m" min={e.model ? 0 : 0.02} max={1} step={0.005} value={e.distance} onChange={(v) => set((x) => ({ ...x, distance: v }))} />
           <Slider label="Velocidade do círculo" unit="°/s" min={-360} max={360} step={1} value={e.circleSpeed} onChange={(v) => set((x) => ({ ...x, circleSpeed: v }))} />
           <Slider label="Oscilação" min={0} max={1} value={e.wobble} onChange={(v) => set((x) => ({ ...x, wobble: v }))} />
           <Slider label="Piscar" min={0} max={1} value={e.flicker} onChange={(v) => set((x) => ({ ...x, flicker: v }))} />
