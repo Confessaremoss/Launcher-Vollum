@@ -32,9 +32,9 @@ function Card({ item, active, onPick }: { item: CatalogEntry; active: boolean; o
   const male = item.gender === 'mp_m_freemode_01'
   return (
     <button ref={ref} type="button" onClick={(e) => onPick(e.ctrlKey || e.metaKey)} title={`${item.pack}/${item.ydd.name}${item.ytds.length ? ` · ${item.ytds.length} textura(s)` : ''}`}
-      className={`relative aspect-square min-w-0 border bg-vp ${active ? 'border-wine' : 'border-sand/10 hover:border-sand/35'}`}>
+      className={`relative aspect-square min-w-0 border bg-vp ${active ? 'border-wine' : 'border-sand/10 hover:border-sand/[0.38]'}`}>
       {url ? <img src={url} alt="" className="absolute inset-0 h-full w-full object-contain p-1.5" draggable={false} /> : <span aria-hidden="true" className="absolute inset-0 m-auto h-px w-6 bg-sand/15" />}
-      <span className="absolute right-1 top-1 border border-sand/20 bg-black/70 px-1 font-mono text-[9px] leading-[14px] text-sand/70">{male ? 'M' : 'F'}</span>
+      <span className="absolute right-1 top-1 border border-sand/20 bg-black/70 px-1 font-mono text-[9px] leading-[14px] text-sand/75">{male ? 'M' : 'F'}</span>
       <span className="absolute bottom-1 left-1 bg-black/70 px-1 font-mono text-[10px] text-sand">#{pad3(item.drawable)}</span>
       {active ? <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-wine" /> : null}
     </button>
@@ -70,7 +70,7 @@ export function Gallery({ activeKeys, onPick, footer, version = 0 }: {
   const sections: Array<[string, CatalogEntry[]]> = gender
     ? [['', items]]
     : [['Masculinas', items.filter((i) => i.gender === 'mp_m_freemode_01')], ['Femininas', items.filter((i) => i.gender === 'mp_f_freemode_01')]]
-  const select = 'h-8 min-w-0 border border-sand/15 bg-black px-1.5 text-xs text-sand outline-none focus:border-wine'
+  const select = 'h-8 min-w-0 border border-sand/10 bg-black px-1.5 text-xs text-sand outline-none focus:border-wine'
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -84,24 +84,24 @@ export function Gallery({ activeKeys, onPick, footer, version = 0 }: {
           <option value="">Todos</option>
         </select>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar (ex.: 014, beach)" aria-label="Buscar"
-          className="col-span-2 h-8 border border-sand/15 bg-black px-2 text-xs text-sand outline-none placeholder:text-sand/30 focus:border-wine" />
+          className="col-span-2 h-8 border border-sand/10 bg-black px-2 text-xs text-sand outline-none placeholder:text-sand/35 focus:border-wine" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {error ? <p className="text-xs text-champagne">{error}</p> : null}
         {sections.map(([title, list]) => list.length ? (
           <div key={title || 'todas'} className="mb-3">
-            {title ? <p className="mb-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-sand/45"><span className="h-px w-3 bg-sand/30" />{title}</p> : null}
+            {title ? <p className="mb-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-sand/55"><span className="h-px w-3 bg-sand/30" />{title}</p> : null}
             <div className="grid grid-cols-4 gap-1">
               {list.map((i) => <Card key={i.ydd.path} item={i} active={activeKeys.has(i.ydd.path)} onPick={(ctrl) => onPick(i, ctrl)} />)}
             </div>
           </div>
         ) : null)}
-        {!error && total === 0 ? <p className="px-1 py-4 text-xs text-sand/40">Nada aqui. Carregue a Biblioteca original do GTA V ou importe uma pasta de roupas.</p> : null}
+        {!error && total === 0 ? <p className="px-1 py-4 text-xs text-sand/35">Nada aqui. Carregue a Biblioteca original do GTA V ou importe uma pasta de roupas.</p> : null}
       </div>
-      <div className="flex h-8 shrink-0 items-center justify-between border-t border-sand/10 px-2 font-mono text-[10.5px] text-sand/50">
-        <button type="button" disabled={page === 0} onClick={() => setPage((p) => p - 1)} className="h-6 w-6 border border-sand/15 hover:border-sand/40 disabled:opacity-20" aria-label="Página anterior">‹</button>
+      <div className="flex h-8 shrink-0 items-center justify-between border-t border-sand/10 px-2 font-mono text-[10.5px] text-sand/55">
+        <button type="button" disabled={page === 0} onClick={() => setPage((p) => p - 1)} className="h-6 w-6 border border-sand/10 hover:border-sand/[0.38] disabled:opacity-20" aria-label="Página anterior">‹</button>
         <span className="truncate whitespace-nowrap">{total.toLocaleString('pt-BR')} peças • {page + 1}/{pages}</span>
-        <button type="button" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} className="h-6 w-6 border border-sand/15 hover:border-sand/40 disabled:opacity-20" aria-label="Próxima página">›</button>
+        <button type="button" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} className="h-6 w-6 border border-sand/10 hover:border-sand/[0.38] disabled:opacity-20" aria-label="Próxima página">›</button>
       </div>
       {footer}
     </div>

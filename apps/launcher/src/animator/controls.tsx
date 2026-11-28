@@ -10,14 +10,14 @@ export function Section({ title, hint, children, right }: { title: string; hint?
         <p className="text-[13px] font-semibold text-sand">{title}</p>
         {right}
       </div>
-      {hint ? <p className="-mt-1.5 text-xs leading-relaxed text-ink/50">{hint}</p> : null}
+      {hint ? <p className="-mt-1.5 text-xs leading-relaxed text-sand/55">{hint}</p> : null}
       {children}
     </section>
   )
 }
 
 export function Label({ children }: { children: ReactNode }) {
-  return <span className="text-xs text-ink/60">{children}</span>
+  return <span className="text-xs text-sand/55">{children}</span>
 }
 
 export function Slider({
@@ -34,7 +34,7 @@ export function Slider({
         onChange={(e) => onChange(Number(e.target.value))}
         className="h-1 w-full cursor-pointer appearance-none rounded-full bg-sand/15 accent-wine"
       />
-      {hint ? <span className="text-[10.5px] text-ink/40">{hint}</span> : null}
+      {hint ? <span className="text-[10.5px] text-sand/35">{hint}</span> : null}
     </label>
   )
 }
@@ -49,9 +49,9 @@ export function Num({ label, value, onChange, step = 1, min, max, hint }: { labe
           const v = Number(e.target.value)
           if (Number.isFinite(v)) onChange(v)
         }}
-        className="h-8 rounded-[2px] border border-sand/15 bg-black px-2 font-mono text-xs text-sand outline-none focus:border-wine"
+        className="h-8 rounded-[2px] border border-sand/10 bg-black px-2 font-mono text-xs text-sand outline-none focus:border-wine"
       />
-      {hint ? <span className="text-[10.5px] text-ink/40">{hint}</span> : null}
+      {hint ? <span className="text-[10.5px] text-sand/35">{hint}</span> : null}
     </label>
   )
 }
@@ -62,7 +62,7 @@ export function Text({ label, value, onChange, mono }: { label: string; value: s
       <Label>{label}</Label>
       <input
         value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false}
-        className={`h-8 rounded-[2px] border border-sand/15 bg-black px-2 text-xs text-sand outline-none focus:border-wine ${mono ? 'font-mono' : ''}`}
+        className={`h-8 rounded-[2px] border border-sand/10 bg-black px-2 text-xs text-sand outline-none focus:border-wine ${mono ? 'font-mono' : ''}`}
       />
     </label>
   )
@@ -74,7 +74,7 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
       <Label>{label}</Label>
       <select
         value={value} onChange={(e) => onChange(e.target.value as T)}
-        className="h-8 rounded-[2px] border border-sand/15 bg-black px-2 text-xs text-sand outline-none focus:border-wine"
+        className="h-8 rounded-[2px] border border-sand/10 bg-black px-2 text-xs text-sand outline-none focus:border-wine"
       >
         {options.map(([v, l]) => <option key={v} value={v} className="bg-black">{l}</option>)}
       </select>
@@ -84,7 +84,7 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
 
 export function Toggle({ label, value, onChange, disabled }: { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <label className={`flex items-center gap-2 text-xs text-ink/75 ${disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
+    <label className={`flex items-center gap-2 text-xs text-sand/75 ${disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
       <input type="checkbox" checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-3.5 accent-wine" />
       {label}
     </label>
@@ -97,7 +97,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
       {options.map(([v, l]) => (
         <button
           key={v} type="button" onClick={() => onChange(v)}
-          className={`h-6 min-w-7 rounded-[2px] px-2 text-[11px] transition ${value === v ? 'bg-wine text-sand' : 'border border-sand/15 text-ink/65 hover:border-sand/40'}`}
+          className={`h-6 min-w-7 rounded-[2px] px-2 text-[11px] transition ${value === v ? 'bg-wine text-sand' : 'border border-sand/10 text-sand/75 hover:border-sand/[0.38]'}`}
         >
           {l}
         </button>
@@ -133,15 +133,29 @@ export function Colors({ value, onChange, multi }: { value: string[]; onChange: 
   )
 }
 
-export function SmallButton({ children, onClick, tone = 'ghost', disabled, title }: { children: ReactNode; onClick?: () => void; tone?: 'primary' | 'ghost' | 'danger'; disabled?: boolean; title?: string }) {
+export function SmallButton({ children, onClick, tone = 'ghost', disabled, title, icon }: { children: ReactNode; onClick?: () => void; tone?: 'primary' | 'ghost' | 'danger'; disabled?: boolean; title?: string; icon?: ReactNode }) {
   const look =
-    tone === 'primary' ? 'bg-wine text-sand hover:bg-[#99002a]'
-      : tone === 'danger' ? 'border border-wine/70 text-sand hover:bg-wine/30'
-        : 'border border-sand/20 text-sand hover:border-sand/50 hover:bg-sand/5'
+    tone === 'primary' ? 'border border-wine bg-wine text-sand hover:bg-wine-hover'
+      : tone === 'danger' ? 'border border-wine bg-ink-900 text-sand hover:bg-wine/[0.18]'
+        : 'border border-sand/20 bg-ink-900 text-sand/75 hover:border-sand/[0.38] hover:text-sand'
+  // Com ícone: até 1440px o botão vira só o ícone (28x28) e o texto vai para o title.
+  const label = typeof children === 'string' ? children : undefined
   return (
-    <button type="button" onClick={onClick} disabled={disabled} title={title}
-      className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-[2px] px-2.5 text-[11px] font-medium transition disabled:opacity-40 ${look}`}>
-      {children}
+    <button type="button" onClick={onClick} disabled={disabled} title={title ?? (icon ? label : undefined)} aria-label={icon ? label : undefined}
+      className={`inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 text-xs font-medium transition-colors disabled:opacity-40 ${icon ? 'max-[1440px]:w-7 max-[1440px]:px-0' : ''} ${look}`}>
+      {icon}
+      {icon ? <span className="max-[1440px]:hidden">{children}</span> : children}
     </button>
   )
+}
+
+/** Ícone fino (stroke 1.5) para botões que recolhem. */
+export function Icon({ d }: { d: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="square"><path d={d} /></svg>
+}
+export const ICONS = {
+  open: 'M2 4h4l1.5 1.5H14V13H2z',
+  project: 'M3 2h7l3 3v9H3z M10 2v3h3',
+  save: 'M3 3h8l2 2v8H3z M5 3v3h5V3 M5 13V9h6v4',
+  export: 'M8 2v8 M5 7l3 3 3-3 M3 12v2h10v-2',
 }

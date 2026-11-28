@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { getVersion } from '@tauri-apps/api/app'
 import { Wordmark } from '../ui'
+import { getGtaPath } from './environment'
 import { Account } from '../screens/Account'
 import { Devices } from '../screens/Devices'
 import { Licenses } from '../screens/Licenses'
@@ -82,14 +84,15 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
       type="button"
       disabled={t.soon}
       onClick={() => setRoute(t.route)}
+      title={t.shortcut && !t.soon ? `${t.label} · Ctrl ${t.shortcut}` : t.label}
       aria-current={isActive(t.route) && !t.soon ? "page" : undefined}
-      className={`group flex h-7 min-w-0 items-center justify-between gap-2 whitespace-nowrap border-l-2 text-left text-xs transition-colors ${indent ? 'pl-5 pr-2' : 'px-2.5'} ${
-        isActive(t.route) && !t.soon ? "border-wine bg-wine/20 text-sand" : 'border-transparent text-sand/60 hover:bg-sand/5 hover:text-sand'
-      } disabled:cursor-default disabled:text-sand/25 disabled:hover:bg-transparent`}
+      className={`group flex h-[30px] min-w-0 items-center justify-between gap-2 whitespace-nowrap border-l-2 text-left text-xs transition-colors ${indent ? 'pl-5 pr-2' : 'px-2.5'} ${
+        isActive(t.route) && !t.soon ? "border-wine bg-wine/[0.18] text-sand" : 'border-transparent text-sand/55 hover:bg-sand/5 hover:text-sand'
+      } disabled:cursor-default disabled:text-sand/35 disabled:hover:bg-transparent`}
     >
       <span className="min-w-0 truncate">{t.label}</span>
-      {t.soon ? <span className="text-[10px] text-sand/30">em preparação</span> : t.shortcut ? (
-        <kbd className="hidden shrink-0 font-mono text-[10px] text-sand/30 group-hover:text-sand/50 min-[1441px]:inline">Ctrl {t.shortcut}</kbd>
+      {t.soon ? <span className="text-[10px] text-sand/35">em preparação</span> : t.shortcut ? (
+        <kbd className="hidden shrink-0 font-mono text-[10px] text-sand/35 group-hover:text-sand/55 min-[1441px]:inline">Ctrl {t.shortcut}</kbd>
       ) : null}
     </button>
   )
@@ -108,7 +111,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
             ))}
           </nav>
         ) : (
-        <aside className={`flex shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-black ${collapsed ? 'absolute inset-y-0 left-0 z-40 w-52' : 'w-[clamp(10.5rem,15vw,13rem)]'}`}>
+        <aside className={`flex shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-black ${collapsed ? 'absolute inset-y-0 left-0 z-40 w-52' : 'w-[clamp(168px,10.8vw,208px)]'}`}>
           <div className="flex h-11 items-center gap-2 border-b border-sand/10 px-3">
             <Wordmark />
           </div>
@@ -139,7 +142,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
           <button
             type="button"
             onClick={onLogout}
-            className="mt-auto h-9 border-t border-sand/10 px-2.5 text-left text-xs text-sand/50 hover:bg-sand/5 hover:text-sand"
+            className="mt-auto h-9 border-t border-sand/10 px-2.5 text-left text-xs text-sand/55 hover:bg-sand/5 hover:text-sand"
           >
             Sair
           </button>
@@ -148,7 +151,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
         </div>
         <div className="relative min-w-0 flex-1">
           {weaponsArea ? <WeaponsModule active={weaponsTool} onSelect={setRoute} /> : null}
-          <div className={weaponsArea ? 'absolute inset-x-0 bottom-0 top-12' : 'absolute inset-0'}>
+          <div className={weaponsArea ? 'absolute inset-x-0 bottom-0 top-11' : 'absolute inset-0'}>
             <div className={editorActive ? 'absolute inset-0' : 'hidden'}>
               <GunAnimatorModule active={editorActive} focus={route === 'weapons' ? 'weapon' : 'animate'} />
             </div>
@@ -178,6 +181,28 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
           </div>
         </div>
       </div>
+      <StatusBar />
     </div>
+  )
+}
+
+/** Barra de status (24px): ponto e pasta do GTA V; versão só acima de 1240px. */
+function StatusBar() {
+  const [gta, setGta] = useState(getGtaPath)
+  const [version, setVersion] = useState('')
+  useEffect(() => {
+    getVersion().then(setVersion).catch(() => setVersion(''))
+    const on = () => setGta(getGtaPath())
+    window.addEventListener('storage', on)
+    window.addEventListener('focus', on)
+    const t = window.setInterval(on, 3000)
+    return () => { window.removeEventListener('storage', on); window.removeEventListener('focus', on); window.clearInterval(t) }
+  }, [])
+  return (
+    <footer className="flex h-6 shrink-0 items-center gap-3 border-t border-sand/10 bg-black px-3 font-mono text-[10px] text-sand/55">
+      <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 ${gta ? 'bg-sand' : 'bg-wine'}`} />
+      <span className="min-w-0 truncate" title={gta || 'Pasta do GTA V não configurada'}>{gta || 'GTA V não configurado'}</span>
+      {version ? <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums max-[1240px]:hidden">VELLUM {version}</span> : null}
+    </footer>
   )
 }

@@ -17,14 +17,17 @@
 /* ---- identidade visual (mesma do site) ---- */
 @theme {
   --color-sand: #ECD3B5;
-  --color-ink: #E9E9E9;
+  --color-ink: #000000;  /* fundo base do app */
   /* superfícies (60% preto) */
   --color-ink-900: #070707; /* painéis laterais e inspetores */
   --color-ink-800: #08080B; /* barras do viewport, inputs, poços */
   --color-vp: #161616;      /* fundo do viewport 3D: peça escura não some no preto */
   --color-wine-hover: #99002A;
-  --font-sans: 'Segoe UI Variable Display', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Inter', sans-serif;
+  --font-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
+  --ease-vellum: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 @layer base {
   body { font-family: var(--font-sans); }
@@ -35,6 +38,8 @@
   /* Números alinhados em contadores, quadros, resoluções e XYZ. */
   input[type='number'], .font-mono, kbd { font-variant-numeric: tabular-nums; }
   kbd { white-space: nowrap; }
+  /* largura de painel anima em 200ms */
+  aside, nav { transition: width 200ms var(--ease-vellum); }
 }
 @utility grain {
   background-image: radial-gradient(rgb(236 211 181 / 0.05) 1px, transparent 1px);
@@ -62,3 +67,4 @@
 @media (prefers-reduced-motion: reduce) {
   .vl-splash-logo, .vl-splash-letter, .vl-splash-line, .vl-splash-sub, .vl-splash-glow, .vl-rise { animation: none !important; opacity: 1 !important; }
 }
+

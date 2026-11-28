@@ -33,31 +33,31 @@ export function GtaSetup({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="relative grid h-full place-items-center overflow-hidden bg-black px-4">
+    <div className="relative bg-black grid h-full place-items-center overflow-hidden px-4">
       <StudioBackdrop />
-      <div className="relative flex w-full max-w-[34rem] flex-col">
-        <div className="flex flex-col items-start gap-4">
+      <div className="relative flex w-[min(440px,92%)] flex-col border border-sand/10 bg-ink-900 p-6">
+        <div className="flex flex-col items-center gap-4">
           <VellumLogo className="h-14 w-auto" />
           <Wordmark size="lg" sub="Configuração inicial" />
         </div>
-        <div className="mt-10 border-t border-sand/10 pt-6">
-          <h1 className="text-lg font-medium text-sand">Onde está o GTA V?</h1>
-          <p className="mt-3 text-sm leading-relaxed text-sand/75">
+        <div className="mt-6 border-t border-sand/10 pt-5">
+          <h1 className="text-sm font-semibold text-sand">Onde está o GTA V?</h1>
+          <p className="mt-2 text-xs leading-relaxed text-sand/75">
             O VELLUM Explorer lê as roupas originais do seu GTA V (masculino e feminino) direto da sua instalação, para você pesquisar, ver em 3D e usar no Cloth Studio.
             Nada do jogo é enviado para fora do seu PC.
           </p>
-          <div className="mt-5 flex items-center gap-3 border border-sand/15 bg-[#070707] px-3 py-2.5">
-            <span className={`min-w-0 flex-1 truncate font-mono text-xs ${path ? 'text-sand' : 'text-sand/35'}`}>{path || 'C:\\Program Files\\Rockstar Games\\Grand Theft Auto V'}</span>
+          <div className="mt-4 flex items-center gap-3 border border-sand/20 bg-ink-800 px-2 py-1.5">
+            <span className={`min-w-0 flex-1 truncate font-mono text-xs ${path ? 'text-sand' : 'text-sand/35'}`}>{path || 'Nenhuma pasta selecionada'}</span>
             <button type="button" onClick={() => void choose()} disabled={state === 'checking' || state === 'keys'}
-              className="h-8 shrink-0 border border-wine bg-wine px-4 text-xs font-medium text-sand hover:bg-[#99002a] disabled:opacity-40">
+              className="h-9 shrink-0 rounded-[2px] border border-wine bg-wine px-4 text-xs font-medium text-sand hover:bg-wine-hover disabled:opacity-40">
               {state === 'checking' ? 'Conferindo…' : state === 'keys' ? 'Lendo o GTA5.exe…' : 'Selecionar pasta'}
             </button>
           </div>
-          {error ? <p role="alert" className="mt-2 text-xs text-champagne">{error}</p> : null}
+          {error ? <p role="alert" className="mt-2 border border-wine-hover px-2 py-1 text-xs text-sand shadow-[inset_2px_0_0_#800020]">{error}</p> : null}
         </div>
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-sand/10 pt-4 text-xs">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-sand/10 pt-4 text-xs">
           <span className="text-sand/35">Dá para mudar depois na barra de status do Início.</span>
-          <button type="button" onClick={() => { skipGtaSetup(); onDone() }} className="text-sand/45 underline-offset-4 hover:text-sand hover:underline">Configurar depois</button>
+          <button type="button" onClick={() => { skipGtaSetup(); onDone() }} className="text-sand/55 underline-offset-4 hover:text-sand hover:underline">Configurar depois</button>
         </div>
       </div>
     </div>

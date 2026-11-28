@@ -23,6 +23,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.18.0', notes: ['Barra de status com a pasta do GTA V', 'Abaixo de 1440px: botões do topo viram ícone e os extras do viewport vão para Mais', 'Gun Animator: Sólido, Material e Wire; Texturas: Salvar com Ctrl+S'] },
   { version: '0.17.0', notes: ['Design system aplicado: superfícies, viewport mais claro, cantos secos, sem sombras', 'Início com painel Ambiente (GTA V, catálogo, workspace, Vault) com dados reais', 'Fluxo em 3 passos no Explorer e no Cloth Studio; barra recolhe em janela pequena (Ctrl+B)'] },
   { version: '0.16.0', notes: ['Personagem do GTA completo, da cabeça aos pés, com cor única', 'Braços automáticos pela manga (Só Mãos, Manga Curta, Completo) ou escolha manual', 'Estúdio mais limpo: só o seletor de cor, sem Pele do GTA e Respiração'] },
   { version: '0.15.0', notes: ['Roupa no personagem na mesma origem e escala do corpo, sem encaixe manual', 'Manequim claro com cor que troca de verdade; texturas no Explorer com erro visível', 'Meus arquivos com nome, descrição, prévia 3D e Visualizar; aba Carros em preparação'] },
@@ -84,20 +85,18 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-sand/10 pb-4">
         <div className="flex flex-col gap-1">
           <Wordmark size="lg" sub="FiveM 3D & Asset Suite" />
-          <p className="mt-3 font-mono text-[11px] text-sand/50">{me ? me.email : 'Carregando…'}</p>
+          <p className="mt-3 font-mono text-[11px] text-sand/55">{me ? me.email : 'Carregando…'}</p>
         </div>
         <div className="flex items-center gap-2">
-          {me ? <Badge tone={me.plan === 'free' ? 'muted' : 'wine'}>{me.plan}</Badge> : null}
-          {me?.plan === 'free' ? <Button onClick={onLicenses}>Ativar licença</Button> : null}
           <Button variant="ghost" onClick={() => void api.openSite('/painel')}>Painel no site</Button>
         </div>
       </header>
       <ErrorText>{error}</ErrorText>
-      {notice ? <p role="status" className="mt-3 border-l-2 border-wine bg-wine/10 px-3 py-2 text-xs text-sand/80">{notice}</p> : null}
+      {notice ? <p role="status" className="mt-3 border-l-2 border-wine bg-wine/10 px-3 py-2 text-xs text-sand/75">{notice}</p> : null}
 
-      <div className="grid flex-1 gap-6 py-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid flex-1 gap-6 py-5 lg:grid-cols-[minmax(0,1fr)_clamp(320px,28vw,460px)]">
         <section aria-labelledby="hub-tools" className="flex flex-col gap-2">
-          <h2 id="hub-tools" className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/50">Acesso rápido</h2>
+          <h2 id="hub-tools" className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Acesso rápido</h2>
           <div className="grid gap-px border border-sand/10 bg-sand/10 sm:grid-cols-2">
             {TOOLS.map((t) => (
               <button
@@ -109,23 +108,23 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
               >
                 <span className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-sand/35">
                   {t.group}
-                  {t.soon ? <span className="text-sand/30">em breve</span> : t.keys ? <kbd className="text-sand/30 group-hover:text-sand/60">{t.keys}</kbd> : null}
+                  {t.soon ? <span className="text-sand/35">em breve</span> : t.keys ? <kbd className="text-sand/35 group-hover:text-sand/55">{t.keys}</kbd> : null}
                 </span>
                 <span className="flex items-center gap-2 text-sm font-medium text-sand">
                   <span aria-hidden="true" className="h-3 w-px bg-wine transition-all group-hover:w-1 group-disabled:bg-sand/20" />
                   {t.name}
                 </span>
-                <span className="text-xs leading-relaxed text-sand/50">{t.text}</span>
+                <span className="text-xs leading-relaxed text-sand/55">{t.text}</span>
               </button>
             ))}
           </div>
 
-          <h2 className="mt-4 font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/50">Novidades</h2>
+          <h2 className="mt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Novidades</h2>
           <div className="flex flex-col border border-sand/10">
             {NEWS.map((n) => (
               <div key={n.version} className="flex gap-4 border-b border-sand/10 px-3 py-2.5 last:border-0">
-                <span className="w-12 shrink-0 font-mono text-xs text-sand/60">{n.version}</span>
-                <ul className="flex flex-col gap-1 text-xs text-sand/65">
+                <span className="w-12 shrink-0 font-mono text-xs text-sand/55">{n.version}</span>
+                <ul className="flex flex-col gap-1 text-xs text-sand/75">
                   {n.notes.map((x) => <li key={x}>{x}</li>)}
                 </ul>
               </div>
@@ -134,56 +133,63 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
         </section>
 
         <section aria-labelledby="hub-recent" className="flex flex-col gap-2">
-          <h2 className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/50">Ambiente</h2>
-          <dl className="mb-3 flex flex-col border border-sand/10 text-xs">
-            <div className="flex h-[30px] min-w-0 items-center gap-2 border-b border-sand/10 px-3">
-              <dt className="w-32 shrink-0 text-sand/55">Pasta do GTA V</dt>
-              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] text-sand/80" title={gta || undefined}>{gta || 'não configurada'}</dd>
-              <button type="button" onClick={() => void api.explorer.pickFolder('Pasta do GTA V').then((p) => { if (p) saveGta(p) })} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/40">Trocar</button>
-            </div>
-            <div className="flex h-[30px] min-w-0 items-center gap-2 border-b border-sand/10 px-3">
-              <dt className="w-32 shrink-0 text-sand/55">Catálogo de roupas</dt>
-              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-sand/80">{catalog === null ? '…' : catalog ? `${catalog.toLocaleString('pt-BR')} peças` : 'não montado'}</dd>
-              <button type="button" onClick={() => onOpen('asset-explorer')} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/40">Abrir</button>
-            </div>
-            <div className="flex h-[30px] min-w-0 items-center gap-2 border-b border-sand/10 px-3">
-              <dt className="w-32 shrink-0 text-sand/55">Workspace</dt>
-              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] text-sand/80" title={WORKSPACE_DIR}>{WORKSPACE_DIR}</dd>
-              <button type="button" onClick={() => void api.openWorkspace()} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/40">Abrir</button>
-            </div>
-            <div className="flex h-[30px] min-w-0 items-center gap-2 px-3">
-              <dt className="w-32 shrink-0 text-sand/55">Cloud Vault</dt>
-              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-sand/80">{vaultCount === null ? '…' : `${vaultCount} ${vaultCount === 1 ? 'item' : 'itens'} neste PC`}</dd>
-              <button type="button" onClick={() => onOpen('vault')} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/40">Abrir</button>
-            </div>
-          </dl>
-          <h2 id="hub-recent" className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/50">Projetos recentes</h2>
+          <div className="mb-3 flex h-9 items-center justify-between gap-2 border border-sand/10 bg-ink-900 px-3 text-xs">
+            <span className="text-sand/55">Licença</span>
+            <span className="flex items-center gap-2">
+              {me ? <Badge tone={me.plan === 'free' ? 'muted' : 'wine'}>{me.plan}</Badge> : null}
+              {me?.plan === 'free' ? <Button onClick={onLicenses}>Ativar licença</Button> : null}
+            </span>
+          </div>
+          <h2 id="hub-recent" className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Projetos recentes</h2>
           <div className="flex flex-col border border-sand/10">
             {recent.length === 0 ? (
-              <p className="px-3 py-6 text-xs text-sand/40">Nenhum projeto ainda. Salve um projeto no Gun Animator (Ctrl+S) e ele aparece aqui.</p>
+              <p className="px-3 py-6 text-xs text-sand/35">Nenhum projeto ainda. Salve um projeto no Gun Animator (Ctrl+S) e ele aparece aqui.</p>
             ) : recent.map((r) => (
               <div key={r.id} className="group flex items-center gap-3 border-b border-sand/10 px-3 py-2 last:border-0 hover:bg-sand/[0.03]">
                 <span aria-hidden="true" className="size-1.5 bg-wine" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-mono text-xs text-sand">{r.name}</span>
-                  <span className="text-[11px] text-sand/40">{r.tool === 'animator' ? 'Gun Animator' : 'Cloth Studio'} · {when(r.savedAt)}</span>
+                  <span className="text-[11px] text-sand/35">{r.tool === 'animator' ? 'Gun Animator' : 'Cloth Studio'} · {when(r.savedAt)}</span>
                 </div>
-                <button type="button" onClick={() => openRecent(r)} className="h-7 border border-sand/20 px-2.5 text-[11px] text-sand hover:border-wine hover:bg-wine/20">Abrir</button>
+                <button type="button" onClick={() => openRecent(r)} className="h-7 border border-sand/20 px-2.5 text-[11px] text-sand hover:border-wine hover:bg-wine/[0.18]">Abrir</button>
                 <button
                   type="button"
                   aria-label={`Tirar ${r.name} da lista`}
                   onClick={() => { removeRecent(r.id); setRecent(listRecent()) }}
-                  className="h-7 px-1.5 text-[11px] text-sand/30 opacity-0 hover:text-sand group-hover:opacity-100 focus:opacity-100"
+                  className="h-7 px-1.5 text-[11px] text-sand/35 opacity-0 hover:text-sand group-hover:opacity-100 focus:opacity-100"
                 >
                   tirar
                 </button>
               </div>
             ))}
           </div>
+          <h2 className="mt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Ambiente</h2>
+          <dl className="flex flex-col border border-sand/10 text-xs">
+            <div className="flex h-[30px] min-w-0 items-center gap-2 border-b border-sand/10 px-3">
+              <dt className="w-32 shrink-0 text-sand/55">Pasta do GTA V</dt>
+              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] text-sand/75" title={gta || undefined}>{gta || 'não configurada'}</dd>
+              <button type="button" onClick={() => void api.explorer.pickFolder('Pasta do GTA V').then((p) => { if (p) saveGta(p) })} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/[0.38]">Trocar</button>
+            </div>
+            <div className="flex h-[30px] min-w-0 items-center gap-2 border-b border-sand/10 px-3">
+              <dt className="w-32 shrink-0 text-sand/55">Catálogo de roupas</dt>
+              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-sand/75">{catalog === null ? '…' : catalog ? `${catalog.toLocaleString('pt-BR')} peças` : 'não montado'}</dd>
+              <button type="button" onClick={() => onOpen('asset-explorer')} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/[0.38]">Abrir</button>
+            </div>
+            <div className="flex h-[30px] min-w-0 items-center gap-2 border-b border-sand/10 px-3">
+              <dt className="w-32 shrink-0 text-sand/55">Workspace</dt>
+              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] text-sand/75" title={WORKSPACE_DIR}>{WORKSPACE_DIR}</dd>
+              <button type="button" onClick={() => void api.openWorkspace()} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/[0.38]">Abrir</button>
+            </div>
+            <div className="flex h-[30px] min-w-0 items-center gap-2 px-3">
+              <dt className="w-32 shrink-0 text-sand/55">Cloud Vault</dt>
+              <dd className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-sand/75">{vaultCount === null ? '…' : `${vaultCount} ${vaultCount === 1 ? 'item' : 'itens'} neste PC`}</dd>
+              <button type="button" onClick={() => onOpen('vault')} className="h-6 shrink-0 whitespace-nowrap rounded-[2px] border border-sand/20 px-2 text-[11px] text-sand/75 hover:border-sand/[0.38]">Abrir</button>
+            </div>
+          </dl>
         </section>
       </div>
 
-      <footer aria-label="Status do ambiente" className="-mx-4 -mb-4 mt-auto flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-sand/10 bg-[#070707] px-4 py-1.5 font-mono text-[11px] text-sand/50">
+      <footer aria-label="Status do ambiente" className="-mx-4 -mb-4 mt-auto flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-sand/10 bg-ink-900 px-4 py-1.5 font-mono text-[11px] text-sand/55">
         <span className="flex items-center gap-2">
           <span aria-hidden="true" className={`size-1.5 ${gta ? 'bg-sand/70' : 'bg-wine'}`} />
           GTA V:
@@ -193,22 +199,22 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
                 name="gta"
                 defaultValue={gta}
                 autoFocus
-                placeholder="C:\Program Files\Rockstar Games\Grand Theft Auto V"
+                placeholder="Cole o caminho da pasta do GTA V"
                 aria-label="Pasta do GTA V"
                 className="h-5 w-80 border border-sand/20 bg-black px-1.5 text-[11px] text-sand outline-none focus:border-wine"
               />
               <button type="submit" className="text-sand hover:text-sand">ok</button>
-              <button type="button" onClick={() => setEditingGta(false)} className="text-sand/40 hover:text-sand">cancelar</button>
+              <button type="button" onClick={() => setEditingGta(false)} className="text-sand/35 hover:text-sand">cancelar</button>
             </form>
           ) : (
-            <button type="button" onClick={() => void api.explorer.pickFolder('Pasta do GTA V').then((p) => { if (p) saveGta(p) }).catch(() => setEditingGta(true))} className="text-sand/80 underline-offset-2 hover:underline">
+            <button type="button" onClick={() => void api.explorer.pickFolder('Pasta do GTA V').then((p) => { if (p) saveGta(p) }).catch(() => setEditingGta(true))} className="text-sand/75 underline-offset-2 hover:underline">
               {gta ? gta : 'não configurado'}
             </button>
           )}
           {gta && !looksLikeGtaPath(gta) ? <span className="text-champagne">caminho estranho</span> : null}
         </span>
-        <span>Workspace: <span className="text-sand/80">{WORKSPACE_DIR}</span></span>
-        <span className="flex items-center gap-2"><span aria-hidden="true" className="size-1.5 bg-sand/20" />Cloud Vault: <span className="text-sand/80">local neste PC</span></span>
+        <span>Workspace: <span className="text-sand/75">{WORKSPACE_DIR}</span></span>
+        <span className="flex items-center gap-2"><span aria-hidden="true" className="size-1.5 bg-sand/20" />Cloud Vault: <span className="text-sand/75">local neste PC</span></span>
         {me ? <span className="ml-auto">{me.device.name || 'este PC'}</span> : null}
       </footer>
     </div>

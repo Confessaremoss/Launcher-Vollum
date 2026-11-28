@@ -142,24 +142,24 @@ export function AssetExplorerModule() {
 
   return (
     <div className="flex h-full min-w-0 flex-col">
-      <header className="flex h-10 shrink-0 items-center gap-3 border-b border-sand/10 px-3">
+      <header className="flex h-11 shrink-0 items-center gap-3 border-b border-sand/10 px-3">
         <span className="whitespace-nowrap text-[13px] font-semibold text-sand">VELLUM Explorer</span>
-        <span className="hidden truncate font-mono text-[11px] text-sand/40 md:inline">roupas nativas do GTA V</span>
+        <span className="hidden truncate font-mono text-[11px] text-sand/35 md:inline">roupas nativas do GTA V</span>
       </header>
       {progress ? (
         <div role="status" className="border-b border-sand/10 px-3 py-2 text-xs text-sand">
           <div className="flex items-center gap-3">
             <span className="min-w-0 flex-1 truncate">Indexando {progress.step} ({Math.min(progress.done + 1, progress.total)}/{progress.total})</span>
-            <span className="shrink-0 font-mono text-sand/50">{progress.found.toLocaleString('pt-BR')} arquivos de roupa</span>
+            <span className="shrink-0 font-mono text-sand/55">{progress.found.toLocaleString('pt-BR')} arquivos de roupa</span>
           </div>
           <div className="mt-1.5 h-px w-full bg-sand/10"><div className="h-px bg-wine transition-[width]" style={{ width: `${pct}%` }} /></div>
         </div>
       ) : null}
-      {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/40 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
+      {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
       {errors.length ? (
         <details className="border-b border-sand/10 px-3 py-1.5 text-xs text-champagne">
           <summary className="cursor-pointer">{errors.length} archive(s) com erro</summary>
-          <ul className="mt-1 max-h-32 overflow-y-auto font-mono text-[10.5px] text-sand/60">{errors.map((e) => <li key={e} className="break-all">{e}</li>)}</ul>
+          <ul className="mt-1 max-h-32 overflow-y-auto font-mono text-[10.5px] text-sand/55">{errors.map((e) => <li key={e} className="break-all">{e}</li>)}</ul>
         </details>
       ) : null}
       <div className="flex min-h-0 flex-1">
@@ -168,7 +168,7 @@ export function AssetExplorerModule() {
           <Gallery version={version} activeKeys={new Set(worn.map((w) => w.item.ydd.path))} onPick={(i, ctrl) => void pick(i, ctrl)}
             footer={(
               <div className="flex flex-col gap-1.5 border-t border-sand/10 p-2">
-                <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-sand/45">
+                <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">
                   <span>Personagem</span><span className="normal-case tracking-normal text-sand/35">Ctrl + clique para combinar peças</span>
                 </p>
                 {worn.length ? (
@@ -176,7 +176,7 @@ export function AssetExplorerModule() {
                     {worn.map((w) => (
                       <li key={w.item.ydd.path}>
                         <button type="button" onClick={() => setWorn((x) => x.filter((y) => y !== w))} title="Tirar do personagem"
-                          className="h-6 whitespace-nowrap border border-sand/15 px-1.5 font-mono text-[10.5px] text-sand/70 hover:border-wine hover:text-sand">
+                          className="h-6 whitespace-nowrap border border-sand/10 px-1.5 font-mono text-[10.5px] text-sand/75 hover:border-wine hover:text-sand">
                           {w.item.slot}_{pad3(w.item.drawable)} ×
                         </button>
                       </li>
@@ -184,7 +184,7 @@ export function AssetExplorerModule() {
                   </ul>
                 ) : null}
                 <button type="button" onClick={() => void importDump()} disabled={running} className={btn}>Importar pasta de roupas</button>
-                <button type="button" onClick={() => void scan()} disabled={running} className={`${btn} border-wine bg-wine font-medium hover:bg-[#99002a]`}>Biblioteca original do GTA V</button>
+                <button type="button" onClick={() => void scan()} disabled={running} className={`${btn} border-wine bg-wine font-medium hover:bg-wine-hover`}>Biblioteca original do GTA V</button>
               </div>
             )} />
         </aside>
@@ -196,22 +196,22 @@ export function AssetExplorerModule() {
           <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
           {current ? (
             <>
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/45">Peça</p>
+              <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">Peça</p>
               <p className="truncate font-mono text-sm text-sand" title={current.item.ydd.name}>{current.item.slot}_{pad3(current.item.drawable)}</p>
-              <p className="truncate text-sand/50">{SLOT_LABEL[current.item.slot as Slot]} · {current.item.gender === 'mp_m_freemode_01' ? 'Masculino' : 'Feminino'} · {current.item.pack === current.item.gender ? 'base' : current.item.pack}</p>
-              <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/45">Variações</p>
+              <p className="truncate text-sand/55">{SLOT_LABEL[current.item.slot as Slot]} · {current.item.gender === 'mp_m_freemode_01' ? 'Masculino' : 'Feminino'} · {current.item.pack === current.item.gender ? 'base' : current.item.pack}</p>
+              <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">Variações</p>
               <div className="grid grid-cols-6 gap-1">
                 {current.item.ytds.map((t, i) => (
                   <button key={t.path} type="button" title={t.name} onClick={() => void chooseVariation(i)}
-                    className={`h-7 border font-mono text-xs uppercase ${current.tex === i ? 'border-wine bg-wine text-sand' : 'border-sand/15 text-sand/70 hover:border-sand/40'}`}>
+                    className={`h-7 border font-mono text-xs uppercase ${current.tex === i ? 'border-wine bg-wine text-sand' : 'border-sand/10 text-sand/75 hover:border-sand/[0.38]'}`}>
                     {String.fromCharCode(97 + i)}
                   </button>
                 ))}
               </div>
-              {texList[0] ? <p className="truncate font-mono text-[10.5px] text-sand/45" title={texList[0].name}>{texList[0].name} · {texList[0].width}×{texList[0].height} · {texList[0].format}</p> : null}
+              {texList[0] ? <p className="truncate font-mono text-[10.5px] text-sand/55" title={texList[0].name}>{texList[0].name} · {texList[0].width}×{texList[0].height} · {texList[0].format}</p> : null}
               <div className="mt-auto flex flex-col gap-1.5 pt-3">
                 <button type="button" onClick={() => void sendToStudio()} className={btn}>Enviar ao Cloth Studio</button>
-                <button type="button" onClick={() => void exportPiece()} className={`${btn} border-wine bg-wine hover:bg-[#99002a]`}>Exportar (.ydd/.ytd, .obj, UV)</button>
+                <button type="button" onClick={() => void exportPiece()} className={`${btn} border-wine bg-wine hover:bg-wine-hover`}>Exportar (.ydd/.ytd, .obj, UV)</button>
               </div>
             </>
           ) : <p className="text-sand/35">Clique numa roupa da galeria.</p>}

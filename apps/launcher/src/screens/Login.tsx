@@ -86,16 +86,16 @@ export function Login({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="relative grid h-full place-items-center overflow-hidden bg-black px-4">
+    <div className="relative bg-black grid h-full place-items-center overflow-hidden px-4">
       <StudioBackdrop />
-      <div className="relative flex w-full max-w-[27rem] flex-col gap-6">
+      <div className="relative flex w-[min(440px,92%)] flex-col gap-6">
         <div className="flex flex-col items-center gap-5">
           <VellumLogo className="h-16 w-auto" />
           <Wordmark size="lg" sub="FiveM 3D & Asset Suite" />
           <span aria-hidden="true" className="h-px bg-sand/10" />
         </div>
-        <Card className="flex flex-col gap-5 border-sand/15 bg-[#070707] p-6">
-          <h1 className="text-base font-medium text-sand">Entrar no VELLUM</h1>
+        <Card className="flex flex-col gap-5 border-sand/10 bg-ink-900 p-6">
+          <h1 className="text-sm font-semibold text-sand">Entrar no VELLUM</h1>
           {!pending ? (
             <>
               <p className="text-sm text-silver/70">
