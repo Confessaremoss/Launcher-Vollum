@@ -28,6 +28,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.29.0', notes: ['Nova aba Tatuagens: Criador de Tatuagens com manequins intactos, clique no corpo e pacote FiveM (.ytd DXT5, PedDecorationCollection, fxmanifest e configs qb/esx/rcore/illenium)', 'Handling: física refeita (aderência por deriva, câmbio com corte, transferência de peso) e câmeras C: perseguição, capô, lateral, livre', 'Pista com faixas, marcas 0/100/200/400 m e slalom'] },
   { version: '0.28.0', notes: ['Manequim masculino usado 100% intacto (sem cortes nem preenchimento)', '.ytd: só as texturas trocadas são regravadas, com mipmaps e DXT1/DXT5/BC7; as outras mantêm os bytes originais', 'Nova aba Handling em Carros: editor + pista de testes com telemetria e testes automáticos'] },
   { version: '0.27.0', notes: ['Manequim masculino oficial (OBJ com cabeça, sem short, quadril liso)', 'Blindagem de 1 a 128 tiros por vidro com script FiveM no pacote', 'Aba Handling: editar handling.meta, presets, km/h, copiar XML e pacote FiveM'] },
   { version: '0.26.0', notes: ['Vehicle Editor grava o .yft: remover logos/peças em todos os LODs e blindar vidros (IDs 120/122/123)', 'Isolar, focar (F) e marcar no 3D; checklist de exportação', 'Texture Studio com UV1 (livery) e UV0, template UV 2048x2048'] },
