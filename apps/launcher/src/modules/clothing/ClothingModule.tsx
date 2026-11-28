@@ -102,6 +102,20 @@ export function ClothingModule() {
     update((p) => { const i = p.pieces.findIndex((x) => x.id === sel.id); const list = [...p.pieces]; list.splice(i + 1, 0, copy); return { ...p, pieces: list } })
     setSelId(copy.id)
   }
+  const moveVariation = (dir: -1 | 1) => {
+    if (!sel) return
+    const j = texIndex + dir
+    setPiece(sel.id, (p) => {
+      const list = [...p.textures]
+      const a = list[texIndex]
+      const b = list[j]
+      if (!a || !b) return p
+      list[texIndex] = b
+      list[j] = a
+      return { ...p, textures: list }
+    })
+    setTexIndex(j)
+  }
   const duplicateVariation = () => {
     if (!sel || !tex) return
     setPiece(sel.id, (p) => { const list = [...p.textures]; list.splice(texIndex + 1, 0, { ...tex, id: newId() }); return { ...p, textures: list } })
@@ -288,7 +302,8 @@ export function ClothingModule() {
 
       <div className="flex min-h-0 flex-1">
         <aside onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addFiles(e.dataTransfer.files) }}
-          className="flex w-[clamp(17rem,27vw,22rem)] shrink-0 flex-col border-r border-sand/10 bg-[#070707]">
+          className="flex w-[clamp(17rem,27vw,22rem)] shrink-0 flex-col border-r border-sand/10 bg-ink-900">
+          <p className="flex h-7 shrink-0 items-center whitespace-nowrap border-b border-sand/10 px-3 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">1 · Escolher peça</p>
           <div className="grid grid-cols-2 border-b border-sand/10" role="tablist">
             {([['project', 'Projeto'], ['library', 'Biblioteca GTA V']] as const).map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={left === k} onClick={() => setLeft(k)} className={`h-9 whitespace-nowrap text-xs ${left === k ? 'border-b-2 border-wine text-sand' : 'text-sand/50 hover:text-sand'}`}>{l}</button>
@@ -336,13 +351,14 @@ export function ClothingModule() {
           onPieceRoot={(r) => { pieceRoot.current = r; setRootVersion((v) => v + 1) }}
           toolbarExtra={<button type="button" aria-pressed={uvOpen} onClick={() => setUvOpen((u) => !u)} className={`${btn} ${uvOpen ? 'border-wine bg-wine/40' : ''}`}>Editar UV</button>}
           overlay={uvOpen ? (
-            <div className="absolute inset-y-0 left-0 flex w-1/2 flex-col border-r border-sand/15 bg-[#070707]/95">
+            <div className="absolute inset-y-0 left-0 flex w-1/2 flex-col border-r border-sand/15 bg-ink-900/95">
               <p className="flex h-7 shrink-0 items-center px-2 font-mono text-[10.5px] text-sand/45">UV map {face !== null ? `· face ${face}` : '· clique numa face no 3D'}</p>
               <div className="grid min-h-0 flex-1 place-items-center p-2"><canvas ref={uvCanvas} width={1024} height={1024} className="aspect-square max-h-full max-w-full border border-sand/10 bg-black" aria-label="Mapa UV" /></div>
             </div>
           ) : watching ? <span className="absolute right-3 top-10 flex items-center gap-1.5 border border-wine bg-black/85 px-2 py-1 text-[11px] text-sand"><span aria-hidden="true" className="size-1.5 bg-wine" />live-sync com o editor</span> : null} />
 
-        <aside className="flex w-[clamp(15rem,23vw,19rem)] shrink-0 flex-col border-l border-sand/10 bg-[#070707] text-xs">
+        <aside className="flex w-[clamp(15rem,23vw,19rem)] shrink-0 flex-col border-l border-sand/10 bg-ink-900 text-xs max-[1240px]:w-[260px]">
+          <p className="flex h-7 shrink-0 items-center whitespace-nowrap border-b border-sand/10 px-3 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">3 · Peça · Variações · Exportar</p>
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
             <p className={head}>Projeto ({project.pieces.length})</p>
             {sel ? (
@@ -368,6 +384,8 @@ export function ClothingModule() {
                   </label>
                 </div>
                 <div className="flex gap-1">
+                  <button type="button" className={btn} disabled={texIndex === 0} onClick={() => moveVariation(-1)} title="Mover para a esquerda (a ordem vira a, b, c)" aria-label="Mover variação para a esquerda">‹</button>
+                  <button type="button" className={btn} disabled={!sel.textures[texIndex + 1]} onClick={() => moveVariation(1)} title="Mover para a direita" aria-label="Mover variação para a direita">›</button>
                   <button type="button" className={`${btn} flex-1`} disabled={!tex} onClick={duplicateVariation}>Duplicar</button>
                   <button type="button" className={`${btn} flex-1`} disabled={!tex} onClick={() => { setPiece(sel.id, (p) => ({ ...p, textures: p.textures.filter((_, i) => i !== texIndex) })); setTexIndex((k) => Math.max(0, k - 1)) }}>Excluir</button>
                 </div>

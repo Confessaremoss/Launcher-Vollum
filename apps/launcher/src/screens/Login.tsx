@@ -95,6 +95,7 @@ export function Login({ onDone }: { onDone: () => void }) {
           <span aria-hidden="true" className="h-px bg-sand/10" />
         </div>
         <Card className="flex flex-col gap-5 border-sand/15 bg-[#070707] p-6">
+          <h1 className="text-base font-medium text-sand">Entrar no VELLUM</h1>
           {!pending ? (
             <>
               <p className="text-sm text-silver/70">

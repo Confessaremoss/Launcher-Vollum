@@ -20,7 +20,7 @@ export function WeaponsModule({ active, onSelect }: {
             type="button"
             aria-pressed={active === tool}
             onClick={() => onSelect(tool)}
-            className={`rounded-md px-3 py-1.5 text-xs transition-colors ${active === tool ? 'bg-wine/25 text-sand' : 'text-ink/60 hover:bg-sand/5 hover:text-sand'}`}
+            className={`rounded-[2px] px-3 py-1.5 text-xs transition-colors ${active === tool ? 'bg-wine/25 text-sand' : 'text-ink/60 hover:bg-sand/5 hover:text-sand'}`}
           >
             {label}
           </button>

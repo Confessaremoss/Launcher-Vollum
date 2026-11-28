@@ -92,5 +92,6 @@ export const api = {
     ymt: async (dlc: string, components: Array<{ comp: number; drawables: Array<{ textures: number }> }>) =>
       new Uint8Array(await invoke<ArrayBuffer>('cw_ymt', { dlc, components })),
   },
+  openWorkspace: () => invoke<string>('open_workspace'),
   logout: () => invoke<void>('logout'),
 }

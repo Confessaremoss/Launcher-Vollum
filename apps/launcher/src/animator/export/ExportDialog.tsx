@@ -90,7 +90,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/80" role="dialog" aria-modal="true" aria-label="Exportar arma">
-      <div className="relative w-[34rem] overflow-hidden rounded-sm border border-sand/15 border-t-2 border-t-wine bg-[#070707] p-6">
+      <div className="relative w-[34rem] overflow-hidden rounded-[2px] border border-sand/15 border-t-2 border-t-wine bg-[#070707] p-6">
         <div className="relative flex flex-col gap-5">
           <div>
             <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.24em] text-sand/60"><span aria-hidden="true" className="h-px w-6 bg-wine" />Exportar arma</p>
@@ -98,7 +98,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
             <p className="font-mono text-xs text-ink/50">{code} · resource {resourceName(code)} · modelo {m}</p>
           </div>
 
-          <div className="flex flex-col gap-2 rounded-lg border border-sand/10 p-4">
+          <div className="flex flex-col gap-2 rounded-none border border-sand/10 p-4">
             <p className="text-sm text-ink/75">Arquivos do modelo exportados pelo <span className="text-sand">Sollumz</span> (Blender → .ydr e .ytd). O VELLUM renomeia para o nome da arma.</p>
             {[[`${m}.ydr`, 'Modelo (.ydr)'], [`${m}.ytd`, 'Texturas (.ytd)'], [`${m}_hi.ydr`, 'Modelo alta definição (opcional)']].map(([n, l]) => (
               <div key={n} className="flex items-center justify-between text-sm">
@@ -106,7 +106,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
                 <span className={`font-mono text-xs ${has(n!) ? 'text-sand' : 'text-ink/35'}`}>{has(n!) ? '✓ ' + n : 'faltando'}</span>
               </div>
             ))}
-            <label className="mt-1 inline-flex h-8 w-fit cursor-pointer items-center rounded-md border border-sand/20 px-3 text-xs font-medium text-sand hover:border-sand/50">
+            <label className="mt-1 inline-flex h-8 w-fit cursor-pointer items-center rounded-[2px] border border-sand/20 px-3 text-xs font-medium text-sand hover:border-sand/50">
               Escolher .ydr / .ytd
               <input type="file" multiple accept=".ydr,.ytd" className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = '' }} />
             </label>
@@ -121,7 +121,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
           </ul>
 
           {done ? (
-            <p className="rounded-md border border-wine bg-wine/15 px-3 py-2 text-sm text-sand">Pronto! Salvo em <span className="break-all font-mono text-xs">{done}</span>. Extraia e coloque a pasta em resources/.</p>
+            <p className="rounded-[2px] border border-wine bg-wine/15 px-3 py-2 text-sm text-sand">Pronto! Salvo em <span className="break-all font-mono text-xs">{done}</span>. Extraia e coloque a pasta em resources/.</p>
           ) : null}
           {error ? <p role="alert" className="text-sm text-sand">{error}</p> : null}
 

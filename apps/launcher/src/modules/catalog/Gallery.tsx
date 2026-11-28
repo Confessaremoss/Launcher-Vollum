@@ -32,7 +32,7 @@ function Card({ item, active, onPick }: { item: CatalogEntry; active: boolean; o
   const male = item.gender === 'mp_m_freemode_01'
   return (
     <button ref={ref} type="button" onClick={(e) => onPick(e.ctrlKey || e.metaKey)} title={`${item.pack}/${item.ydd.name}${item.ytds.length ? ` · ${item.ytds.length} textura(s)` : ''}`}
-      className={`relative aspect-square min-w-0 border bg-[#0b0b0b] ${active ? 'border-wine' : 'border-sand/10 hover:border-sand/35'}`}>
+      className={`relative aspect-square min-w-0 border bg-vp ${active ? 'border-wine' : 'border-sand/10 hover:border-sand/35'}`}>
       {url ? <img src={url} alt="" className="absolute inset-0 h-full w-full object-contain p-1.5" draggable={false} /> : <span aria-hidden="true" className="absolute inset-0 m-auto h-px w-6 bg-sand/15" />}
       <span className="absolute right-1 top-1 border border-sand/20 bg-black/70 px-1 font-mono text-[9px] leading-[14px] text-sand/70">{male ? 'M' : 'F'}</span>
       <span className="absolute bottom-1 left-1 bg-black/70 px-1 font-mono text-[10px] text-sand">#{pad3(item.drawable)}</span>

@@ -18,6 +18,11 @@
 @theme {
   --color-sand: #ECD3B5;
   --color-ink: #E9E9E9;
+  /* superfícies (60% preto) */
+  --color-ink-900: #070707; /* painéis laterais e inspetores */
+  --color-ink-800: #08080B; /* barras do viewport, inputs, poços */
+  --color-vp: #161616;      /* fundo do viewport 3D: peça escura não some no preto */
+  --color-wine-hover: #99002A;
   --font-sans: 'Segoe UI Variable Display', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
 }
@@ -26,7 +31,10 @@
   ::selection { background: var(--color-wine); color: var(--color-sand); }
   :focus-visible { outline: 2px solid var(--color-sand); outline-offset: 2px; }
   ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-thumb { background: rgb(236 211 181 / 0.18); border-radius: 2px; }
+  ::-webkit-scrollbar-thumb { background: rgb(236 211 181 / 0.18); border-radius: 0; }
+  /* Números alinhados em contadores, quadros, resoluções e XYZ. */
+  input[type='number'], .font-mono, kbd { font-variant-numeric: tabular-nums; }
+  kbd { white-space: nowrap; }
 }
 @utility grain {
   background-image: radial-gradient(rgb(236 211 181 / 0.05) 1px, transparent 1px);

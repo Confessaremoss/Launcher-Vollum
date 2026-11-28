@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { animationsMeta, archetypesMeta, clientLua, fxmanifest, readme, weaponCode, weaponsMeta } from '../animator/export/resource'
 import { projectStore } from '../animator/store'
 import { Badge, Card, Title } from '../ui'
+import { api } from '../api'
 
 /** Meta & Inventory: os arquivos gerados a partir da arma aberta no Gun Animator, para conferir e copiar. */
 export function MetaInventory({ onAnimator }: { onAnimator: () => void }) {
@@ -30,7 +31,7 @@ export function MetaInventory({ onAnimator }: { onAnimator: () => void }) {
         <nav className="flex flex-col border-b border-sand/10 p-2 md:border-b-0 md:border-r">
           {files.map(([n], i) => (
             <button key={n} type="button" onClick={() => { setActive(i); setCopied(false) }}
-              className={`rounded-md px-3 py-2 text-left font-mono text-xs ${i === active ? 'bg-wine/25 text-sand' : 'text-ink/60 hover:text-sand'}`}>
+              className={`h-[30px] truncate px-3 text-left font-mono text-xs ${i === active ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#800020]' : 'text-sand/55 hover:text-sand'}`}>
               {n}
             </button>
           ))}
@@ -38,8 +39,12 @@ export function MetaInventory({ onAnimator }: { onAnimator: () => void }) {
         <div className="flex min-w-0 flex-col">
           <div className="flex items-center justify-between border-b border-sand/10 px-4 py-2">
             <Badge tone="muted">{file[0]}</Badge>
-            <button type="button" onClick={() => { void navigator.clipboard.writeText(file[1]); setCopied(true) }}
-              className="font-mono text-[11px] uppercase tracking-[0.14em] text-sand hover:underline">{copied ? 'Copiado ✓' : 'Copiar'}</button>
+            <span className="flex shrink-0 gap-1.5">
+              <button type="button" onClick={() => { void navigator.clipboard.writeText(file[1]); setCopied(true) }}
+                className="h-7 whitespace-nowrap rounded-[2px] border border-sand/20 px-2.5 text-xs text-sand/75 hover:border-sand/40">{copied ? 'Copiado' : 'Copiar'}</button>
+              <button type="button" onClick={() => void api.openWorkspace()}
+                className="h-7 whitespace-nowrap rounded-[2px] border border-sand/20 px-2.5 text-xs text-sand/75 hover:border-sand/40">Mostrar na pasta</button>
+            </span>
           </div>
           <pre className="max-h-[60vh] overflow-auto p-4 font-mono text-[11.5px] leading-relaxed text-ink/80 select-text">{file[1]}</pre>
         </div>

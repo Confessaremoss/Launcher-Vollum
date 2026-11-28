@@ -130,8 +130,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete launcher-teste --yes --cleanup-tag || true
+          git push origin :refs/tags/launcher-teste || true
           gh release create launcher-teste --prerelease --target "$GITHUB_SHA" \
             --title "VELLUM Launcher (build de teste)" \
             --notes "Build automático do commit $GITHUB_SHA. Aponta para o staging: API no Supabase e site em launcher-vollum.vercel.app." \
             apps/launcher/src-tauri/target/release/bundle/msi/*.msi \
             apps/launcher/src-tauri/target/release/bundle/nsis/*.exe
+          # O gh sobe os arquivos num rascunho e publica no fim; se ficar rascunho o link dá 404.
+          gh release edit launcher-teste --draft=false --prerelease || true
+          sleep 5
+          draft=$(gh release view launcher-teste --json isDraft -q .isDraft)
+          if [ "$draft" != "false" ]; then
+            echo "::error::A release launcher-teste ficou como rascunho (link 404)."
+            exit 1
+          fi
+          exe=$(basename apps/launcher/src-tauri/target/release/bundle/nsis/*.exe)
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/launcher-teste/${exe}"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -L -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+            "$(gh release view launcher-teste --json assets -q ".assets[] | select(.name==\"$exe\") | .apiUrl")")
+          echo "Instalador: $url (download via API: $code)"
+          [ "$code" = "200" ] || echo "::warning::Conferência do download retornou $code."
