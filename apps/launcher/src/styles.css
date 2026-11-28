@@ -6,7 +6,7 @@
   body {
     margin: 0;
     background: var(--color-black);
-    color: var(--color-silver);
+    color: rgb(236 211 181 / 0.75);
     font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
     user-select: none;
@@ -68,3 +68,14 @@
   .vl-splash-logo, .vl-splash-letter, .vl-splash-line, .vl-splash-sub, .vl-splash-glow, .vl-rise { animation: none !important; opacity: 1 !important; }
 }
 
+
+/* Slider do design system: trilho 1px sand/15, preenchimento 2px bordô, polegar 6x12 bege. */
+.vl-range { -webkit-appearance: none; appearance: none; width: 100%; height: 12px; background: transparent; cursor: pointer; }
+.vl-range::-webkit-slider-runnable-track {
+  height: 12px;
+  background:
+    linear-gradient(#800020, #800020) 0 50% / var(--p, 0%) 2px no-repeat,
+    linear-gradient(rgb(236 211 181 / 0.15), rgb(236 211 181 / 0.15)) 0 50% / 100% 1px no-repeat;
+}
+.vl-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 6px; height: 12px; background: #ECD3B5; border: 0; border-radius: 0; }
+.vl-range:focus-visible { outline: 1px solid #ECD3B5; outline-offset: 1px; }

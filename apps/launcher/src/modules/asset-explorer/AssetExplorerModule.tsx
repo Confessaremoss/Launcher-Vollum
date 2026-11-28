@@ -1,6 +1,8 @@
 // VELLUM Explorer: catálogo visual das roupas nativas do GTA V (e dumps) + personagem 3D.
 // Clique veste, Ctrl+clique combina. Leitura dos .rpf pelo sidecar (CodeWalker), uma peça por vez.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { StepHeader } from '../../ui'
+import { Icon } from '../../app/icons'
 import { btn } from '../../app/buttons'
 import type * as THREE from 'three'
 import { listen } from '@tauri-apps/api/event'
@@ -163,59 +165,82 @@ export function AssetExplorerModule() {
         </details>
       ) : null}
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-[clamp(18rem,30vw,24rem)] shrink-0 flex-col border-r border-sand/10 bg-ink-900">
-          <p className="flex h-7 shrink-0 items-center whitespace-nowrap border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">1 · Escolher peça</p>
+        <aside className="flex w-[clamp(316px,23vw,440px)] shrink-0 flex-col border-r border-sand/10 bg-ink-900">
+          <StepHeader n={1} right={<span className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">Galeria</span>}>Escolher peça</StepHeader>
           <Gallery version={version} activeKeys={new Set(worn.map((w) => w.item.ydd.path))} onPick={(i, ctrl) => void pick(i, ctrl)}
             footer={(
               <div className="flex flex-col gap-1.5 border-t border-sand/10 p-2">
-                <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">
-                  <span>Personagem</span><span className="normal-case tracking-normal text-sand/35">Ctrl + clique para combinar peças</span>
+                <p className="flex h-6 items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">
+                  <span className="shrink-0">Personagem</span><span className="truncate normal-case tracking-normal text-sand/35"><kbd className="mr-1 inline-flex h-4 items-center rounded-[2px] border border-sand/20 px-1 font-mono text-[10px] text-sand/75">Ctrl</kbd>+ clique para combinar peças</span>
                 </p>
                 {worn.length ? (
                   <ul className="flex flex-wrap gap-1">
                     {worn.map((w) => (
                       <li key={w.item.ydd.path}>
                         <button type="button" onClick={() => setWorn((x) => x.filter((y) => y !== w))} title="Tirar do personagem"
-                          className="h-6 whitespace-nowrap border border-sand/10 px-1.5 font-mono text-[10px] text-sand/75 hover:border-sand/[0.38] hover:text-sand">
-                          {w.item.slot}_{pad3(w.item.drawable)} ×
+                          className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-800 px-1.5 text-[11px] text-sand/75 hover:border-sand/[0.38] hover:text-sand">
+                          {SLOT_LABEL[w.item.slot as Slot]} <span className="font-mono tabular-nums">#{pad3(w.item.drawable)}</span> <span aria-hidden="true" className="text-sand/35">×</span>
                         </button>
                       </li>
                     ))}
                   </ul>
                 ) : null}
-                <button type="button" onClick={() => void importDump()} disabled={running} className={btn()}>Importar pasta de roupas</button>
-                <button type="button" onClick={() => void scan()} disabled={running} className={`${btn('primary')}`}>Biblioteca original do GTA V</button>
+                <button type="button" onClick={() => void scan()} disabled={running} className={`${btn('accent')} w-full`}>Biblioteca original do GTA V</button>
+                <button type="button" onClick={() => void importDump()} disabled={running} className={`${btn()} w-full`}>Importar pasta de roupas</button>
               </div>
             )} />
         </aside>
 
         <CharacterPreview gender={gender} worn={wornForViewer} setMsg={setMsg} onPieceRoot={(r) => { root.current = r }} />
 
-        <aside className="flex w-[clamp(13rem,20vw,16.25rem)] shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-ink-900 text-xs">
-          <p className="flex h-7 shrink-0 items-center whitespace-nowrap border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">3 · Peça · Variações · Exportar</p>
-          <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
+        <aside className="flex w-[clamp(260px,19vw,340px)] shrink-0 flex-col border-l border-sand/10 bg-ink-900 text-xs max-[1240px]:w-[260px]">
+          <StepHeader n={3}>Peça</StepHeader>
           {current ? (
             <>
-              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Peça</p>
-              <p className="truncate font-mono text-sm text-sand" title={current.item.ydd.name}>{current.item.slot}_{pad3(current.item.drawable)}</p>
-              <p className="truncate text-sand/55">{SLOT_LABEL[current.item.slot as Slot]} · {current.item.gender === 'mp_m_freemode_01' ? 'Masculino' : 'Feminino'} · {current.item.pack === current.item.gender ? 'base' : current.item.pack}</p>
-              <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Variações</p>
-              <div className="grid grid-cols-6 gap-1">
-                {current.item.ytds.map((t, i) => (
-                  <button key={t.path} type="button" title={t.name} onClick={() => void chooseVariation(i)}
-                    className={`h-7 border font-mono text-xs uppercase ${current.tex === i ? 'border-wine bg-wine text-sand' : 'border-sand/10 text-sand/75 hover:border-sand/[0.38]'}`}>
-                    {String.fromCharCode(97 + i)}
-                  </button>
-                ))}
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                <div className="flex flex-col gap-2 p-3">
+                  <p className="truncate font-mono text-sm font-semibold text-sand" title={current.item.ydd.name}>{current.item.ydd.name.replace(/\.ydd$/i, '')}</p>
+                  <dl className="grid grid-cols-[minmax(72px,40%)_minmax(0,1fr)] gap-x-2 gap-y-1.5">
+                    <dt className="text-sand/55">Código</dt><dd className="truncate font-mono tabular-nums text-sand">#{pad3(current.item.drawable)}</dd>
+                    <dt className="text-sand/55">Categoria</dt><dd className="truncate text-sand">{SLOT_LABEL[current.item.slot as Slot]} [{current.item.slot}]</dd>
+                    <dt className="text-sand/55">Gênero</dt><dd className="truncate text-sand">{current.item.gender === 'mp_m_freemode_01' ? 'Masculino' : 'Feminino'}</dd>
+                    <dt className="text-sand/55">Pack</dt><dd className="truncate font-mono text-sand" title={current.item.pack}>{current.item.pack === current.item.gender ? 'base' : current.item.pack}</dd>
+                  </dl>
+                </div>
+                <div className="flex h-7 shrink-0 items-center justify-between border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">
+                  <span>Variações (.ytd)</span><span className="tabular-nums">{current.item.ytds.length}</span>
+                </div>
+                <div className="flex flex-col gap-2 p-3">
+                  {current.item.ytds.length ? (
+                    <div className="flex flex-wrap gap-1">
+                      {current.item.ytds.map((t, i) => (
+                        <button key={t.path} type="button" title={t.name} aria-pressed={current.tex === i} onClick={() => void chooseVariation(i)}
+                          className={`h-7 w-7 shrink-0 rounded-[2px] border font-mono text-xs uppercase transition-colors ${current.tex === i ? 'border-wine bg-wine text-sand' : 'border-sand/20 text-sand/75 hover:border-sand/[0.38] hover:text-sand'}`}>
+                          {String.fromCharCode(65 + i)}
+                        </button>
+                      ))}
+                    </div>
+                  ) : <p className="text-sand/35">Sem .ytd para esta peça.</p>}
+                  {texList[0] ? (
+                    <div className="flex min-w-0 items-center gap-2 rounded-[2px] border border-sand/10 bg-ink-800 p-2">
+                      <span aria-hidden="true" className="h-7 w-7 shrink-0 border border-sand/10 bg-vp" />
+                      <div className="flex min-w-0 flex-col">
+                        <span className="text-[10px] text-sand/55">Textura ativa · {String.fromCharCode(65 + current.tex)}</span>
+                        <span className="truncate font-mono text-[11px] tabular-nums text-sand" title={`${texList[0].name} · ${texList[0].width}×${texList[0].height} · ${texList[0].format}`}>{texList[0].name} · {texList[0].width}×{texList[0].height}</span>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="flex h-7 shrink-0 items-center border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Próximo passo</div>
+                <div className="p-3">
+                  <button type="button" onClick={() => void sendToStudio()} className={`${btn()} w-full`}>Enviar ao Cloth Studio</button>
+                </div>
               </div>
-              {texList[0] ? <p className="truncate font-mono text-[10px] text-sand/55" title={texList[0].name}>{texList[0].name} · {texList[0].width}×{texList[0].height} · {texList[0].format}</p> : null}
-              <div className="mt-auto flex flex-col gap-1.5 pt-3">
-                <button type="button" onClick={() => void sendToStudio()} className={btn()}>Enviar ao Cloth Studio</button>
-                <button type="button" onClick={() => void exportPiece()} className={`${btn('primary')}`}>Exportar (.ydd/.ytd, .obj, UV)</button>
+              <div className="shrink-0 border-t border-sand/10 p-3">
+                <button type="button" onClick={() => void exportPiece()} className={`${btn('primary', 'lg')} w-full`}><Icon name="download" className="h-3.5 w-3.5" />Exportar (.ydd/.ytd, .obj, UV)</button>
               </div>
             </>
-          ) : <p className="text-sand/35">Clique numa roupa da galeria.</p>}
-          </div>
+          ) : <p className="p-3 text-sand/35">Clique numa roupa da galeria.</p>}
         </aside>
       </div>
     </div>

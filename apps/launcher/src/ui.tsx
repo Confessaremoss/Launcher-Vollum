@@ -6,7 +6,49 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 }
 
 export function Title({ children }: { children: ReactNode }) {
-  return <h1 className="text-lg font-semibold tracking-tight text-sand">{children}</h1>
+  return <h1 className="text-sm font-semibold text-sand">{children}</h1>
+}
+
+/** Topo de página (44px). */
+export function PageHeader({ title, meta, right }: { title: string; meta?: ReactNode; right?: ReactNode }) {
+  return (
+    <header className="flex h-11 shrink-0 items-center gap-3 border-b border-sand/10 px-6">
+      <h1 className="shrink-0 whitespace-nowrap text-sm font-semibold text-sand">{title}</h1>
+      {meta ? <span className="min-w-0 truncate font-mono text-[11px] tabular-nums text-sand/55">{meta}</span> : null}
+      {right ? <span className="ml-auto flex shrink-0 items-center gap-2">{right}</span> : null}
+    </header>
+  )
+}
+
+/** Cabeçalho de seção (28px): mono 10px, caixa alta, 0.16em. */
+export function SectionHeader({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-b border-sand/10 px-3">
+      <span className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{children}</span>
+      {right ? <span className="shrink-0 whitespace-nowrap font-mono text-[10px] tabular-nums text-sand/55">{right}</span> : null}
+    </div>
+  )
+}
+
+/** Bloco com cabeçalho de seção: bg-ink-900, borda 1px, sem raio. */
+export function Panel({ title, right, accent, className = '', children }: { title: ReactNode; right?: ReactNode; accent?: boolean; className?: string; children: ReactNode }) {
+  return (
+    <section className={`rounded-none border border-sand/10 bg-ink-900 ${accent ? 'border-l-2 border-l-wine' : ''} ${className}`}>
+      <SectionHeader right={right}>{title}</SectionHeader>
+      {children}
+    </section>
+  )
+}
+
+/** Cabeçalho numerado dos passos (Explorer e Cloth Studio). */
+export function StepHeader({ n, children, right }: { n: number; children: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="flex h-7 shrink-0 items-center gap-2 border-b border-sand/10 px-3">
+      <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[2px] bg-wine font-mono text-[10px] font-medium text-sand">{n}</span>
+      <span className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{children}</span>
+      {right ? <span className="ml-auto shrink-0">{right}</span> : null}
+    </div>
+  )
 }
 
 export function Field({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {

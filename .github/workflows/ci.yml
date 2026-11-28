@@ -131,7 +131,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # Checksums dos dois instaladores, para conferir o download.
-          ( cd apps/launcher/src-tauri/target/release/bundle && sha256sum msi/*.msi nsis/*.exe | sed 's#  [a-z]*/#  #' ) > SHA256SUMS.txt
+          ( cd apps/launcher/src-tauri/target/release/bundle && sha256sum msi/*.msi nsis/*.exe | sed -E 's#^([0-9a-f]+) [ *]?[a-z]+/#\1  #' ) > SHA256SUMS.txt
           cat SHA256SUMS.txt
           gh release delete launcher-teste --yes --cleanup-tag || true
           git push origin :refs/tags/launcher-teste || true

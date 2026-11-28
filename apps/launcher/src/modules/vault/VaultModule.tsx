@@ -1,7 +1,8 @@
 // Meus arquivos (Cloud Vault): importar com nome e descrição, prévia 3D no card, Visualizar em 3D,
 // restaurar para a ferramenta, baixar e excluir. Guardado neste PC (IndexedDB).
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { btn } from '../../app/buttons'
+import { btn, segGroup, segItem } from '../../app/buttons'
+import { Icon } from '../../app/icons'
 import { api } from '../../api'
 import { errorMessage } from '../../messages'
 import { zip } from '../../animator/export/zip'
@@ -25,13 +26,16 @@ function useThumbUrl(thumb?: Uint8Array) {
   return url
 }
 
+const ICON_BY_CAT: Record<string, string> = { armas: 'weapons', roupas: 'clothing', texturas: 'texture', projetos: 'meta' }
+
 function Thumb({ item }: { item: VaultItem }) {
   const url = useThumbUrl(item.thumb)
   return (
-    <div className="relative aspect-[4/3] w-full border border-sand/10 bg-vp">
-      {url ? <img src={url} alt="" className="absolute inset-0 h-full w-full object-contain p-2" /> : (
-        <span className="absolute inset-0 grid place-items-center font-mono text-[11px] uppercase text-sand/35">.{item.type}</span>
+    <div className="relative aspect-[16/9] w-full border-b border-sand/10 bg-vp">
+      {url ? <img src={url} alt="" className="absolute inset-0 h-full w-full object-contain p-3" /> : (
+        <span className="absolute inset-0 grid place-items-center text-sand/35"><Icon name={ICON_BY_CAT[item.category] ?? 'vault'} className="h-8 w-8" /></span>
       )}
+      <span className="absolute left-2 top-2 inline-flex h-4 items-center whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-1.5 font-mono text-[10px] text-sand/75">.{item.type}</span>
     </div>
   )
 }
@@ -74,8 +78,8 @@ function ImportDialog({ file, onClose, onSaved }: { file: File; onClose: () => v
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Importar arquivo">
-      <div className="flex w-full max-w-lg flex-col gap-3 border border-sand/10 border-t-2 border-t-wine bg-ink-900 p-5 text-xs">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label="Importar arquivo">
+      <div className="flex w-[min(520px,90%)] max-h-[90%] flex-col gap-3 overflow-y-auto rounded-none border border-sand/20 bg-ink-900 p-5 text-xs">
         <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Importar para Meus arquivos</p>
         <div className="grid grid-cols-[9rem_1fr] gap-3">
           <div className="relative aspect-square border border-sand/10 bg-vp">
@@ -222,61 +226,68 @@ export function VaultModule({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const total = items.reduce((n, i) => n + i.size, 0)
 
   const actions = (i: VaultItem) => (
-    <span className="flex flex-wrap gap-1">
-      <button type="button" className={`${btn('primary')}`} disabled={!isModel(i.type)} onClick={() => setViewing(i)}>Visualizar</button>
-      <button type="button" className={btn()} onClick={() => void restore(i)} disabled={!['vellum', 'json', 'ydd'].includes(i.type)}>Restaurar</button>
-      <button type="button" className={btn()} onClick={() => void download(i)}>Baixar</button>
-      <button type="button" className={`${btn(confirm === i.id ? 'primary' : 'secondary')}`} onClick={() => void remove(i)} onBlur={() => setConfirm(null)}>{confirm === i.id ? 'Confirmar' : 'Excluir'}</button>
+    <span className="flex min-w-0 items-center gap-1.5">
+      <button type="button" className={`${btn('accent')} min-w-0 flex-1`} disabled={!isModel(i.type)} onClick={() => setViewing(i)}><Icon name="eye" className="h-3.5 w-3.5" />Visualizar</button>
+      <button type="button" className={btn('secondary', 'icon')} title="Restaurar na ferramenta" aria-label="Restaurar" onClick={() => void restore(i)} disabled={!['vellum', 'json', 'ydd'].includes(i.type)}><Icon name="restore" className="h-3.5 w-3.5" /></button>
+      <button type="button" className={btn('secondary', 'icon')} title="Baixar" aria-label="Baixar" onClick={() => void download(i)}><Icon name="download" className="h-3.5 w-3.5" /></button>
+      <button type="button" className={confirm === i.id ? `${btn('primary')}` : btn('secondary', 'icon')} title={confirm === i.id ? 'Clique de novo para excluir' : 'Excluir'} aria-label="Excluir" onClick={() => void remove(i)} onBlur={() => setConfirm(null)}>{confirm === i.id ? 'Confirmar' : <Icon name="trash" className="h-3.5 w-3.5" />}</button>
     </span>
   )
 
   return (
     <div className="flex h-full min-w-0 flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-sand/10 px-3">
-        <span className="whitespace-nowrap text-[13px] font-semibold text-sand">Meus arquivos</span>
-        <span className="flex min-w-0 items-center gap-1.5 truncate font-mono text-[11px] text-sand/55"><span aria-hidden="true" className="size-1.5 shrink-0 bg-sand/40" />neste PC · {items.length} itens · {size(total)}</span>
+      <header className="flex h-11 shrink-0 items-center gap-3 border-b border-sand/10 px-6">
+        <span className="whitespace-nowrap text-sm font-semibold text-sand">Meus arquivos</span>
+        <span className="min-w-0 truncate font-mono text-[11px] tabular-nums text-sand/55">neste PC · {items.length} {items.length === 1 ? 'item' : 'itens'} · {size(total)}</span>
         <label className={`${btn('primary')} ml-auto cursor-pointer`}>
-          Importar arquivo
+          <Icon name="upload" className="h-3.5 w-3.5" />Importar arquivo
           <input type="file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setImporting(f); e.target.value = '' }} />
         </label>
       </header>
       {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
-      <div className="flex flex-wrap items-center gap-1 border-b border-sand/10 px-3 py-2 text-xs">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou descrição" aria-label="Buscar" className="h-7 w-56 max-w-full rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-sand outline-none focus:border-sand" />
-        {CATS.map(([c, l]) => (
-          <button key={c} type="button" onClick={() => setCat(c)} className={`h-7 whitespace-nowrap px-2.5 ${cat === c ? 'bg-wine text-sand' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
-        ))}
-        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Ordenar" className="ml-auto h-7 rounded-[2px] border border-sand/20 bg-ink-800 px-1 text-sand">
+      <div className="flex h-11 shrink-0 items-center gap-2 overflow-hidden border-b border-sand/10 px-6 text-xs">
+        <label className="flex h-7 w-60 min-w-[140px] shrink items-center gap-1.5 rounded-[2px] border border-sand/20 bg-ink-800 px-2 focus-within:border-sand">
+          <Icon name="search" className="h-3.5 w-3.5 text-sand/35" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou descrição…" aria-label="Buscar" className="min-w-0 flex-1 bg-transparent text-sand outline-none placeholder:text-sand/35" />
+        </label>
+        <div className={segGroup} role="group" aria-label="Categoria">
+          {CATS.map(([c, l]) => <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={segItem(cat === c)}>{l}</button>)}
+        </div>
+        <span className="min-w-0 flex-1" />
+        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Ordenar" className="h-7 shrink-0 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-sand">
           <option value="date">Mais recentes</option><option value="size">Maiores</option><option value="name">Nome</option>
         </select>
-        <button type="button" onClick={() => setGrid((g) => !g)} className={btn()}>{grid ? 'Lista' : 'Grade'}</button>
+        <div className={segGroup} role="group" aria-label="Exibição">
+          <button type="button" aria-pressed={grid} title="Grade" aria-label="Grade" onClick={() => setGrid(true)} className={segItem(grid)}><Icon name="grid" className="h-3.5 w-3.5" /></button>
+          <button type="button" aria-pressed={!grid} title="Lista" aria-label="Lista" onClick={() => setGrid(false)} className={segItem(!grid)}><Icon name="list" className="h-3.5 w-3.5" /></button>
+        </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         {shown.length === 0 ? <p className="text-xs text-sand/35">Nada aqui. Use “Importar arquivo” para guardar modelos (.glb, .obj, .fbx, .ydr, .ydd), skins .ytd, projetos ou packs exportados.</p> : null}
         {grid ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3 min-[1241px]:grid-cols-3">
             {shown.map((i) => (
-              <div key={i.id} className="flex min-w-0 flex-col gap-2 rounded-[2px] border border-sand/20 bg-ink-800 p-2.5">
+              <div key={i.id} className="flex min-w-0 flex-col rounded-none border border-sand/10 bg-ink-900 transition-colors duration-150 hover:border-sand/30">
                 <Thumb item={i} />
-                <div className="min-w-0">
-                  <p className="truncate text-sm text-sand" title={i.title ?? i.name}>{i.title ?? i.name}</p>
-                  <p className="line-clamp-2 min-h-[2.4em] break-words text-[11px] text-sand/55">{i.description || <span className="text-sand/35">Sem descrição</span>}</p>
-                  <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-[0.1em] text-sand/35">{i.category} · .{i.type} · {size(i.size)}</p>
+                <div className="flex min-w-0 flex-col gap-1 p-3">
+                  <p className="truncate font-mono text-xs font-semibold text-sand" title={i.title ?? i.name}>{i.title ?? i.name}</p>
+                  <p className="line-clamp-2 min-h-[2.6em] break-words text-[11px] leading-snug text-sand/55">{i.description || <span className="text-sand/35">Sem descrição</span>}</p>
+                  <p className="truncate font-mono text-[10px] tabular-nums text-sand/35">{i.category} · .{i.type} · {size(i.size)}</p>
+                  <div className="mt-1.5">{actions(i)}</div>
                 </div>
-                {actions(i)}
               </div>
             ))}
           </div>
         ) : (
           <ul className="flex flex-col border border-sand/10">
             {shown.map((i) => (
-              <li key={i.id} className="flex min-h-12 items-center gap-3 border-b border-sand/5 px-3 py-1.5 text-xs last:border-0 hover:bg-sand/[0.03]">
+              <li key={i.id} className="flex min-h-12 items-center gap-3 border-b border-sand/10 px-3 py-1.5 text-xs last:border-0 hover:bg-sand/[0.03]">
                 <div className="w-14 shrink-0"><Thumb item={i} /></div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sand">{i.title ?? i.name}</p>
                   <p className="truncate text-[11px] text-sand/55">{i.description || i.name}</p>
                 </div>
-                <span className="hidden w-16 shrink-0 text-right text-sand/35 md:block">{size(i.size)}</span>
+                <span className="hidden w-16 shrink-0 text-right font-mono tabular-nums text-sand/35 md:block">{size(i.size)}</span>
                 {actions(i)}
               </li>
             ))}

@@ -160,7 +160,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
               </div>
             </div>
           ) : null}
-          {msg ? <div role="status" className="absolute inset-x-3 bottom-3 rounded-[2px] border border-wine bg-black/85 px-3 py-2 text-sm text-sand">{msg} <button type="button" className="ml-2 text-sand/55 underline" onClick={() => setMsg(null)}>fechar</button></div> : null}
+          {msg ? <div role="status" className="absolute inset-x-3 bottom-3 rounded-[2px] border border-wine bg-ink-900 px-3 py-2 text-sm text-sand">{msg} <button type="button" className="ml-2 text-sand/55 underline" onClick={() => setMsg(null)}>fechar</button></div> : null}
         </div>
         <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-ink-900">
           {o && selected ? (

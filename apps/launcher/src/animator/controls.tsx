@@ -1,17 +1,19 @@
 // Controles compactos do painel do Gun Animator (estilo do site: preto, bordô e bege).
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 export const SWATCHES = ['#ffffff', '#ECD3B5', '#800020', '#ff2d2d', '#ff8a00', '#ffd400', '#3cff6b', '#00e5ff', '#2f6bff', '#a64dff', '#ff4fd8']
 
 export function Section({ title, hint, children, right }: { title: string; hint?: string; children: ReactNode; right?: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 border-b border-sand/10 px-4 py-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[13px] font-semibold text-sand">{title}</p>
-        {right}
+    <section className="flex flex-col border-b border-sand/10">
+      <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-b border-sand/10 px-3">
+        <p className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55" title={title}>{title}</p>
+        {right ? <span className="shrink-0">{right}</span> : null}
       </div>
-      {hint ? <p className="-mt-1.5 text-xs leading-relaxed text-sand/55">{hint}</p> : null}
-      {children}
+      <div className="flex flex-col gap-2 px-3 py-3">
+        {hint ? <p className="text-xs leading-relaxed text-sand/55">{hint}</p> : null}
+        {children}
+      </div>
     </section>
   )
 }
@@ -23,17 +25,18 @@ export function Label({ children }: { children: ReactNode }) {
 export function Slider({
   label, value, min, max, step = 0.01, unit = '', onChange, hint,
 }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; hint?: string }) {
+  const pct = max > min ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)) : 0
   return (
-    <label className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between">
-        <Label>{label}</Label>
-        <span className="text-xs tabular-nums text-sand">{Number(value.toFixed(3))}{unit}</span>
-      </div>
-      <input
-        type="range" min={min} max={max} step={step} value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="h-1 w-full cursor-pointer appearance-none rounded-full bg-sand/15 accent-wine"
-      />
+    <label className="flex flex-col" title={hint}>
+      <span className="grid h-7 grid-cols-[minmax(72px,38%)_1fr_44px] items-center gap-2">
+        <span className="truncate text-xs text-sand/55">{label}</span>
+        <input
+          type="range" min={min} max={max} step={step} value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="vl-range" style={{ '--p': `${pct}%` } as unknown as CSSProperties}
+        />
+        <span className="truncate text-right font-mono text-xs tabular-nums text-sand">{Number(value.toFixed(3))}{unit}</span>
+      </span>
       {hint ? <span className="text-[10px] text-sand/35">{hint}</span> : null}
     </label>
   )
@@ -84,8 +87,12 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
 
 export function Toggle({ label, value, onChange, disabled }: { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <label className={`flex items-center gap-2 text-xs text-sand/75 ${disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
-      <input type="checkbox" checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-3.5 accent-wine" />
+    <label className={`flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-sand/75 ${disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:text-sand'}`}>
+      <input type="checkbox" role="switch" checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+      {/* Toggle: trilho bordô quando ligado. */}
+      <span aria-hidden="true" className={`relative h-3 w-6 shrink-0 rounded-[2px] border transition-colors duration-150 peer-focus-visible:outline peer-focus-visible:outline-1 peer-focus-visible:outline-sand ${value ? 'border-wine bg-wine' : 'border-sand/20 bg-ink-900'}`}>
+        <span className={`absolute top-[1px] h-2 w-2 bg-sand transition-[left] duration-150 ${value ? 'left-[13px]' : 'left-[1px]'}`} />
+      </span>
       {label}
     </label>
   )
@@ -93,11 +100,11 @@ export function Toggle({ label, value, onChange, disabled }: { label: string; va
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: Array<[T, string]>; onChange: (v: T) => void }) {
   return (
-    <div className="flex gap-1">
+    <div className="inline-flex h-7 shrink-0 overflow-hidden rounded-[2px] border border-sand/20">
       {options.map(([v, l]) => (
         <button
-          key={v} type="button" onClick={() => onChange(v)}
-          className={`h-6 min-w-7 rounded-[2px] px-2 text-[11px] transition ${value === v ? 'bg-wine text-sand' : 'border border-sand/10 text-sand/75 hover:border-sand/[0.38]'}`}
+          key={v} type="button" onClick={() => onChange(v)} aria-pressed={value === v}
+          className={`h-full min-w-7 whitespace-nowrap px-2.5 text-xs transition-colors duration-150 ${value === v ? 'bg-wine/[0.18] text-sand shadow-[inset_0_-1px_0_#800020]' : 'text-sand/55 hover:text-sand'}`}
         >
           {l}
         </button>

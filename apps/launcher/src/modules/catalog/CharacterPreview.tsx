@@ -1,6 +1,6 @@
 // Viewport do personagem: corpo base do GTA (ou manequim) + peças vestidas (Ctrl+clique combina).
 // Barra de estúdio: modo, giro, luz, câmeras, cores, respiração e print PNG sem fundo.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { btn, segGroup, segItem } from '../../app/buttons'
 import type * as THREE from 'three'
 import { api } from '../../api'
@@ -138,7 +138,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
           popover Estúdio; Print à direita. Até 1440px o rótulo do passo some. */}
       <div className="flex h-9 shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap border-b border-sand/10 bg-ink-800 px-2 text-xs text-sand/55">
         <span className="hidden shrink-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55 min-[1441px]:inline-flex">
-          <span className="grid h-4 w-4 place-items-center rounded-[2px] bg-wine text-sand">2</span>Ver no personagem
+          <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[2px] bg-wine font-mono text-[10px] font-medium text-sand">2</span>Ver no personagem
         </span>
         <div className={segGroup} role="group" aria-label="Modo">
           <button type="button" aria-pressed={onBody} onClick={() => setOnBody(true)} className={segItem(onBody)}>No Personagem</button>
@@ -162,7 +162,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
           <div className="absolute right-0 top-8 z-30 flex w-64 flex-col gap-2 border border-sand/10 bg-ink-900 p-3 text-xs text-sand/75">
             <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Estúdio</p>
             <label className="grid grid-cols-[72px_1fr] items-center gap-2">Iluminação
-              <input type="range" min={0.3} max={2.5} step={0.05} value={light} onChange={(e) => setLight(Number(e.target.value))} aria-label="Iluminação" className="w-full accent-wine" />
+              <input type="range" min={0.3} max={2.5} step={0.05} value={light} onChange={(e) => setLight(Number(e.target.value))} aria-label="Iluminação" className="vl-range" style={{ '--p': `${((light - 0.3) / 2.2) * 100}%` } as unknown as CSSProperties} />
             </label>
             <label className="grid grid-cols-[72px_1fr] items-center gap-2" title="Cor do personagem (cabeça, tronco, braços, mãos, pernas e pés)">Cor
               <input type="color" value={mannequin} onChange={(e) => setMannequin(e.target.value)} className="h-6 w-8 cursor-pointer rounded-[2px] border border-sand/20 bg-ink-800" />
@@ -188,7 +188,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
         {noBody && onBody && worn.length ? (
           <p className="absolute left-3 top-3 max-w-sm rounded-[2px] border border-sand/20 bg-ink-800/85 px-3 py-2 text-[11px] text-sand/75">Manequim provisório. Carregue a Biblioteca original do GTA V para usar o corpo real.</p>
         ) : null}
-        {texError && worn.length ? <p className="absolute bottom-3 left-3 max-w-md border border-wine-hover bg-black/85 px-3 py-1.5 text-[11px] text-sand shadow-[inset_2px_0_0_#800020]">Textura não aplicada: {texError}</p> : null}
+        {texError && worn.length ? <p className="absolute bottom-3 left-3 max-w-md border border-wine-hover bg-ink-900 px-3 py-1.5 text-[11px] text-sand shadow-[inset_2px_0_0_#800020]">Textura não aplicada: {texError}</p> : null}
         {overlay}
       </div>
       <p className="truncate border-t border-sand/10 px-3 py-1 text-[10px] text-sand/35">Arrastar gira · scroll zoom · botão do meio move · Shift + meio sobe/desce</p>
