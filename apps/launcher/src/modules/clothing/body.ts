@@ -5,41 +5,71 @@ import { api } from '../../api'
 import { queryCatalog } from '../asset-explorer/catalog'
 import { diffusePng, modelGlb } from './texture'
 import type { Gender, Slot } from './names'
+import { autoArms, glbExtent } from './bodyMath'
+
+export { autoArms, glbExtent }
 
 export type BodyPart = { slot: Slot; glb: ArrayBuffer; png: Uint8Array | null; yUp: boolean }
 
-/** Partes do corpo pelado que formam o manequim. */
-export const BODY_SLOTS: Slot[] = ['head', 'uppr', 'lowr', 'hand', 'feet']
+/** Partes do corpo pelado: cabeça, tronco com braços e mãos (uppr), pernas e pés. */
+export const BODY_SLOTS: Slot[] = ['head', 'uppr', 'lowr', 'feet']
 
-const cache = new Map<Gender, BodyPart[] | null>()
+/** Braços do personagem: qual drawable de uppr usar. */
+export type { Arms } from './bodyMath'
+import type { Arms } from './bodyMath'
+export const ARMS_LABEL: Record<Arms, string> = { auto: 'Auto', full: 'Completo', short: 'Manga Curta', hands: 'Só Mãos' }
+/** Drawables de uppr por estilo (o primeiro que existir no GTA do usuário). */
+const ARMS_DRAWABLE: Record<Exclude<Arms, 'auto'>, number[]> = { full: [15, 0], short: [0, 15], hands: [4, 3, 14, 0] }
 
-export async function loadBody(gender: Gender): Promise<BodyPart[] | null> {
-  if (cache.has(gender)) return cache.get(gender) ?? null
+const cache = new Map<string, BodyPart | null>()
+
+async function loadPart(gender: Gender, slot: Slot, drawables: number[]): Promise<BodyPart | null> {
+  for (const d of drawables) {
+    const key = `${gender}|${slot}|${d}`
+    if (cache.has(key)) {
+      const hit = cache.get(key)
+      if (hit) return hit
+      continue
+    }
+    const page = await queryCatalog(gender, null, `${slot}_${String(d).padStart(3, '0')}`, 0, 20).catch(() => null)
+    const item = page?.items.find((i) => i.slot === slot && i.drawable === d && i.source === 'gta' && i.pack === gender) ?? page?.items.find((i) => i.slot === slot && i.drawable === d)
+    let part: BodyPart | null = null
+    if (item) {
+      try {
+        const ydd = await api.explorer.readFile(item.ydd.path)
+        const ytd = item.ytds[0] ? await api.explorer.readFile(item.ytds[0].path) : undefined
+        const { glb, yUp } = await modelGlb(ydd, ytd)
+        part = { slot, glb, png: ytd ? await diffusePng(ytd) : null, yUp }
+      } catch { part = null }
+    }
+    cache.set(key, part)
+    if (part) return part
+  }
+  return null
+}
+
+/** Corpo completo do GTA (cabeça aos pés) com o estilo de braços pedido. null = sem catálogo. */
+export async function loadBody(gender: Gender, arms: Exclude<Arms, 'auto'> = 'full'): Promise<BodyPart[] | null> {
   const parts: BodyPart[] = []
   for (const slot of BODY_SLOTS) {
-    const page = await queryCatalog(gender, null, `${slot}_000`, 0, 20).catch(() => null)
-    const item = page?.items.find((i) => i.slot === slot && i.drawable === 0 && i.source === 'gta' && i.pack === gender) ?? page?.items.find((i) => i.slot === slot && i.drawable === 0)
-    if (!item) continue
-    try {
-      const ydd = await api.explorer.readFile(item.ydd.path)
-      const ytd = item.ytds[0] ? await api.explorer.readFile(item.ytds[0].path) : undefined
-      const { glb, yUp } = await modelGlb(ydd, ytd)
-      const png = ytd ? await diffusePng(ytd) : null
-      parts.push({ slot, glb, png, yUp })
-    } catch { /* parte do corpo que não abriu: segue sem ela */ }
+    const part = await loadPart(gender, slot, slot === 'uppr' ? ARMS_DRAWABLE[arms] : [0])
+    if (part) parts.push(part)
   }
-  const result = parts.length ? parts : null
-  cache.set(gender, result)
-  return result
+  return parts.length ? parts : null
 }
 
 export function resetBodyCache() {
   cache.clear()
 }
 
+/** Braço completo do GTA (referência do alcance para o modo Auto). */
+export async function fullArmsGlb(gender: Gender): Promise<ArrayBuffer | null> {
+  return (await loadPart(gender, 'uppr', ARMS_DRAWABLE.full))?.glb ?? null
+}
+
 /** A peça cobre qual parte do corpo (essa parte some para não atravessar). */
 export function coveredBody(slot: Slot): Slot | null {
-  if (slot === 'lowr' || slot === 'feet' || slot === 'head' || slot === 'hand' || slot === 'uppr') return slot
+  if (slot === 'lowr' || slot === 'feet' || slot === 'head' || slot === 'uppr') return slot
   return null
 }
 
