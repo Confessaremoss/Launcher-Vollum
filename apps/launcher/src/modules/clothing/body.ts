@@ -57,21 +57,26 @@ async function loadPart(gender: Gender, slot: Slot, drawables: number[]): Promis
 
 /**
  * Manequim base, montado do GTA do próprio usuário (nenhum arquivo do jogo vai no instalador).
- * Masculino: head_000 + uppr (braços) + lowr_014 sem o short (só as pernas) + feet_001 (pés);
- * o quadril liso entra pelo viewport. Feminino: head + uppr; pernas e pés lisos gerados.
+ * Masculino: head_000 + uppr (braços) + lowr_014 sem o short (só as pernas) + feet_001; quadril liso
+ * entra pelo viewport. Feminino: head_045 + uppr (braços) + lowr_010 (pernas lisas, malha única) +
+ * feet_001. Mesmas peças dos corpos de referência enviados, lidas pela mesma conversão das roupas.
  */
-const MALE_LEGS = { lowr: 14, feet: 1 }
+const BASE: Record<Gender, { head: number[]; lowr: number; feet: number; strip: boolean }> = {
+  mp_m_freemode_01: { head: [0], lowr: 14, feet: 1, strip: true },
+  mp_f_freemode_01: { head: [45, 0], lowr: 10, feet: 1, strip: false },
+}
 
 export async function loadBody(gender: Gender, arms: Exclude<Arms, 'auto'> = 'full'): Promise<BodyPart[] | null> {
+  const base = BASE[gender]
   const parts: BodyPart[] = []
   for (const slot of BODY_SLOTS) {
-    const part = await loadPart(gender, slot, slot === 'uppr' ? ARMS_DRAWABLE[arms] : [0])
+    const part = await loadPart(gender, slot, slot === 'uppr' ? ARMS_DRAWABLE[arms] : slot === 'head' ? base.head : [0])
     if (part) parts.push(part)
   }
-  if (gender === 'mp_m_freemode_01' && parts.length) {
-    const legs = await loadPart(gender, 'lowr', [MALE_LEGS.lowr])
-    const feet = await loadPart(gender, 'feet', [MALE_LEGS.feet])
-    if (legs && feet) parts.push({ ...legs, strip: true }, feet)
+  if (parts.length) {
+    const legs = await loadPart(gender, 'lowr', [base.lowr])
+    const feet = await loadPart(gender, 'feet', [base.feet])
+    if (legs && feet) parts.push(base.strip ? { ...legs, strip: true } : legs, feet)
   }
   return parts.length ? parts : null
 }
