@@ -98,7 +98,7 @@ export function Login({ onDone }: { onDone: () => void }) {
           <h1 className="text-sm font-semibold text-sand">Entrar no VELLUM</h1>
           {!pending ? (
             <>
-              <p className="text-sm text-silver/70">
+              <p className="text-sm text-sand/75">
                 Entre com a sua conta VELLUM pelo navegador. Lá você confirma este computador (e a verificação em duas etapas, se estiver ativa).
               </p>
               <ErrorText>{message}</ErrorText>
@@ -106,14 +106,14 @@ export function Login({ onDone }: { onDone: () => void }) {
             </>
           ) : (
             <>
-              <p className="text-sm text-silver/70">
+              <p className="text-sm text-sand/75">
                 {pending.opened ? 'Abrimos o site do VELLUM no seu navegador.' : 'Não conseguimos abrir o navegador. Abra este endereço:'} Confira se o código lá é este:
               </p>
               {!pending.opened && <p className="break-all text-xs text-sand/80 select-all">{pending.verificationUri}</p>}
               <p className="text-center font-mono text-4xl font-bold tracking-[0.35em] text-sand" data-testid="user-code">{pending.userCode}</p>
-              <p className="text-center text-xs text-silver/50">Vence em {formatCountdown(left)} · aguardando aprovação…</p>
-              <p className="text-xs text-silver/50">Depois de aprovar, o navegador volta para este Launcher e ele entra sozinho.</p>
-              {message && <p className="text-sm text-silver/70">{message}</p>}
+              <p className="text-center text-xs text-sand/55">Vence em {formatCountdown(left)} · aguardando aprovação…</p>
+              <p className="text-xs text-sand/55">Depois de aprovar, o navegador volta para este Launcher e ele entra sozinho.</p>
+              {message && <p className="text-sm text-sand/75">{message}</p>}
               <div className="flex gap-3">
                 <Button variant="ghost" onClick={() => void api.connectReopen().catch((e) => setMessage(errorMessage(e)))}>Abrir o navegador de novo</Button>
                 <Button variant="ghost" onClick={() => void cancel()}>Cancelar</Button>
@@ -121,7 +121,7 @@ export function Login({ onDone }: { onDone: () => void }) {
             </>
           )}
         </Card>
-        <button className="text-center text-xs text-silver/50 hover:text-sand" onClick={() => void api.openSite('/cadastro')}>
+        <button className="text-center text-xs text-sand/55 hover:text-sand" onClick={() => void api.openSite('/cadastro')}>
           Ainda não tem conta? Crie no site do VELLUM.
         </button>
       </div>

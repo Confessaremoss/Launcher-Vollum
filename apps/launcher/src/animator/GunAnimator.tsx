@@ -272,7 +272,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
       {exporting ? <ExportDialog project={project} onClose={() => setExporting(false)} /> : null}
       <div className="flex min-h-0 flex-1">
         {/* Peças */}
-        <aside className="flex w-[clamp(10.5rem,15vw,13rem)] shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-ink-900">
+        <aside className="flex w-[clamp(208px,14vw,288px)] shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-ink-900">
           <Section title="Peças animadas" hint="Escolha uma peça no modelo e clique em Animar peça.">
             {project.parts.length === 0 ? <p className="text-xs text-sand/35">Nenhuma ainda.</p> : null}
             {project.parts.map((p) => (
@@ -286,6 +286,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
             model={info?.name ?? null}
             bones={info ? stage.current?.boneNames() ?? [] : []}
             parts={info?.parts ?? []}
+            animated={new Set(project.parts.map((p) => p.mesh))}
             attachments={project.attachments ?? []}
             selectedPart={selected}
             selectedAttach={selAttach}
@@ -321,7 +322,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
             ) : null}
             {placing ? <span className="rounded-[2px] border border-sand/20 bg-ink-900 px-2 py-0.5 text-[11px] text-sand">Clique no modelo para posicionar · <button type="button" className="underline" onClick={() => setPlacing(null)}>cancelar</button></span> : null}
           </div>
-          <div className="absolute right-2 top-2 flex max-w-[90%] flex-col items-end gap-1.5 rounded-[2px] border border-sand/10 bg-ink-900/90 p-1.5">
+          <div className="absolute right-2 top-2 flex max-w-[90%] flex-col items-end gap-1.5 rounded-[2px] border border-sand/10 bg-ink-900 p-1.5">
             <div className="inline-flex h-7 shrink-0 rounded-[2px] border border-sand/20" role="group" aria-label="Modo de visualização">
               {RENDER_MODES.map(([render, label]) => (
                 <button
@@ -380,7 +381,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
             ) : null}
           </div>
           {error ? (
-            <div role="alert" className="absolute inset-x-3 bottom-16 rounded-[2px] border border-wine bg-black/85 px-3 py-2 text-sm text-sand">
+            <div role="alert" className="absolute inset-x-3 bottom-16 rounded-[2px] border border-wine bg-ink-900 px-3 py-2 text-sm text-sand">
               {error} <button type="button" className="ml-2 text-sand/55 underline" onClick={() => setError(null)}>fechar</button>
             </div>
           ) : null}
@@ -399,11 +400,11 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
         </div>
 
         {/* Painel */}
-        <aside className="flex w-[clamp(15rem,24vw,18rem)] shrink-0 flex-col border-l border-sand/10 bg-ink-900">
-          <nav className="flex border-b border-sand/10">
+        <aside className="flex w-[clamp(260px,19vw,340px)] shrink-0 flex-col border-l border-sand/10 bg-ink-900 max-[1240px]:w-[260px]">
+          <nav className="flex h-8 shrink-0 overflow-x-auto border-b border-sand/10 [scrollbar-width:none]">
             {(focus === 'weapon' ? WEAPON_TABS : ANIMATOR_TABS).map(([t, l]) => (
-              <button key={t} type="button" onClick={() => setTab(t)}
-                className={`flex-1 py-2.5 text-xs font-medium transition ${tab === t ? 'border-b-2 border-wine text-sand' : 'text-sand/55 hover:text-sand'}`}>
+              <button key={t} type="button" onClick={() => setTab(t)} aria-selected={tab === t} role="tab"
+                className={`shrink-0 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${tab === t ? 'text-sand shadow-[inset_0_-1px_0_#800020]' : 'text-sand/55 hover:text-sand'}`}>
                 {l}
               </button>
             ))}

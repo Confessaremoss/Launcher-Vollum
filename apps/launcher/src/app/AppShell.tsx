@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getVersion } from '@tauri-apps/api/app'
 import { Wordmark } from '../ui'
+import { Icon, routeIcon } from './icons'
 import { getGtaPath } from './environment'
 import { Account } from '../screens/Account'
 import { Devices } from '../screens/Devices'
@@ -86,12 +87,13 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
       onClick={() => setRoute(t.route)}
       title={t.shortcut && !t.soon ? `${t.label} · Ctrl ${t.shortcut}` : t.label}
       aria-current={isActive(t.route) && !t.soon ? "page" : undefined}
-      className={`group flex h-[30px] min-w-0 items-center justify-between gap-2 whitespace-nowrap border-l-2 text-left text-xs transition-colors ${indent ? 'pl-5 pr-2' : 'px-2.5'} ${
-        isActive(t.route) && !t.soon ? "border-wine bg-wine/[0.18] text-sand" : 'border-transparent text-sand/55 hover:bg-sand/5 hover:text-sand'
+      className={`group flex h-[30px] min-w-0 items-center gap-2 whitespace-nowrap text-left text-xs transition-colors ${indent ? 'pl-4 pr-2' : 'px-2.5'} ${
+        isActive(t.route) && !t.soon ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#800020]' : 'text-sand/55 hover:bg-sand/5 hover:text-sand'
       } disabled:cursor-default disabled:text-sand/35 disabled:hover:bg-transparent`}
     >
-      <span className="min-w-0 truncate">{t.label}</span>
-      {t.soon ? <span className="text-[10px] text-sand/35">em preparação</span> : t.shortcut ? (
+      <Icon name={routeIcon(t.route, t.label)} className="h-3.5 w-3.5" />
+      <span className="min-w-0 flex-1 truncate">{t.label}</span>
+      {t.soon ? <span className="shrink-0 font-mono text-[10px] text-sand/35">em breve</span> : t.shortcut ? (
         <kbd className="hidden shrink-0 font-mono text-[10px] text-sand/35 group-hover:text-sand/55 min-[1441px]:inline">Ctrl {t.shortcut}</kbd>
       ) : null}
     </button>
@@ -102,13 +104,21 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
       <div className="flex min-h-0 flex-1">
         <div className={collapsed ? 'relative w-11 shrink-0' : 'contents'} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
         {collapsed && !hover ? (
-          <nav aria-label="Ferramentas" className="flex h-full w-11 flex-col items-center gap-0.5 overflow-y-auto border-r border-sand/10 bg-black py-2">
-            {[{ route: 'overview' as AppRoute, label: 'Início' }, ...CATEGORIES.flatMap((c) => c.tools.filter((t) => !t.soon)), ...ACCOUNT_TOOLS].map((t) => (
-              <button key={`${t.route}:${t.label}`} type="button" onClick={() => setRoute(t.route)} title={t.label} aria-label={t.label}
-                className={`h-7 w-9 shrink-0 whitespace-nowrap font-mono text-[10px] uppercase ${isActive(t.route) ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#800020]' : 'text-sand/55 hover:text-sand'}`}>
-                {t.label.split(/[\s&]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2)}
-              </button>
+          <nav aria-label="Ferramentas" className="flex h-full w-11 flex-col items-center overflow-y-auto border-r border-sand/10 bg-black py-2">
+            {([[{ route: 'overview', label: 'Início' }], ...CATEGORIES.map((c) => c.tools), ACCOUNT_TOOLS] as NavTool[][]).map((group, gi) => (
+              <div key={gi} className={`flex w-full flex-col items-center gap-0.5 ${gi ? 'mt-2 border-t border-sand/10 pt-2' : ''}`}>
+                {group.map((t) => (
+                  <button key={`${t.route}:${t.label}`} type="button" disabled={t.soon} onClick={() => setRoute(t.route)}
+                    title={t.soon ? `${t.label} (em breve)` : t.shortcut ? `${t.label} · Ctrl ${t.shortcut}` : t.label} aria-label={t.label}
+                    className={`grid h-[30px] w-11 shrink-0 place-items-center transition-colors ${isActive(t.route) && !t.soon ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#800020]' : 'text-sand/55 hover:text-sand'} disabled:text-sand/[0.15]`}>
+                    <Icon name={routeIcon(t.route, t.label)} />
+                  </button>
+                ))}
+              </div>
             ))}
+            <button type="button" onClick={onLogout} title="Sair" aria-label="Sair" className="mt-auto grid h-[30px] w-11 place-items-center text-sand/55 hover:text-sand">
+              <Icon name="logout" />
+            </button>
           </nav>
         ) : (
         <aside className={`flex shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-black ${collapsed ? 'absolute inset-y-0 left-0 z-40 w-52' : 'w-[clamp(168px,10.8vw,208px)]'}`}>
@@ -126,7 +136,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
                     type="button"
                     onClick={() => toggle(c.id)}
                     aria-expanded={expanded}
-                    className="flex h-7 items-center gap-1.5 px-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-sand/55 hover:text-sand"
+                    className="flex h-7 items-center gap-1.5 px-2.5 text-left font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55 hover:text-sand"
                   >
                     <svg viewBox="0 0 10 10" aria-hidden="true" className={`size-2.5 transition-transform ${expanded ? 'rotate-90' : ''}`}><path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
                     {c.label}
@@ -136,14 +146,15 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
                 </div>
               )
             })}
-            <p className="mt-4 px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-sand/35">Sua conta</p>
+            <p className="mt-4 flex h-7 items-center border-t border-sand/10 px-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">Sua conta</p>
             {ACCOUNT_TOOLS.map((t) => toolButton(t, false))}
           </nav>
           <button
             type="button"
             onClick={onLogout}
-            className="mt-auto h-9 border-t border-sand/10 px-2.5 text-left text-xs text-sand/55 hover:bg-sand/5 hover:text-sand"
+            className="mt-auto flex h-9 items-center gap-2 border-t border-sand/10 px-2.5 text-left text-xs text-sand/55 hover:bg-sand/5 hover:text-sand"
           >
+            <Icon name="logout" className="h-3.5 w-3.5" />
             Sair
           </button>
         </aside>
@@ -164,20 +175,20 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
               </main>
             ) : null}
             {route === 'overview' ? (
-              <main className="relative flex h-full flex-col overflow-y-auto p-4">
+              <main className="relative flex h-full flex-col overflow-y-auto">
                 <Overview key={refresh} onSessionLost={onSessionLost} onLicenses={() => setRoute('licenses')} onOpen={setRoute} />
               </main>
             ) : null}
             {route === 'clothing' ? <ClothingModule /> : null}
             {route === 'asset-explorer' ? <AssetExplorerModule /> : null}
             {route === 'vault' ? <VaultModule onOpen={setRoute} /> : null}
-            {route === 'account' ? <main className="h-full overflow-y-auto p-4"><Account onSessionLost={onSessionLost} /></main> : null}
+            {route === 'account' ? <main className="h-full overflow-y-auto"><Account onSessionLost={onSessionLost} onLogout={onLogout} /></main> : null}
             {route === 'licenses' ? (
-              <main className="h-full overflow-y-auto p-4">
+              <main className="h-full overflow-y-auto">
                 <Licenses onSessionLost={onSessionLost} onChanged={onLicensesChanged} />
               </main>
             ) : null}
-            {route === 'devices' ? <main className="h-full overflow-y-auto p-4"><Devices onSessionLost={onSessionLost} /></main> : null}
+            {route === 'devices' ? <main className="h-full overflow-y-auto"><Devices onSessionLost={onSessionLost} /></main> : null}
           </div>
         </div>
       </div>
