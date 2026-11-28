@@ -28,6 +28,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.31.0', notes: ['Handling Lab: pista 3D removida; telemetria analítica que recalcula ao arrastar (final, 0–100, 1/4 de milha, volta)', 'Gráficos de força na roda × arrasto e velocidade × distância, arrancada animada e drag race de 1000 m', 'Classes base SPORT/SUPER/MUSCLE/OFFROAD/SEDAN, Stock/Fully upgraded/Reset e importação de handling.meta'] },
   { version: '0.30.0', notes: ['Planos FREE (100 tokens a cada 30 dias, exportações com marca d’água VELLUM) e PRO (ilimitado, sem marca)', 'Blindagem: _hi.yft recebe as mesmas remoções e vidros; script de servidor valida entidade, distância, arma, taxa e dano real', 'Handling: carro não gira sozinho; volante volta ao centro e o escorregão some sem freio de mão', 'Sidecar com teste de round-trip (.ytd/.yft) no CI'] },
   { version: '0.29.0', notes: ['Nova aba Tatuagens: Criador de Tatuagens com manequins intactos, clique no corpo e pacote FiveM (.ytd DXT5, PedDecorationCollection, fxmanifest e configs qb/esx/rcore/illenium)', 'Handling: física refeita (aderência por deriva, câmbio com corte, transferência de peso) e câmeras C: perseguição, capô, lateral, livre', 'Pista com faixas, marcas 0/100/200/400 m e slalom'] },
   { version: '0.28.0', notes: ['Manequim masculino usado 100% intacto (sem cortes nem preenchimento)', '.ytd: só as texturas trocadas são regravadas, com mipmaps e DXT1/DXT5/BC7; as outras mantêm os bytes originais', 'Nova aba Handling em Carros: editor + pista de testes com telemetria e testes automáticos'] },
