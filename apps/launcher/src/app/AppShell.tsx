@@ -14,7 +14,7 @@ import { AssetExplorerModule } from '../modules/asset-explorer/AssetExplorerModu
 import { ClothingModule } from '../modules/clothing/ClothingModule'
 import { VehicleEditor } from '../modules/vehicle/VehicleEditor'
 import { TextureStudio } from '../modules/vehicle/TextureStudio'
-import { HandlingModule } from '../modules/vehicle/HandlingModule'
+import { HandlingLab } from '../modules/handling/HandlingLab'
 import { TattooModule } from '../modules/tattoo/TattooModule'
 import { refreshTokens } from '../api'
 import { PlanBadge, UpgradeModal } from './plan'
@@ -190,7 +190,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
             {route === 'asset-explorer' ? <AssetExplorerModule /> : null}
             {route === 'vehicle' ? <VehicleEditor onOpen={setRoute} /> : null}
             {route === 'livery' ? <TextureStudio onOpen={setRoute} /> : null}
-            {route === 'handling' ? <HandlingModule onOpen={setRoute} /> : null}
+            {route === 'handling' ? <HandlingLab /> : null}
             {route === 'tattoo' ? <TattooModule /> : null}
             {route === 'vault' ? <VaultModule onOpen={setRoute} /> : null}
             {route === 'account' ? <main className="h-full overflow-y-auto"><Account onSessionLost={onSessionLost} onLogout={onLogout} /></main> : null}
