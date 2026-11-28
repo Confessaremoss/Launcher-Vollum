@@ -1,6 +1,7 @@
 // Meus arquivos (Cloud Vault): importar com nome e descrição, prévia 3D no card, Visualizar em 3D,
 // restaurar para a ferramenta, baixar e excluir. Guardado neste PC (IndexedDB).
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { btn } from '../../app/buttons'
 import { api } from '../../api'
 import { errorMessage } from '../../messages'
 import { zip } from '../../animator/export/zip'
@@ -16,8 +17,7 @@ import { isModel, loadModelObject } from './model3d'
 
 const CATS: Array<[VaultCategory | 'all', string]> = [['all', 'Tudo'], ['armas', 'Armas'], ['roupas', 'Roupas'], ['texturas', 'Texturas'], ['projetos', 'Projetos']]
 const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
-const btn = 'h-7 shrink-0 whitespace-nowrap border border-sand/20 px-2.5 text-xs text-sand hover:border-wine disabled:opacity-30'
-const field = 'h-8 w-full border border-sand/10 bg-black px-2 text-sm text-sand outline-none focus:border-wine'
+const field = 'h-8 w-full rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-sm text-sand outline-none focus:border-sand'
 
 function useThumbUrl(thumb?: Uint8Array) {
   const url = useMemo(() => (thumb ? URL.createObjectURL(new Blob([new Uint8Array(thumb)], { type: 'image/png' })) : null), [thumb])
@@ -93,13 +93,13 @@ function ImportDialog({ file, onClose, onSaved }: { file: File; onClose: () => v
           </div>
         </div>
         <label className="flex flex-col gap-1 text-sand/55">Descrição (opcional)
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={400} className="w-full resize-none border border-sand/10 bg-black px-2 py-1.5 text-sm text-sand outline-none focus:border-wine" />
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={400} className="w-full resize-none rounded-[2px] border border-sand/20 bg-ink-800 px-2 py-1.5 text-sm text-sand outline-none focus:border-sand" />
         </label>
-        <p className="truncate font-mono text-[10.5px] text-sand/35">{file.name} · {size(file.size)}</p>
-        {error ? <p className="text-champagne">{error}</p> : null}
+        <p className="truncate font-mono text-[10px] text-sand/35">{file.name} · {size(file.size)}</p>
+        {error ? <p className="text-sand">{error}</p> : null}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={`${btn} border-transparent text-sand/55`}>Cancelar</button>
-          <button type="button" onClick={() => void save()} disabled={state !== 'idle'} className={`${btn} border-wine bg-wine hover:bg-wine-hover`}>{state === 'saving' ? 'Salvando…' : 'Salvar'}</button>
+          <button type="button" onClick={onClose} className={`${btn('ghost')}`}>Cancelar</button>
+          <button type="button" onClick={() => void save()} disabled={state !== 'idle'} className={`${btn('primary')}`}>{state === 'saving' ? 'Salvando…' : 'Salvar'}</button>
         </div>
       </div>
     </div>
@@ -147,16 +147,16 @@ function Viewer({ item, onClose }: { item: VaultItem; onClose: () => void }) {
     <div className="fixed inset-0 z-50 flex flex-col bg-black" role="dialog" aria-modal="true" aria-label={`Visualizar ${item.title ?? item.name}`}>
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-sand/10 px-3">
         <span className="min-w-0 flex-1 truncate text-sm text-sand">{item.title ?? item.name}</span>
-        <button type="button" onClick={() => setSpin((s) => !s)} aria-pressed={spin} className={`${btn} ${spin ? 'border-wine bg-wine/40' : ''}`}>Girar</button>
-        <button type="button" onClick={() => viewer.current?.resetCamera()} className={btn}>Resetar câmera</button>
-        <button type="button" onClick={onClose} className={`${btn} border-wine`}>Fechar <kbd className="font-mono text-sand/35">Esc</kbd></button>
+        <button type="button" onClick={() => setSpin((s) => !s)} aria-pressed={spin} className={`${btn(spin ? 'active' : 'secondary')}`}>Girar</button>
+        <button type="button" onClick={() => viewer.current?.resetCamera()} className={btn()}>Resetar câmera</button>
+        <button type="button" onClick={onClose} className={`${btn('accent')}`}>Fechar <kbd className="font-mono text-sand/35">Esc</kbd></button>
       </header>
       <div className="flex min-h-0 flex-1">
         <div ref={host} className="relative min-w-0 flex-1 bg-vp">
-          {error ? <p className="absolute inset-0 grid place-items-center text-sm text-champagne">{error}</p> : null}
+          {error ? <p className="absolute inset-0 grid place-items-center text-sm text-sand">{error}</p> : null}
         </div>
         <aside className="flex w-[clamp(14rem,22vw,18rem)] shrink-0 flex-col gap-2 overflow-y-auto border-l border-sand/10 bg-ink-900 p-3 text-xs">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">Arquivo</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Arquivo</p>
           <p className="break-words text-sm text-sand">{item.title ?? item.name}</p>
           {item.description ? <p className="whitespace-pre-wrap break-words text-sand/75">{item.description}</p> : <p className="text-sand/35">Sem descrição.</p>}
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-[11px] text-sand/55">
@@ -167,7 +167,7 @@ function Viewer({ item, onClose }: { item: VaultItem; onClose: () => void }) {
             <dt>data</dt><dd className="text-sand/75">{new Date(item.createdAt).toLocaleString('pt-BR')}</dd>
             {stats ? <><dt>malhas</dt><dd className="text-sand/75">{stats.meshes}</dd><dt>triângulos</dt><dd className="text-sand/75">{stats.tris.toLocaleString('pt-BR')}</dd></> : null}
           </dl>
-          <p className="mt-auto text-[10.5px] text-sand/35">Arrastar gira · scroll zoom · botão do meio move</p>
+          <p className="mt-auto text-[10px] text-sand/35">Arrastar gira · scroll zoom · botão do meio move</p>
         </aside>
       </div>
     </div>
@@ -223,10 +223,10 @@ export function VaultModule({ onOpen }: { onOpen: (r: AppRoute) => void }) {
 
   const actions = (i: VaultItem) => (
     <span className="flex flex-wrap gap-1">
-      <button type="button" className={`${btn} border-wine bg-wine hover:bg-wine-hover`} disabled={!isModel(i.type)} onClick={() => setViewing(i)}>Visualizar</button>
-      <button type="button" className={btn} onClick={() => void restore(i)} disabled={!['vellum', 'json', 'ydd'].includes(i.type)}>Restaurar</button>
-      <button type="button" className={btn} onClick={() => void download(i)}>Baixar</button>
-      <button type="button" className={`${btn} ${confirm === i.id ? 'border-wine bg-wine' : ''}`} onClick={() => void remove(i)} onBlur={() => setConfirm(null)}>{confirm === i.id ? 'Confirmar' : 'Excluir'}</button>
+      <button type="button" className={`${btn('primary')}`} disabled={!isModel(i.type)} onClick={() => setViewing(i)}>Visualizar</button>
+      <button type="button" className={btn()} onClick={() => void restore(i)} disabled={!['vellum', 'json', 'ydd'].includes(i.type)}>Restaurar</button>
+      <button type="button" className={btn()} onClick={() => void download(i)}>Baixar</button>
+      <button type="button" className={`${btn(confirm === i.id ? 'primary' : 'secondary')}`} onClick={() => void remove(i)} onBlur={() => setConfirm(null)}>{confirm === i.id ? 'Confirmar' : 'Excluir'}</button>
     </span>
   )
 
@@ -235,28 +235,28 @@ export function VaultModule({ onOpen }: { onOpen: (r: AppRoute) => void }) {
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-sand/10 px-3">
         <span className="whitespace-nowrap text-[13px] font-semibold text-sand">Meus arquivos</span>
         <span className="flex min-w-0 items-center gap-1.5 truncate font-mono text-[11px] text-sand/55"><span aria-hidden="true" className="size-1.5 shrink-0 bg-sand/40" />neste PC · {items.length} itens · {size(total)}</span>
-        <label className={`${btn} ml-auto inline-flex cursor-pointer items-center border-wine bg-wine hover:bg-wine-hover`}>
+        <label className={`${btn('primary')} ml-auto cursor-pointer`}>
           Importar arquivo
           <input type="file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setImporting(f); e.target.value = '' }} />
         </label>
       </header>
       {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
       <div className="flex flex-wrap items-center gap-1 border-b border-sand/10 px-3 py-2 text-xs">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou descrição" aria-label="Buscar" className="h-7 w-56 max-w-full border border-sand/10 bg-black px-2 text-sand outline-none focus:border-wine" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou descrição" aria-label="Buscar" className="h-7 w-56 max-w-full rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-sand outline-none focus:border-sand" />
         {CATS.map(([c, l]) => (
           <button key={c} type="button" onClick={() => setCat(c)} className={`h-7 whitespace-nowrap px-2.5 ${cat === c ? 'bg-wine text-sand' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
         ))}
-        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Ordenar" className="ml-auto h-7 border border-sand/10 bg-black px-1 text-sand">
+        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Ordenar" className="ml-auto h-7 rounded-[2px] border border-sand/20 bg-ink-800 px-1 text-sand">
           <option value="date">Mais recentes</option><option value="size">Maiores</option><option value="name">Nome</option>
         </select>
-        <button type="button" onClick={() => setGrid((g) => !g)} className={btn}>{grid ? 'Lista' : 'Grade'}</button>
+        <button type="button" onClick={() => setGrid((g) => !g)} className={btn()}>{grid ? 'Lista' : 'Grade'}</button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {shown.length === 0 ? <p className="text-xs text-sand/35">Nada aqui. Use “Importar arquivo” para guardar modelos (.glb, .obj, .fbx, .ydr, .ydd), skins .ytd, projetos ou packs exportados.</p> : null}
         {grid ? (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2">
             {shown.map((i) => (
-              <div key={i.id} className="flex min-w-0 flex-col gap-2 border border-sand/10 bg-black p-2.5">
+              <div key={i.id} className="flex min-w-0 flex-col gap-2 rounded-[2px] border border-sand/20 bg-ink-800 p-2.5">
                 <Thumb item={i} />
                 <div className="min-w-0">
                   <p className="truncate text-sm text-sand" title={i.title ?? i.name}>{i.title ?? i.name}</p>

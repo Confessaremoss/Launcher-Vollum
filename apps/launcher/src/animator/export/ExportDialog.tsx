@@ -106,7 +106,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
                 <span className={`font-mono text-xs ${has(n!) ? 'text-sand' : 'text-sand/35'}`}>{has(n!) ? '✓ ' + n : 'faltando'}</span>
               </div>
             ))}
-            <label className="mt-1 inline-flex h-8 w-fit cursor-pointer items-center rounded-[2px] border border-sand/20 px-3 text-xs font-medium text-sand hover:border-sand/[0.38]">
+            <label className="mt-1 w-fit cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
               Escolher .ydr / .ytd
               <input type="file" multiple accept=".ydr,.ytd" className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = '' }} />
             </label>

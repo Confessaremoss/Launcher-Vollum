@@ -12,6 +12,14 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>true</TieredPGO>
+    <!-- Metadados de versão no .exe (VersionInfo): binário sem nome é suspeito para a heurística. -->
+    <Product>VELLUM</Product>
+    <Company>VELLUM</Company>
+    <AssemblyTitle>VELLUM CodeWalker bridge</AssemblyTitle>
+    <Description>Leitor local de .rpf/.ydd/.ytd do VELLUM (CodeWalker.Core, MIT)</Description>
+    <Copyright>Copyright © 2026 VELLUM</Copyright>
+    <Version>1.0.0</Version>
+    <PublishSingleFile>false</PublishSingleFile>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../../.codewalker/CodeWalker.Core/CodeWalker.Core.csproj" />

@@ -11,6 +11,9 @@ export const attachmentFiles = new Map<string, Array<{ name: string; data: Uint8
 /** Objeto 3D de cada efeito de imagens: glb para a prévia e o .ydr original (vai para o stream/). */
 export const effectModels = new Map<string, { name: string; glb: ArrayBuffer; ydr: Uint8Array | null }>()
 
+/** PNG próprio de cada efeito de imagens (vale para todas as abas que mostram a arma). */
+export const effectImages = new Map<string, HTMLImageElement>()
+
 /** Último modelo aberto (o Texture Lab abre o mesmo). */
 export const modelStore = {
   get: () => model,

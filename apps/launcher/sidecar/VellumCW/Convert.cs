@@ -35,7 +35,9 @@ public static class Convert
         int meshes = 0;
         foreach (var d in DrawablesOf(file))
         {
-            var models = d.DrawableModels?.High;
+            // LOD principal: High; se vier vazio (algumas peças só têm Med/Low), usa o próximo.
+            var lods = d.DrawableModels;
+            var models = new[] { lods?.High, lods?.Med, lods?.Low, lods?.VLow }.FirstOrDefault(x => x != null && x.Any(m => m?.Geometries?.Length > 0));
             if (models == null) continue;
             foreach (var m in models)
             {
@@ -46,7 +48,7 @@ public static class Convert
                 }
             }
         }
-        if (meshes == 0) return new { ok = false, error = "o modelo não tem malha legível" };
+        if (meshes == 0) return new { ok = false, error = $"{Path.GetFileName(file)}: nenhuma malha legível (arquivo vazio, corrompido ou só com LOD sem geometria)" };
         Directory.CreateDirectory(Path.GetDirectoryName(outFile));
         File.WriteAllBytes(outFile, glb.Build());
         return new { ok = true, file = outFile, meshes };
@@ -64,16 +66,19 @@ public static class Convert
         {
             var t = list[i];
             string png = null;
+            string error = null;
             try
             {
-                var px = DDSIO.GetPixels(t, 0);
-                if (px != null && px.Length >= t.Width * t.Height * 4)
+                var px = Pixels(t);
+                if (px == null) error = $"formato {t.Format} não decodificado";
+                else if (IsEmpty(px)) error = "textura vazia (todos os pixels zerados)";
+                else
                 {
                     png = Path.Combine(outDir, $"{i}.png");
                     File.WriteAllBytes(png, Png.Encode(px, t.Width, t.Height));
                 }
             }
-            catch { png = null; }
+            catch (Exception e) { png = null; error = e.Message; }
             string dds = null;
             try
             {
@@ -81,9 +86,29 @@ public static class Convert
                 if (bytes != null) { dds = Path.Combine(outDir, $"{i}.dds"); File.WriteAllBytes(dds, bytes); }
             }
             catch { dds = null; }
-            result.Add(new { name = t.Name, width = (int)t.Width, height = (int)t.Height, format = t.Format.ToString().Replace("D3DFMT_", ""), levels = (int)t.Levels, png, dds });
+            result.Add(new { name = t.Name, width = (int)t.Width, height = (int)t.Height, format = t.Format.ToString().Replace("D3DFMT_", ""), levels = (int)t.Levels, png, dds, error });
         }
         return new { ok = true, textures = result };
+    }
+
+    /// Mip 0 em RGBA8. BC7 pelo decodificador próprio; o resto pelo CodeWalker, que devolve BGRA.
+    static byte[] Pixels(Texture t)
+    {
+        int w = t.Width, h = t.Height;
+        if (t.Format == TextureFormat.D3DFMT_BC7) return Bc7.Decode(t.Data?.FullData, w, h);
+        var px = DDSIO.GetPixels(t, 0);
+        if (px == null || px.Length < w * h * 4) return null;
+        if (t.Format != TextureFormat.D3DFMT_A8)
+            for (int i = 0; i < w * h * 4; i += 4) (px[i], px[i + 2]) = (px[i + 2], px[i]);
+        if (t.Format == TextureFormat.D3DFMT_X8R8G8B8)
+            for (int i = 3; i < w * h * 4; i += 4) px[i] = 255;
+        return px;
+    }
+
+    static bool IsEmpty(byte[] px)
+    {
+        for (int i = 0; i < px.Length; i++) if (px[i] != 0) return false;
+        return true;
     }
 }
 
@@ -134,6 +159,7 @@ public class GlbWriter
         uint flags = info.Flags;
         bool Has(VertexSemantics s) => ((flags >> (int)s) & 1) == 1;
         if (!Has(VertexSemantics.Position)) return false;
+        var posType = info.GetComponentType((int)VertexSemantics.Position);
 
         var pos = new float[n * 3];
         float[] nor = Has(VertexSemantics.Normal) ? new float[n * 3] : null;
@@ -142,7 +168,14 @@ public class GlbWriter
         var norType = nor != null ? info.GetComponentType((int)VertexSemantics.Normal) : VertexComponentType.Nothing;
         for (int v = 0; v < n; v++)
         {
-            var p = vd.GetVector3(v, (int)VertexSemantics.Position);
+            SharpDX.Vector3 p = posType switch
+            {
+                VertexComponentType.Float4 => new SharpDX.Vector3(vd.GetVector4(v, (int)VertexSemantics.Position).X, vd.GetVector4(v, (int)VertexSemantics.Position).Y, vd.GetVector4(v, (int)VertexSemantics.Position).Z),
+                VertexComponentType.Half4 => new SharpDX.Vector3(vd.GetHalf4(v, (int)VertexSemantics.Position).X, vd.GetHalf4(v, (int)VertexSemantics.Position).Y, vd.GetHalf4(v, (int)VertexSemantics.Position).Z),
+                _ => vd.GetVector3(v, (int)VertexSemantics.Position),
+            };
+            // Vértice com NaN/infinito estraga a caixa da malha e o modelo some no viewport.
+            if (!float.IsFinite(p.X) || !float.IsFinite(p.Y) || !float.IsFinite(p.Z)) p = SharpDX.Vector3.Zero;
             // GTA: Z para cima, Y para frente. glTF: Y para cima, Z para a câmera.
             pos[v * 3] = p.X; pos[v * 3 + 1] = p.Z; pos[v * 3 + 2] = -p.Y;
             if (nor != null)
@@ -160,8 +193,15 @@ public class GlbWriter
         if (nor != null && norType == VertexComponentType.Float3) attrs["NORMAL"] = Accessor(nor, 3, "VEC3", false);
         if (uv != null && (uvType == VertexComponentType.Half2 || uvType == VertexComponentType.Float2)) attrs["TEXCOORD_0"] = Accessor(uv, 2, "VEC2", false);
 
-        var ib = new uint[idx.Length];
-        for (int i = 0; i < idx.Length; i++) ib[i] = idx[i];
+        // Só triângulos completos e com índices dentro da malha (índice fora quebra o WebGL).
+        var tris = new List<uint>(idx.Length);
+        for (int i = 0; i + 2 < idx.Length; i += 3)
+        {
+            uint a = idx[i], b = idx[i + 1], c = idx[i + 2];
+            if (a < n && b < n && c < n) { tris.Add(a); tris.Add(b); tris.Add(c); }
+        }
+        if (tris.Count == 0) return false;
+        var ib = tris.ToArray();
         var ibytes = new byte[ib.Length * 4];
         Buffer.BlockCopy(ib, 0, ibytes, 0, ibytes.Length);
         var iv = View(ibytes, 34963);

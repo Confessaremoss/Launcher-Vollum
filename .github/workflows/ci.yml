@@ -91,13 +91,14 @@ jobs:
           git init -q .codewalker
           git -C .codewalker fetch -q --depth 1 https://github.com/dexyfex/CodeWalker 485d56bec00262ed7fa472261cce7bbc6202b96e
           git -C .codewalker checkout -q FETCH_HEAD
+          # Publicação padrão (pasta, sem single-file, sem extrair para %TEMP%, sem compressor):
+          # o sidecar vai como recurso do instalador em cw\. Single-file com auto-extração
+          # é um dos padrões que a heurística do Defender confunde com malware.
           dotnet publish apps/launcher/sidecar/VellumCW/VellumCW.csproj -c Release -r win-x64 --self-contained true \
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true \
-            -p:DebugType=none -o sidecar-out
-          mkdir -p apps/launcher/src-tauri/binaries
-          cp sidecar-out/vellum-cw.exe apps/launcher/src-tauri/binaries/vellum-cw-x86_64-pc-windows-msvc.exe
+            -p:PublishSingleFile=false -p:DebugType=none -o apps/launcher/src-tauri/binaries/cw
+          test -f apps/launcher/src-tauri/binaries/cw/vellum-cw.exe
           # Teste rápido: o sidecar sobe e responde.
-          echo '{"cmd":"ping"}' | apps/launcher/src-tauri/binaries/vellum-cw-x86_64-pc-windows-msvc.exe
+          echo '{"cmd":"ping"}' | apps/launcher/src-tauri/binaries/cw/vellum-cw.exe
       - name: Testes do núcleo Rust (formato de assinatura igual ao da API)
         working-directory: apps/launcher/src-tauri
         run: cargo test
@@ -129,13 +130,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Checksums dos dois instaladores, para conferir o download.
+          ( cd apps/launcher/src-tauri/target/release/bundle && sha256sum msi/*.msi nsis/*.exe | sed 's#  [a-z]*/#  #' ) > SHA256SUMS.txt
+          cat SHA256SUMS.txt
           gh release delete launcher-teste --yes --cleanup-tag || true
           git push origin :refs/tags/launcher-teste || true
           gh release create launcher-teste --prerelease --target "$GITHUB_SHA" \
             --title "VELLUM Launcher (build de teste)" \
             --notes "Build automático do commit $GITHUB_SHA. Aponta para o staging: API no Supabase e site em launcher-vollum.vercel.app." \
             apps/launcher/src-tauri/target/release/bundle/msi/*.msi \
-            apps/launcher/src-tauri/target/release/bundle/nsis/*.exe
+            apps/launcher/src-tauri/target/release/bundle/nsis/*.exe \
+            SHA256SUMS.txt
           # O gh sobe os arquivos num rascunho e publica no fim; se ficar rascunho o link dá 404.
           gh release edit launcher-teste --draft=false --prerelease || true
           sleep 5

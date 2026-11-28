@@ -39,11 +39,11 @@ export function Licenses({ onSessionLost, onChanged }: { onSessionLost: () => vo
     <div className="flex max-w-3xl flex-col gap-6">
       <Title>Licenças</Title>
       <p className="text-sm text-silver/60">
-        Cada licença vale em <span className="text-champagne">um PC</span>. Ao ativar aqui, ela fica presa a este computador. Para trocar de PC, peça o reset de HWID ao suporte.
+        Cada licença vale em <span className="text-sand">um PC</span>. Ao ativar aqui, ela fica presa a este computador. Para trocar de PC, peça o reset de HWID ao suporte.
       </p>
 
       <Card className="flex flex-col gap-4">
-        <p className="font-semibold text-champagne">Resgatar key</p>
+        <p className="font-semibold text-sand">Resgatar key</p>
         <form
           className="flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
@@ -58,7 +58,7 @@ export function Licenses({ onSessionLost, onChanged }: { onSessionLost: () => vo
         </form>
       </Card>
 
-      {msg && (msg.ok ? <p className="text-sm text-champagne">{msg.text}</p> : <ErrorText>{msg.text}</ErrorText>)}
+      {msg && (msg.ok ? <p className="text-sm text-sand">{msg.text}</p> : <ErrorText>{msg.text}</ErrorText>)}
       <ErrorText>{error}</ErrorText>
 
       {data && data.length === 0 && (
@@ -72,7 +72,7 @@ export function Licenses({ onSessionLost, onChanged }: { onSessionLost: () => vo
         <Card key={l.id} className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-3">
-              <p className="font-semibold tracking-[0.25em] text-champagne">{l.plan.toUpperCase()}</p>
+              <p className="font-semibold tracking-[0.25em] text-sand">{l.plan.toUpperCase()}</p>
               {l.where === 'this' && <Badge>Neste PC</Badge>}
               {l.where === 'other' && <Badge tone="muted">Outro PC</Badge>}
               {l.expired && <Badge tone="muted">Vencida</Badge>}

@@ -70,7 +70,7 @@ export function Gallery({ activeKeys, onPick, footer, version = 0 }: {
   const sections: Array<[string, CatalogEntry[]]> = gender
     ? [['', items]]
     : [['Masculinas', items.filter((i) => i.gender === 'mp_m_freemode_01')], ['Femininas', items.filter((i) => i.gender === 'mp_f_freemode_01')]]
-  const select = 'h-8 min-w-0 border border-sand/10 bg-black px-1.5 text-xs text-sand outline-none focus:border-wine'
+  const select = 'h-8 min-w-0 rounded-[2px] border border-sand/20 bg-ink-800 px-1.5 text-xs text-sand outline-none focus:border-sand'
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -84,10 +84,10 @@ export function Gallery({ activeKeys, onPick, footer, version = 0 }: {
           <option value="">Todos</option>
         </select>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar (ex.: 014, beach)" aria-label="Buscar"
-          className="col-span-2 h-8 border border-sand/10 bg-black px-2 text-xs text-sand outline-none placeholder:text-sand/35 focus:border-wine" />
+          className="col-span-2 h-7 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-xs text-sand outline-none placeholder:text-sand/35 focus:border-sand" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
-        {error ? <p className="text-xs text-champagne">{error}</p> : null}
+        {error ? <p className="text-xs text-sand">{error}</p> : null}
         {sections.map(([title, list]) => list.length ? (
           <div key={title || 'todas'} className="mb-3">
             {title ? <p className="mb-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-sand/55"><span className="h-px w-3 bg-sand/30" />{title}</p> : null}
@@ -98,7 +98,7 @@ export function Gallery({ activeKeys, onPick, footer, version = 0 }: {
         ) : null)}
         {!error && total === 0 ? <p className="px-1 py-4 text-xs text-sand/35">Nada aqui. Carregue a Biblioteca original do GTA V ou importe uma pasta de roupas.</p> : null}
       </div>
-      <div className="flex h-8 shrink-0 items-center justify-between border-t border-sand/10 px-2 font-mono text-[10.5px] text-sand/55">
+      <div className="flex h-8 shrink-0 items-center justify-between border-t border-sand/10 px-2 font-mono text-[10px] text-sand/55">
         <button type="button" disabled={page === 0} onClick={() => setPage((p) => p - 1)} className="h-6 w-6 border border-sand/10 hover:border-sand/[0.38] disabled:opacity-20" aria-label="Página anterior">‹</button>
         <span className="truncate whitespace-nowrap">{total.toLocaleString('pt-BR')} peças • {page + 1}/{pages}</span>
         <button type="button" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} className="h-6 w-6 border border-sand/10 hover:border-sand/[0.38] disabled:opacity-20" aria-label="Próxima página">›</button>

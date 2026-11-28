@@ -1,6 +1,7 @@
 // VELLUM Explorer: catálogo visual das roupas nativas do GTA V (e dumps) + personagem 3D.
 // Clique veste, Ctrl+clique combina. Leitura dos .rpf pelo sidecar (CodeWalker), uma peça por vez.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { btn } from '../../app/buttons'
 import type * as THREE from 'three'
 import { listen } from '@tauri-apps/api/event'
 import { api, type CatalogEntry } from '../../api'
@@ -18,7 +19,6 @@ import { resetBodyCache } from '../clothing/body'
 type Progress = { step: string; done: number; total: number; found: number }
 type Loaded = { item: CatalogEntry; ydd: Uint8Array; ytd?: Uint8Array; tex: number }
 
-const btn = 'h-8 w-full whitespace-nowrap border border-sand/20 px-2.5 text-xs text-sand hover:border-wine disabled:opacity-30'
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p
 
 export function AssetExplorerModule() {
@@ -157,14 +157,14 @@ export function AssetExplorerModule() {
       ) : null}
       {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
       {errors.length ? (
-        <details className="border-b border-sand/10 px-3 py-1.5 text-xs text-champagne">
+        <details className="border-b border-sand/10 px-3 py-1.5 text-xs text-sand">
           <summary className="cursor-pointer">{errors.length} archive(s) com erro</summary>
-          <ul className="mt-1 max-h-32 overflow-y-auto font-mono text-[10.5px] text-sand/55">{errors.map((e) => <li key={e} className="break-all">{e}</li>)}</ul>
+          <ul className="mt-1 max-h-32 overflow-y-auto font-mono text-[10px] text-sand/55">{errors.map((e) => <li key={e} className="break-all">{e}</li>)}</ul>
         </details>
       ) : null}
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-[clamp(18rem,30vw,24rem)] shrink-0 flex-col border-r border-sand/10 bg-ink-900">
-          <p className="flex h-7 shrink-0 items-center whitespace-nowrap border-b border-sand/10 px-3 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">1 · Escolher peça</p>
+          <p className="flex h-7 shrink-0 items-center whitespace-nowrap border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">1 · Escolher peça</p>
           <Gallery version={version} activeKeys={new Set(worn.map((w) => w.item.ydd.path))} onPick={(i, ctrl) => void pick(i, ctrl)}
             footer={(
               <div className="flex flex-col gap-1.5 border-t border-sand/10 p-2">
@@ -176,15 +176,15 @@ export function AssetExplorerModule() {
                     {worn.map((w) => (
                       <li key={w.item.ydd.path}>
                         <button type="button" onClick={() => setWorn((x) => x.filter((y) => y !== w))} title="Tirar do personagem"
-                          className="h-6 whitespace-nowrap border border-sand/10 px-1.5 font-mono text-[10.5px] text-sand/75 hover:border-wine hover:text-sand">
+                          className="h-6 whitespace-nowrap border border-sand/10 px-1.5 font-mono text-[10px] text-sand/75 hover:border-sand/[0.38] hover:text-sand">
                           {w.item.slot}_{pad3(w.item.drawable)} ×
                         </button>
                       </li>
                     ))}
                   </ul>
                 ) : null}
-                <button type="button" onClick={() => void importDump()} disabled={running} className={btn}>Importar pasta de roupas</button>
-                <button type="button" onClick={() => void scan()} disabled={running} className={`${btn} border-wine bg-wine font-medium hover:bg-wine-hover`}>Biblioteca original do GTA V</button>
+                <button type="button" onClick={() => void importDump()} disabled={running} className={btn()}>Importar pasta de roupas</button>
+                <button type="button" onClick={() => void scan()} disabled={running} className={`${btn('primary')}`}>Biblioteca original do GTA V</button>
               </div>
             )} />
         </aside>
@@ -192,14 +192,14 @@ export function AssetExplorerModule() {
         <CharacterPreview gender={gender} worn={wornForViewer} setMsg={setMsg} onPieceRoot={(r) => { root.current = r }} />
 
         <aside className="flex w-[clamp(13rem,20vw,16.25rem)] shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-ink-900 text-xs">
-          <p className="flex h-7 shrink-0 items-center whitespace-nowrap border-b border-sand/10 px-3 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">3 · Peça · Variações · Exportar</p>
+          <p className="flex h-7 shrink-0 items-center whitespace-nowrap border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">3 · Peça · Variações · Exportar</p>
           <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
           {current ? (
             <>
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">Peça</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Peça</p>
               <p className="truncate font-mono text-sm text-sand" title={current.item.ydd.name}>{current.item.slot}_{pad3(current.item.drawable)}</p>
               <p className="truncate text-sand/55">{SLOT_LABEL[current.item.slot as Slot]} · {current.item.gender === 'mp_m_freemode_01' ? 'Masculino' : 'Feminino'} · {current.item.pack === current.item.gender ? 'base' : current.item.pack}</p>
-              <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sand/55">Variações</p>
+              <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Variações</p>
               <div className="grid grid-cols-6 gap-1">
                 {current.item.ytds.map((t, i) => (
                   <button key={t.path} type="button" title={t.name} onClick={() => void chooseVariation(i)}
@@ -208,10 +208,10 @@ export function AssetExplorerModule() {
                   </button>
                 ))}
               </div>
-              {texList[0] ? <p className="truncate font-mono text-[10.5px] text-sand/55" title={texList[0].name}>{texList[0].name} · {texList[0].width}×{texList[0].height} · {texList[0].format}</p> : null}
+              {texList[0] ? <p className="truncate font-mono text-[10px] text-sand/55" title={texList[0].name}>{texList[0].name} · {texList[0].width}×{texList[0].height} · {texList[0].format}</p> : null}
               <div className="mt-auto flex flex-col gap-1.5 pt-3">
-                <button type="button" onClick={() => void sendToStudio()} className={btn}>Enviar ao Cloth Studio</button>
-                <button type="button" onClick={() => void exportPiece()} className={`${btn} border-wine bg-wine hover:bg-wine-hover`}>Exportar (.ydd/.ytd, .obj, UV)</button>
+                <button type="button" onClick={() => void sendToStudio()} className={btn()}>Enviar ao Cloth Studio</button>
+                <button type="button" onClick={() => void exportPiece()} className={`${btn('primary')}`}>Exportar (.ydd/.ytd, .obj, UV)</button>
               </div>
             </>
           ) : <p className="text-sand/35">Clique numa roupa da galeria.</p>}
