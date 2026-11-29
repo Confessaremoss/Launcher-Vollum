@@ -527,3 +527,14 @@ test('E-mail + Key: sem assinatura do dispositivo não entra; PC banido também 
   const r = await ctx.call('/v1/key/login', { device: dev, body })
   assert.deepEqual([r.status, r.json.error], [403, 'dispositivo_banido'])
 })
+
+test('Sirene/Lightbar é só PRO: FREE recebe recurso_pro no servidor', async () => {
+  const ctx = await setup()
+  const a = await connected(ctx, 'sirene@test.dev')
+  const userId = ctx.store.sessions[0]!.userId
+  const sess = { access: a.access, key: a.sk }
+  await activateFree(ctx, userId, sess)
+  const r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'siren' } })
+  assert.deepEqual([r.status, r.json.error], [403, 'recurso_pro'])
+  assert.equal((await ctx.call('/v1/tokens', { session: sess })).json.costs.siren, 'pro')
+})

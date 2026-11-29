@@ -52,7 +52,13 @@ struct State {
 }
 
 /// Ações de exportação conhecidas pela API (o custo em tokens é decidido no servidor).
-const EXPORT_ACTIONS: &[&str] = &["cloth", "texture", "handling", "tattoo", "vehicle", "vehicle_pro", "weapon", "project", "raw"];
+const EXPORT_ACTIONS: &[&str] = &["cloth", "texture", "handling", "tattoo", "vehicle", "vehicle_pro", "siren", "weapon", "project", "raw"];
+
+/// carcols.meta com bloco <Sirens> (ou comprimido, que não dá para ler aqui: conta como sirene, fail-closed).
+fn has_sirens(e: &export_mark::Entry) -> bool {
+    e.name.to_ascii_lowercase().ends_with("carcols.meta")
+        && (e.method != 0 || e.data.windows(7).any(|w| w.eq_ignore_ascii_case(b"<sirens")))
+}
 
 /// Endereço do site (compilado no binário). Só páginas desta lista podem ser abertas pelo Launcher.
 /// Sem VELLUM_SITE_URL no build, aponta para o site local e a interface mostra "MODO DE TESTE".
@@ -392,6 +398,10 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
     if action == "vehicle" && export_mark::is_zip(bytes) && export_mark::read_zip(bytes).is_some_and(|e| e.iter().any(|x| x.name.contains("vellum_armor"))) {
         action = "vehicle_pro".into();
     }
+    // Pacote com sirenes (carcols.meta com <Sirens>) conta como Sirene/Lightbar (PRO), qualquer que seja a ação.
+    if export_mark::is_zip(bytes) && export_mark::read_zip(bytes).is_some_and(|e| e.iter().any(|x| has_sirens(x))) {
+        action = "siren".into();
+    }
     // 1) Confere plano e saldo ANTES de gerar qualquer coisa (o custo vem do servidor).
     let pre = state.session_call("GET", "/v1/tokens", None).await?;
     // Pago = sem marca d'água (PRO/STUDIO/ENTERPRISE). FREE com tokens ∞ não conta saldo, mas segue FREE.
@@ -403,7 +413,8 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
             return Err(ApiError { status: 403, code: "recurso_pro".into(), detail: None });
         }
         let cost = pre.get("costs").and_then(|c| c.get(&action));
-        if cost.and_then(Value::as_str) == Some("pro") {
+        // Sirene/Lightbar é só PRO mesmo se o servidor (versão antiga) não listar o custo.
+        if action == "siren" || cost.and_then(Value::as_str) == Some("pro") {
             return Err(ApiError { status: 403, code: "recurso_pro".into(), detail: None });
         }
         let need = cost.and_then(Value::as_i64).unwrap_or(0);
@@ -621,9 +632,11 @@ async fn cw_vehicle_edit(app: tauri::AppHandle, state: tauri::State<'_, App>, re
         .ok_or_else(|| ApiError::local("rage_invalido"))?;
     let remove = args.get("remove").cloned().unwrap_or(serde_json::json!([]));
     let glass = args.get("glass").cloned().unwrap_or(serde_json::json!([]));
-    // Blindagem avançada (material 123 = 32–128 tiros / Full) e edição do _hi.yft: só plano pago.
+    let bones = args.get("bones").cloned().unwrap_or(serde_json::json!([]));
+    // Blindagem avançada (material 123 = 32–128 tiros / Full), ossos de sirene e edição do _hi.yft: só plano pago.
     let advanced = glass.as_array().is_some_and(|g| g.iter().any(|x| x.get("material").and_then(Value::as_i64) == Some(123)));
-    if advanced || request.headers().get("x-ref").and_then(|v| v.to_str().ok()) == Some("1") {
+    let moves = bones.as_array().is_some_and(|b| !b.is_empty());
+    if advanced || moves || request.headers().get("x-ref").and_then(|v| v.to_str().ok()) == Some("1") {
         require_paid(&state).await?;
     }
     // Com x-ref = 1 o corpo é [u32 LE tamanho do .yft principal][.yft principal][_hi.yft].
@@ -640,7 +653,7 @@ async fn cw_vehicle_edit(app: tauri::AppHandle, state: tauri::State<'_, App>, re
         (None, bytes.clone())
     };
     let cache = catalog_cache(&app)?;
-    blocking(move || cw::vehicle_edit(&cache, &target, reference.as_deref(), remove, glass).map(tauri::ipc::Response::new)).await
+    blocking(move || cw::vehicle_edit(&cache, &target, reference.as_deref(), remove, glass, bones).map(tauri::ipc::Response::new)).await
 }
 
 /// Corpo: [u32 LE tamanho do .ytd][.ytd][RGBA]; cabeçalho x-name = nome da textura.

@@ -12,6 +12,7 @@ export const TOKEN_COSTS = {
   weapon: 'pro', // arma (.ydr/.ytd/.ycd)
   vehicle: 'pro', // veículo (.yft/.ytd)
   vehicle_pro: 'pro', // blindagem 32–128 tiros / Full e edição do _hi.yft
+  siren: 'pro', // Sirene/Lightbar (carcols.meta + ossos de sirene)
   psd_sync: 'pro',
   project: 0, // salvar projeto: sem custo, mas com marca no FREE
   raw: 0, // arquivo original sem edição (Explorer, Vault, print do preview)

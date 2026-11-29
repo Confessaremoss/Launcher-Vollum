@@ -1,13 +1,13 @@
 // Regras de plano/tokens no lado da interface. Só para exibir e evitar trabalho inútil:
 // quem decide custo, saldo, débito e marca d'água é a API (servidor) + o núcleo Rust (save_export).
 export type Plan = 'free' | 'pro' | 'studio' | 'enterprise'
-export type ExportAction = 'cloth' | 'texture' | 'handling' | 'tattoo' | 'vehicle' | 'vehicle_pro' | 'weapon' | 'project' | 'raw'
+export type ExportAction = 'cloth' | 'texture' | 'handling' | 'tattoo' | 'vehicle' | 'vehicle_pro' | 'siren' | 'weapon' | 'project' | 'raw'
 export type Cost = number | 'pro'
 export type Tokens = { plan: Plan; unlimited: boolean; balance: number | null; allowance: number | null; watermark: boolean; needsKey?: boolean; costs?: Partial<Record<string, Cost>> }
 
 /** Espelho da tabela do servidor (usado só até a API responder com `costs`). */
 export const DEFAULT_COSTS: Record<ExportAction, Cost> = {
-  texture: 10, handling: 10, cloth: 15, tattoo: 'pro', weapon: 'pro', vehicle: 'pro', vehicle_pro: 'pro', project: 0, raw: 0,
+  texture: 10, handling: 10, cloth: 15, tattoo: 'pro', weapon: 'pro', vehicle: 'pro', vehicle_pro: 'pro', siren: 'pro', project: 0, raw: 0,
 }
 
 export function costOf(t: Tokens | null, action: ExportAction): Cost {
