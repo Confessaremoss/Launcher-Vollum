@@ -10,7 +10,7 @@ select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef
-      and p.proname !~ '^(admin_|license_redeem$|license_request$|launcher_activate_license$|launcher_spend_tokens$|launcher_spend_tokens_v2$|discord_issue_free_key$|launcher_redeem_key$)'),
+      and p.proname !~ '^(admin_|license_redeem$|license_request$|launcher_activate_license$|launcher_spend_tokens$|launcher_spend_tokens_v2$|discord_issue_free_key$|launcher_redeem_key$|launcher_key_login$)'),
   0, 'SECURITY DEFINER em public só nas RPCs de licença/admin (cada uma checa quem chama)');
 
 select is(

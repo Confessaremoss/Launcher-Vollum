@@ -8,6 +8,7 @@ import { FakeAuth, FakeStore, fakeJwt } from './fakes.ts'
 async function setup(now = () => new Date()) {
   const auth = new FakeAuth()
   const store = new FakeStore()
+  store.auth = auth
   store.now = () => now().getTime()
   const api = await createLauncherApi({ auth, store, clock: now, siteUrl: 'https://vellum.test' })
   const call = async (path: string, o: CallOpts = {}) => {
@@ -461,7 +462,7 @@ test('tokens ilimitados no FREE: key ∞ neste PC ou carteira liberada pelo admi
   assert.equal((await ctx.call('/v1/licenses/activate', { session: sess, body: { licenseId: id } })).status, 200)
   let r = await ctx.call('/v1/tokens', { session: sess })
   assert.deepEqual([r.json.plan, r.json.unlimited, r.json.watermark, r.json.balance], ['free', true, true, null])
-  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle' } })
+  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'cloth' } })
   assert.deepEqual([r.status, r.json.unlimited, r.json.watermark], [200, true, true])
   assert.equal(ctx.store.ledger.length, 0, 'não debitou')
   r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle_pro' } })
@@ -485,4 +486,44 @@ test('resgate: erros do banco viram códigos claros', async () => {
     const r = await ctx.call('/v1/licenses/redeem', { session: sess, body: { key: 'VLM-ABCD-EFGH-JKLM-NPQR' } })
     assert.deepEqual([r.status, r.json.error], [status, code])
   }
+})
+
+test('E-mail + Key: conta nova é criada, key presa ao PC, sessão funciona; outro PC e e-mail errado são recusados', async () => {
+  const ctx = await setup()
+  const key = 'VLM-ABCD-EFGH-JKLM-NPQR'
+  ctx.store.licenses.push({ id: crypto.randomUUID(), userId: null, keyHash: await sha256Hex('VLMABCDEFGHJKLMNPQR'), productId: 'pro', status: 'available', durationDays: null, deviceId: null, activatedAt: null, expiresAt: null, keyHint: 'NPQR' })
+  const dev = await newKey()
+  const sk = await newKey()
+  const login = (device: Key, email: string, k = key) =>
+    ctx.call('/v1/key/login', { device, body: { email, key: k, deviceName: 'PC', tpm: true, devicePublicKey: device.pub, sessionPublicKey: sk.pub } })
+  let r = await login(dev, 'Novo@Test.dev')
+  assert.equal(r.status, 200)
+  assert.ok(ctx.auth.byEmail('novo@test.dev'), 'conta criada só com o e-mail')
+  const me = await ctx.call('/v1/me', { session: { access: r.json.accessToken, key: sk } })
+  assert.deepEqual([me.status, me.json.plan], [200, 'pro'])
+  assert.equal(ctx.store.sessions.at(-1)!.aal, 'key')
+  // Mesma key em outro PC: presa ao primeiro.
+  r = await login(await newKey(), 'novo@test.dev')
+  assert.deepEqual([r.status, r.json.error], [409, 'licenca_em_outro_pc'])
+  // E-mail que não é o dono.
+  r = await login(dev, 'outro@test.dev')
+  assert.deepEqual([r.status, r.json.error], [401, 'email_ou_key_invalidos'])
+  // Key em formato inválido.
+  r = await login(dev, 'novo@test.dev', 'nada-a-ver-0000')
+  assert.deepEqual([r.status, r.json.error], [401, 'email_ou_key_invalidos'])
+  // Mesma pessoa, mesmo PC: entra de novo e derruba a sessão anterior.
+  r = await login(dev, 'novo@test.dev')
+  assert.equal(r.status, 200)
+  assert.equal(ctx.store.sessions.filter((s) => !s.revoked).length, 1)
+})
+
+test('E-mail + Key: sem assinatura do dispositivo não entra; PC banido também não', async () => {
+  const ctx = await setup()
+  const dev = await newKey()
+  const sk = await newKey()
+  const body = { email: 'x@test.dev', key: 'VLM-ABCD-EFGH-JKLM-NPQR', deviceName: 'PC', tpm: true, devicePublicKey: dev.pub, sessionPublicKey: sk.pub }
+  assert.equal((await ctx.call('/v1/key/login', { body })).status, 401)
+  ctx.store.deviceBans.add(dev.pub)
+  const r = await ctx.call('/v1/key/login', { device: dev, body })
+  assert.deepEqual([r.status, r.json.error], [403, 'dispositivo_banido'])
 })

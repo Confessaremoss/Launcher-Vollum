@@ -1,129 +1,66 @@
-import { useEffect, useRef, useState } from 'react'
-import { api, type ConnectStart } from '../api'
-import { afterPoll, afterPollError, formatCountdown } from '../connect'
+import { useState, type FormEvent } from 'react'
+import { api } from '../api'
 import { errorMessage } from '../messages'
-import { Button, Card, ErrorText, StudioBackdrop, VellumLogo, Wordmark } from '../ui'
+import { Button, Card, ErrorText, Field, StudioBackdrop, VellumLogo, Wordmark } from '../ui'
+
+const KEY_FORMAT = /^VLM-?[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}$/i
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** VLM-XXXX-XXXX-XXXX-XXXX enquanto a pessoa digita (aceita colar com ou sem traços). */
+export function formatKey(raw: string): string {
+  const c = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 19)
+  const body = c.startsWith('VLM') ? c.slice(3) : c
+  const groups = body.match(/.{1,4}/g) ?? []
+  return c.length <= 3 && 'VLM'.startsWith(c) ? c : ['VLM', ...groups].join('-')
+}
 
 /**
- * Login pelo navegador: o Launcher pede um código, abre o site, a pessoa aprova (com MFA lá) e o Launcher entra.
- * A senha nunca passa pelo Launcher.
+ * Ativação: E-mail + Key (sem senha). A validação de verdade é no servidor: e-mail da conta dona,
+ * key ativa, presa a este PC (HWID) na primeira entrada. `email` preenchido = sessão sem key neste PC.
  */
-export function Login({ onDone }: { onDone: () => void }) {
-  const [pending, setPending] = useState<ConnectStart | null>(null)
-  const [left, setLeft] = useState(0)
+export function Login({ onDone, email: initialEmail = '' }: { onDone: () => void; email?: string }) {
+  const [email, setEmail] = useState(initialEmail)
+  const [key, setKey] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const alive = useRef(true)
+  const valid = EMAIL.test(email.trim()) && KEY_FORMAT.test(key.trim())
 
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-    }
-  }, [])
-
-  async function start(note: string | null = null) {
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!valid || busy) return
     setBusy(true)
-    setMessage(note)
+    setMessage(null)
     try {
-      const p = await api.connectStart()
-      if (!alive.current) return
-      setPending(p)
-      setLeft(p.expiresIn)
-    } catch (e) {
-      setMessage(errorMessage(e))
+      await api.keyLogin(email.trim(), key.trim())
+      onDone()
+    } catch (err) {
+      setMessage(errorMessage(err))
     } finally {
       setBusy(false)
     }
   }
 
-  // Consulta o servidor a cada "interval" segundos enquanto há código pendente.
-  useEffect(() => {
-    if (!pending) return
-    let stopped = false
-    const tick = async () => {
-      if (stopped) return
-      try {
-        const step = afterPoll(await api.connectPoll())
-        if (stopped || !alive.current) return
-        if (step.kind === 'done') return onDone()
-        if (step.kind === 'stop') {
-          setPending(null)
-          setMessage(step.message)
-          return
-        }
-        if (step.kind === 'restart') {
-          setPending(null)
-          return void start(step.message)
-        }
-      } catch (e) {
-        if (stopped) return
-        if (afterPollError(e) === 'stop') {
-          setPending(null)
-          setMessage(errorMessage(e))
-          return
-        }
-        // Rede ou servidor instável: mantém o código e tenta de novo com mais calma.
-        setMessage('Conexão instável… tentando de novo.')
-        timer = setTimeout(tick, 10_000)
-        return
-      }
-      setMessage(null)
-      timer = setTimeout(tick, Math.max(2, pending.interval) * 1000)
-    }
-    let timer = setTimeout(tick, Math.max(2, pending.interval) * 1000)
-    const clock = setInterval(() => setLeft((s) => s - 1), 1000)
-    return () => {
-      stopped = true
-      clearTimeout(timer)
-      clearInterval(clock)
-    }
-  }, [pending, onDone])
-
-  async function cancel() {
-    await api.connectCancel().catch(() => undefined)
-    setPending(null)
-  }
-
   return (
-    <div className="relative bg-black grid h-full place-items-center overflow-hidden px-4">
+    <div className="relative grid h-full place-items-center overflow-hidden bg-black px-4">
       <StudioBackdrop />
       <div className="relative flex w-[min(440px,92%)] flex-col gap-6">
         <div className="flex flex-col items-center gap-5">
           <VellumLogo className="h-16 w-auto" />
           <Wordmark size="lg" sub="FiveM 3D & Asset Suite" />
-          <span aria-hidden="true" className="h-px bg-sand/10" />
         </div>
         <Card className="flex flex-col gap-5 border-sand/10 bg-ink-900 p-6">
-          <h1 className="text-sm font-semibold text-sand">Entrar no VELLUM</h1>
-          {!pending ? (
-            <>
-              <p className="text-sm text-sand/75">
-                Entre com a sua conta VELLUM pelo navegador. Lá você confirma este computador (e a verificação em duas etapas, se estiver ativa).
-              </p>
-              <ErrorText>{message}</ErrorText>
-              <Button size="lg" className="w-full" onClick={() => void start()} disabled={busy}>{busy ? 'Gerando código…' : 'Entrar com o navegador'}</Button>
-            </>
-          ) : (
-            <>
-              <p className="text-sm text-sand/75">
-                {pending.opened ? 'Abrimos o site do VELLUM no seu navegador.' : 'Não conseguimos abrir o navegador. Abra este endereço:'} Confira se o código lá é este:
-              </p>
-              {!pending.opened && <p className="break-all text-xs text-sand/80 select-all">{pending.verificationUri}</p>}
-              <p className="text-center font-mono text-4xl font-bold tracking-[0.35em] text-sand" data-testid="user-code">{pending.userCode}</p>
-              <p className="text-center text-xs text-sand/55">Vence em {formatCountdown(left)} · aguardando aprovação…</p>
-              <p className="text-xs text-sand/55">Depois de aprovar, o navegador volta para este Launcher e ele entra sozinho.</p>
-              {message && <p className="text-sm text-sand/75">{message}</p>}
-              <div className="flex gap-3">
-                <Button variant="ghost" onClick={() => void api.connectReopen().catch((e) => setMessage(errorMessage(e)))}>Abrir o navegador de novo</Button>
-                <Button variant="ghost" onClick={() => void cancel()}>Cancelar</Button>
-              </div>
-            </>
-          )}
+          <div className="flex flex-col gap-1">
+            <h1 className="text-sm font-semibold text-sand">Ativação</h1>
+            <p className="text-xs text-sand/55">{initialEmail ? 'Esta sessão não tem key ativa neste PC. Ative uma key para continuar.' : 'Digite o e-mail e a key de ativação que você recebeu.'}</p>
+          </div>
+          <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
+            <Field label="E-mail" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" maxLength={254} required />
+            <Field label="Key de ativação" value={key} onChange={(e) => setKey(formatKey(e.target.value))} placeholder="VLM-XXXX-XXXX-XXXX-XXXX" autoComplete="off" spellCheck={false} required />
+            <p className="text-[11px] leading-snug text-sand/55">Na primeira entrada a key fica presa a este PC para sempre: ela não abre o VELLUM em outro computador. Key grátis: use /key no Discord do VELLUM.</p>
+            <ErrorText>{message}</ErrorText>
+            <Button size="lg" className="w-full" type="submit" disabled={!valid || busy}>{busy ? 'Validando…' : 'Ativar e entrar'}</Button>
+          </form>
         </Card>
-        <button className="text-center text-xs text-sand/55 hover:text-sand" onClick={() => void api.openSite('/cadastro')}>
-          Ainda não tem conta? Crie no site do VELLUM.
-        </button>
       </div>
     </div>
   )

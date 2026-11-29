@@ -219,9 +219,17 @@ export class VehicleViewer {
 
   /** Foca a câmera na peça (tecla F). */
   focus(name: string) {
-    const mesh = this.meshes.get(name)
-    if (!mesh) return
-    const box = new THREE.Box3().setFromObject(mesh)
+    this.focusMany([name])
+  }
+
+  /** Enquadra várias malhas juntas (peça inteira = todas as malhas do mesmo osso). */
+  focusMany(names: string[]) {
+    const box = new THREE.Box3()
+    for (const n of names) {
+      const mesh = this.meshes.get(n)
+      if (mesh) box.expandByObject(mesh)
+    }
+    if (box.isEmpty()) return
     const c = box.getCenter(new THREE.Vector3())
     const r = Math.max(box.getSize(new THREE.Vector3()).length(), this.size * 0.05)
     const dir = this.camera.position.clone().sub(this.controls.target).normalize()

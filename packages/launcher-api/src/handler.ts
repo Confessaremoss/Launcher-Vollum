@@ -114,6 +114,27 @@ const ACTIVATE_ERRORS: Record<string, [number, string]> = {
   device_banned: [403, 'dispositivo_banido'],
   used_on_pc: [409, 'key_ja_usada_neste_pc'],
 }
+const KeyLoginBody = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+  key: z.string().min(10).max(40),
+  deviceName,
+  tpm: z.boolean(),
+  devicePublicKey: publicKey,
+  sessionPublicKey: publicKey,
+})
+const KEY_LOGIN_ERRORS: Record<string, [number, string]> = {
+  invalid: [401, 'email_ou_key_invalidos'],
+  limit: [429, 'muitas_tentativas'],
+  account_has_keys: [409, 'conta_ja_tem_key'],
+  other_device: [409, 'licenca_em_outro_pc'],
+  expired: [410, 'licenca_vencida'],
+  key_expired: [410, 'key_vencida'],
+  used_up: [409, 'key_esgotada'],
+  free_used: [409, 'key_free_ja_usada'],
+  used_on_pc: [409, 'key_ja_usada_neste_pc'],
+  banned: [403, 'conta_banida'],
+  device_banned: [403, 'dispositivo_banido'],
+}
 const REDEEM_ERRORS: Record<string, [number, string]> = {
   expired: [410, 'key_vencida'],
   used_up: [409, 'key_esgotada'],
@@ -376,6 +397,39 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
       if (r.status === 'expired') return json(200, { status: 'expired' })
       if (r.status === 'revoked') fail(403, 'dispositivo_revogado')
       if (r.status !== 'ok') fail(401, 'codigo_invalido')
+      return json(200, { status: 'ok', accessToken, refreshToken, accessExpiresIn: cfg.accessTtlSec, refreshExpiresIn: cfg.refreshTtlSec })
+    },
+
+    // Entrar com E-mail + Key (sem senha). A key é a credencial e fica presa a este PC: o banco confere
+    // tudo numa transação (dono, resgate, ativação no HWID, sessão) e limita as tentativas.
+    'POST /v1/key/login': async (req, signed, ctx) => {
+      const b = await deviceSigned(req, signed, KeyLoginBody)
+      const key = normalizeLicenseKey(b.key) ?? fail(401, 'email_ou_key_invalidos')
+      const accessToken = randomToken('vla_')
+      const refreshToken = randomToken('vlr_')
+      const input = {
+        email: b.email,
+        keyHash: await hashToken(key),
+        devicePublicKey: b.devicePublicKey,
+        deviceName: b.deviceName,
+        tpm: b.tpm,
+        ip: ctx.ip || null,
+        tokens: {
+          sessionPublicKey: b.sessionPublicKey,
+          accessHash: await hashToken(accessToken),
+          refreshHash: await hashToken(refreshToken),
+          accessExpiresAt: nowMs() + cfg.accessTtlSec * 1000,
+          refreshExpiresAt: nowMs() + cfg.refreshTtlSec * 1000,
+        },
+      }
+      let r = await store.keyLogin(input)
+      if (r === 'new_account') {
+        // Primeira entrada com uma key sem dono: cria a conta (só e-mail) e tenta de novo.
+        if ((await auth.createUserByEmail(b.email)) === 'error') fail(503, 'tente_de_novo')
+        r = await store.keyLogin(input)
+        if (r === 'new_account') fail(503, 'tente_de_novo')
+      }
+      if (r !== 'ok') fail(...(KEY_LOGIN_ERRORS[r] ?? [401, 'email_ou_key_invalidos']))
       return json(200, { status: 'ok', accessToken, refreshToken, accessExpiresIn: cfg.accessTtlSec, refreshExpiresIn: cfg.refreshTtlSec })
     },
 

@@ -27,41 +27,8 @@ const TOOLS: QuickTool[] = [
   { route: 'vault', group: 'Cloud Vault', name: 'Cloud Vault', text: 'Guardar e restaurar projetos, texturas e packs.', keys: 'Ctrl 7' },
 ]
 
-const NEWS = [
-  { version: '0.36.0', notes: ['Badge único e compacto: moedinha V + saldo (∞ TOKENS no PRO)', 'Custo em todos os botões de exportar, inclusive Tattoo (EXPORTAR · 25 TOKENS / ∞ PRO)', 'Keys do admin: uso único ou vários usos, tokens ∞ ou saldo definido, prazo para resgatar e bloqueio', 'FREE com tokens ∞ continua com marca d’água e sem recursos PRO'] },
-  { version: '0.35.0', notes: ['FREE: tokens só com key grátis (/key no Discord), presa ao PC para sempre; uma por PC e por conta', 'Moedinha com o saldo real (sincroniza com o servidor a cada 60 s)', 'Admin: tokens, ban de HWID, gestão de admins e auditoria no painel do site', 'PRO Shield: escrow_ignore antigo com stream/ não passa mais; fx_version forçado para cerulean'] },
-  { version: '0.34.1', notes: ['Cloth Studio: saldo de tokens com moedinha no topo'] },
-  { version: '0.34.0', notes: ['Tokens FREE: textura/handling 10, roupa 15, arma 20, veículo 25; PRO ilimitado', 'Custo em todos os botões de exportar, saldo sempre visível e bloqueio quando falta token', 'Débito só depois do arquivo pronto, com Idempotency-Key e extrato imutável em Licenças', 'Blindagem 32+, _hi.yft e live-sync PSD conferidos no servidor (PRO)'] },
-  { version: '0.33.0', notes: ['PRO Shield (exclusivo KEY PRO): pacote só com o que o FiveM usa, fxmanifest pronto para o Cfx Escrow (lua54, escrow_ignore restrito), sem caminhos locais e com SHA256SUMS.txt', 'Recursos .ydr/.ydd/.ytd/.yft não são alterados pela proteção (sem risco de crash)'] },
-  { version: '0.32.0', notes: ['Handling Lab no layout da referência: topo com tour, coluna de parâmetros fixa, 4 métricas e grade 2×2 de cartões', 'Mostradores com escala, marchas numeradas no gráfico de força, rótulos sem sobreposição e drag race com raias'] },
-  { version: '0.31.0', notes: ['Handling Lab: pista 3D removida; telemetria analítica que recalcula ao arrastar (final, 0–100, 1/4 de milha, volta)', 'Gráficos de força na roda × arrasto e velocidade × distância, arrancada animada e drag race de 1000 m', 'Classes base SPORT/SUPER/MUSCLE/OFFROAD/SEDAN, Stock/Fully upgraded/Reset e importação de handling.meta'] },
-  { version: '0.30.0', notes: ['Planos FREE (100 tokens a cada 30 dias, exportações com marca d’água VELLUM) e PRO (ilimitado, sem marca)', 'Blindagem: _hi.yft recebe as mesmas remoções e vidros; script de servidor valida entidade, distância, arma, taxa e dano real', 'Handling: carro não gira sozinho; volante volta ao centro e o escorregão some sem freio de mão', 'Sidecar com teste de round-trip (.ytd/.yft) no CI'] },
-  { version: '0.29.0', notes: ['Nova aba Tatuagens: Criador de Tatuagens com manequins intactos, clique no corpo e pacote FiveM (.ytd DXT5, PedDecorationCollection, fxmanifest e configs qb/esx/rcore/illenium)', 'Handling: física refeita (aderência por deriva, câmbio com corte, transferência de peso) e câmeras C: perseguição, capô, lateral, livre', 'Pista com faixas, marcas 0/100/200/400 m e slalom'] },
-  { version: '0.28.0', notes: ['Manequim masculino usado 100% intacto (sem cortes nem preenchimento)', '.ytd: só as texturas trocadas são regravadas, com mipmaps e DXT1/DXT5/BC7; as outras mantêm os bytes originais', 'Nova aba Handling em Carros: editor + pista de testes com telemetria e testes automáticos'] },
-  { version: '0.27.0', notes: ['Manequim masculino oficial (OBJ com cabeça, sem short, quadril liso)', 'Blindagem de 1 a 128 tiros por vidro com script FiveM no pacote', 'Aba Handling: editar handling.meta, presets, km/h, copiar XML e pacote FiveM'] },
-  { version: '0.26.0', notes: ['Vehicle Editor grava o .yft: remover logos/peças em todos os LODs e blindar vidros (IDs 120/122/123)', 'Isolar, focar (F) e marcar no 3D; checklist de exportação', 'Texture Studio com UV1 (livery) e UV0, template UV 2048x2048'] },
-  { version: '0.25.0', notes: ['Arquivos soltos (.yft, .ydd, .ytd com RSC7) agora são descomprimidos: carros e .ytd importados abrem', 'Vehicle Editor aceita pasta do resource; aviso claro para arquivo criptografado (CFX Escrow)', 'Manequim: short removido mesmo quando é malha separada'] },
-  { version: '0.24.0', notes: ['Carros: Vehicle Editor (lê .yft, .ytd, .meta ou .zip; hierarquia, rodas e vidros, seleção no 3D)', 'Carros: Texture Studio com UV real por slot, livery no 3D, Baixar UVMap e .ytd novo', 'Manequim próprio: carregue seu .obj/.glb no Estúdio (fica só neste PC)'] },
-  { version: '0.23.0', notes: ['Manequim feminino com o corpo do jogo: head_045, braços, lowr_010 e feet_001'] },
-  { version: '0.22.0', notes: ['Manequim masculino com pernas e pés do jogo (lowr_014 sem o short, feet_001) e quadril liso', 'Calça ou sapato vestido esconde a parte do manequim'] },
-  { version: '0.21.0', notes: ['Texturas das roupas pelo BCnEncoder e PNG opaco: fim das peças pretas', 'Peças sem .ytd usam a textura embutida no .ydd; sem textura ficam cinza-claro', 'Planos auxiliares (quadrados pretos) removidos; galeria mostra o pacote de cada peça', 'Manequim cru: sem calça e sem sapato base, pernas e pés lisos'] },
-  { version: '0.20.0', notes: ['Conta, Licenças e Dispositivos com seções e tabelas no padrão do design system', 'Meus arquivos: filtros sem quebra, cards com prévia e ações em ícone', 'Barra lateral com ícones finos; sliders, toggles e abas novos'] },
-  { version: '0.19.0', notes: ['Roupas do GTA com textura BC7 e cores certas (antes podiam ficar pretas)', 'Texturas mostra os mesmos objetos 3D girando do Gun Animator', 'Barra do personagem sem rolagem: luz, cores e braços no botão Estúdio', 'Instalador com metadados completos e SHA256SUMS na release'] },
-  { version: '0.18.0', notes: ['Barra de status com a pasta do GTA V', 'Abaixo de 1440px: botões do topo viram ícone e os extras do viewport vão para Mais', 'Gun Animator: Sólido, Material e Wire; Texturas: Salvar com Ctrl+S'] },
-  { version: '0.17.0', notes: ['Design system aplicado: superfícies, viewport mais claro, cantos secos, sem sombras', 'Início com painel Ambiente (GTA V, catálogo, workspace, Vault) com dados reais', 'Fluxo em 3 passos no Explorer e no Cloth Studio; barra recolhe em janela pequena (Ctrl+B)'] },
-  { version: '0.16.0', notes: ['Personagem do GTA completo, da cabeça aos pés, com cor única', 'Braços automáticos pela manga (Só Mãos, Manga Curta, Completo) ou escolha manual', 'Estúdio mais limpo: só o seletor de cor, sem Pele do GTA e Respiração'] },
-  { version: '0.15.0', notes: ['Roupa no personagem na mesma origem e escala do corpo, sem encaixe manual', 'Manequim claro com cor que troca de verdade; texturas no Explorer com erro visível', 'Meus arquivos com nome, descrição, prévia 3D e Visualizar; aba Carros em preparação'] },
-  { version: '0.14.0', notes: ['Leitor do GTA novo (CodeWalker.Core): catálogo, corpo real, texturas e .ymt do pack', 'Galeria com miniaturas, Ctrl+clique para combinar peças no personagem', 'Cloth Studio com variações A/B/C, Editar PSD, Editar UV e exportações'] },
-  { version: '0.13.0', notes: ['Explorer sem estouro de memória: .rpf mapeado, só os archives de roupa, peça extraída ao clicar', 'Busca e páginas de 100 no backend; 3D renderiza só quando algo muda e libera a VRAM', 'Logo original na entrada; dentro do app só o nome'] },
-  { version: '0.12.0', notes: ['Catálogo lê x64v, x64w, update.rpf e todos os dlcpacks, com progresso real, erros por archive e cache', 'Pastas de dump no catálogo', 'Roupa sempre aparece no personagem (corpo do GTA ou manequim), com textura', 'Janela menor sem texto quebrado; entrada nova com emblema'] },
-  { version: '0.11.0', notes: ['Setup do GTA V na primeira abertura e assinatura VELLUM nova', 'Explorer só com as roupas nativas do GTA V, por categoria, com prévia 3D ao clicar', 'Cloth Studio: categorias aparecem conforme importa, arrastar e soltar, ordem das texturas (a, b, c)'] },
-  { version: '0.10.0', notes: ['Gun Animator só para animar; Arma e Export com Arma, Anexos, Efeitos e Brilhos, exportando junto as animações', 'Efeitos > Imagens aceitam objeto 3D girando (.glb/.gltf/.obj/.fbx/.ydr)', 'Cloth Studio em 3 colunas, peça no personagem por slot e luz de estúdio clara'] },
-  { version: '0.9.0', notes: ['VELLUM Explorer: pastas, .rpf com as chaves do seu GTA5.exe, prévia 3D de .ydd/.ydr, texturas do .ytd, catálogo das roupas base, export .ydd/.ytd + .obj + UV', 'Cloth Studio: peças por gênero e slot, variações, Ctrl+J, print PNG, UV, edição de textura com live-sync, projeto e export add-on', 'Cloud Vault local: upload, busca, filtros, baixar, restaurar e excluir'] },
-  { version: '0.8.0', notes: ['Timeline exportada: anexos animados viram objetos presos à arma no client.lua', 'Gizmo G/R/S nos anexos, gravando chave ao soltar', 'Outliner: arma, ossos, peças e anexos (renomear, ocultar, vincular ao osso)'] },
-  { version: '0.7.2', notes: ['Timeline de keyframes: posição, rotação e escala por peça ou anexo, Play/Pause/Loop, FPS, Linear ou Ease-in-out'] },
-  { version: '0.7.1', notes: ['Hub inicial com acesso rápido, projetos recentes e status do ambiente', 'Edit Mode: a câmera só gira com Alt; o clique fica para os vértices', 'Anexos aceitam modelo 3D .ydr, além de .glb, .gltf, .obj e .fbx'] },
-  { version: '0.7.0', notes: ['Menu por categorias (Armas, Roupas) com atalhos', 'Visual mais limpo, sem brilhos e gradientes'] },
-]
+/** Novidades por versão (vazio no lançamento 0.0.0.0). Formato: { version: '0.0.1', notes: ['...'] }. */
+const NEWS: Array<{ version: string; notes: string[] }> = []
 
 function when(iso: string): string {
   const d = new Date(iso)
@@ -138,6 +105,7 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
           <section aria-label="Novidades" className="flex flex-col">
             <SectionTitle>Novidades</SectionTitle>
             <div className="flex flex-col">
+              {NEWS.length === 0 ? <p className="py-2.5 text-xs text-sand/55">Nenhuma novidade ainda.</p> : null}
               {NEWS.map((n) => (
                 <div key={n.version} className="grid grid-cols-[72px_minmax(0,1fr)] gap-4 border-b border-sand/10 py-2.5 last:border-0">
                   <span className="font-mono text-xs tabular-nums text-sand">v{n.version}</span>

@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { EntitlementRow } from '@vellum/contracts'
-import type { ActivateResult, AuthPort, ConnectRecord, ConsumeResult, DeviceRecord, LicenseRecord, RedeemResult, SessionRecord, StorePort } from '@vellum/launcher-api'
+import type { ActivateResult, AuthPort, ConnectRecord, ConsumeResult, DeviceRecord, KeyLoginStatus, LicenseRecord, RedeemResult, SessionRecord, StorePort } from '@vellum/launcher-api'
 
 const noPersist = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 
@@ -35,6 +35,13 @@ export function supabaseAuth(admin: SupabaseClient): AuthPort {
       if (error || !data.user) return null
       return { email: data.user.email ?? '', hasVerifiedMfa: verifiedMfa(data.user.factors) }
     },
+    async createUserByEmail(email) {
+      // Conta sem senha (entra no Launcher com E-mail + Key). E-mail marcado como confirmado: quem
+      // comprova a posse da conta é a key, que fica presa ao PC.
+      const { error } = await admin.auth.admin.createUser({ email, email_confirm: true })
+      if (!error) return 'ok'
+      return error.code === 'email_exists' || error.status === 422 ? 'exists' : 'error'
+    },
   }
 }
 
@@ -43,7 +50,7 @@ type SessionRow = {
   user_id: string
   device_id: string
   session_public_key: string
-  aal: 'aal1' | 'aal2'
+  aal: 'aal1' | 'aal2' | 'key'
   access_expires_at: string
   refresh_expires_at: string
   revoked_at: string | null
@@ -282,6 +289,24 @@ export function supabaseStore(db: SupabaseClient): StorePort {
     async listTokenLedger(userId, limit) {
       const rows = check(await db.from('token_ledger').select('action, cost, balance_after, created_at').eq('user_id', userId).order('id', { ascending: false }).limit(limit)) as Array<{ action: string; cost: number; balance_after: number; created_at: string }>
       return rows.map((r) => ({ action: r.action, cost: r.cost, balanceAfter: r.balance_after, createdAt: r.created_at }))
+    },
+    async keyLogin(i) {
+      const r = check(
+        await db.rpc('launcher_key_login', {
+          p_email: i.email,
+          p_hash: i.keyHash,
+          p_public_key: i.devicePublicKey,
+          p_device_name: i.deviceName,
+          p_tpm: i.tpm,
+          p_ip: i.ip,
+          p_session_public_key: i.tokens.sessionPublicKey,
+          p_access_hash: i.tokens.accessHash,
+          p_refresh_hash: i.tokens.refreshHash,
+          p_access_expires_at: iso(i.tokens.accessExpiresAt),
+          p_refresh_expires_at: iso(i.tokens.refreshExpiresAt),
+        }),
+      ) as { status: KeyLoginStatus }
+      return r.status
     },
     async redeemKey(userId, keyHash) {
       // Uso único ou vários usos, prazo e bloqueio: tudo decidido no banco (launcher_redeem_key).
