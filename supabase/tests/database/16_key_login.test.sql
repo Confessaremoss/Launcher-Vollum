@@ -16,6 +16,7 @@ create function pg_temp.login(p_email text, p_hash text, p_pk text, p_n int) ret
   select public.launcher_key_login(p_email, p_hash, p_pk, 'PC', true, '10.0.0.1', 'spk',
     'acc' || p_n || repeat('x', 40), 'ref' || p_n || repeat('x', 40), now() + interval '15 minutes', now() + interval '30 days') ->> 'status'
 $$;
+grant execute on function pg_temp.login(text, text, text, int) to service_role;
 
 set local role service_role;
 
