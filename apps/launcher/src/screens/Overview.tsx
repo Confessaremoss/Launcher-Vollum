@@ -28,6 +28,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.35.0', notes: ['FREE: tokens só com key grátis (/key no Discord), presa ao PC para sempre; uma por PC e por conta', 'Moedinha com o saldo real (sincroniza com o servidor a cada 60 s)', 'Admin: tokens, ban de HWID, gestão de admins e auditoria no painel do site', 'PRO Shield: escrow_ignore antigo com stream/ não passa mais; fx_version forçado para cerulean'] },
   { version: '0.34.1', notes: ['Cloth Studio: saldo de tokens com moedinha no topo'] },
   { version: '0.34.0', notes: ['Tokens FREE: textura/handling 10, roupa 15, arma 20, veículo 25; PRO ilimitado', 'Custo em todos os botões de exportar, saldo sempre visível e bloqueio quando falta token', 'Débito só depois do arquivo pronto, com Idempotency-Key e extrato imutável em Licenças', 'Blindagem 32+, _hi.yft e live-sync PSD conferidos no servidor (PRO)'] },
   { version: '0.33.0', notes: ['PRO Shield (exclusivo KEY PRO): pacote só com o que o FiveM usa, fxmanifest pronto para o Cfx Escrow (lua54, escrow_ignore restrito), sem caminhos locais e com SHA256SUMS.txt', 'Recursos .ydr/.ydd/.ytd/.yft não são alterados pela proteção (sem risco de crash)'] },

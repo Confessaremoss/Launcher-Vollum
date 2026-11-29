@@ -17,7 +17,7 @@ import { TextureStudio } from '../modules/vehicle/TextureStudio'
 import { HandlingLab } from '../modules/handling/HandlingLab'
 import { TattooModule } from '../modules/tattoo/TattooModule'
 import { refreshTokens } from '../api'
-import { PlanBadge, TokenStatus, UpgradeModal } from './plan'
+import { PlanBadge, TokenStatus, UpgradeModal, useTokenSync } from './plan'
 import { GunAnimatorModule } from '../modules/gun-animator/GunAnimatorModule'
 import { WeaponsModule, type WeaponsTool } from '../modules/weapons/WeaponsModule'
 import { ACCOUNT_TOOLS, CATEGORIES, type AppRoute, type NavTool } from './moduleRegistry'
@@ -40,6 +40,7 @@ function loadOpen(): Record<string, boolean> {
 }
 
 export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }: Props) {
+  useTokenSync()
   const [route, setRoute] = useState<AppRoute>('overview')
   const weaponsTool: WeaponsTool = route === 'texture' || route === 'meta' ? route : 'weapons'
   const weaponsArea = route === 'weapons' || route === 'texture' || route === 'meta'

@@ -22,3 +22,10 @@ test('PRO: tudo liberado e ∞ no botão; custo do servidor tem prioridade e val
   assert.equal(costLabel({ ...free(100), costs: { cloth: -5 } }, 'cloth'), '15 tokens')
   assert.equal(costLabel({ ...free(100), costs: { cloth: Number.NaN } }, 'cloth'), '15 tokens')
 })
+
+test('FREE sem key grátis ativada: nada que custe token passa', () => {
+  const t: Tokens = { plan: 'free', unlimited: false, balance: 0, allowance: 0, watermark: true, needsKey: true }
+  assert.deepEqual(gate(t, 'texture'), { ok: false, code: 'key_free_necessaria', have: 0, need: 10 })
+  assert.equal(gate(t, 'raw').ok, true)
+  assert.equal(costLabel(t, 'cloth'), '15 tokens · ative a key grátis')
+})

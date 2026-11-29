@@ -382,8 +382,15 @@ test('tokens: FREE começa com 100, cada exportação debita, recurso PRO é rec
   const userId = ctx.store.sessions[0]!.userId
   const sess = { access: a.access, key: a.sk }
 
+  // Sem key grátis ativada neste PC: 0 tokens, exportação paga recusada.
   let r = await ctx.call('/v1/tokens', { session: sess })
-  assert.deepEqual([r.status, r.json.plan, r.json.balance, r.json.watermark], [200, 'free', 100, true])
+  assert.deepEqual([r.status, r.json.balance, r.json.needsKey], [200, 0, true])
+  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'cloth' } })
+  assert.deepEqual([r.status, r.json.error], [403, 'key_free_necessaria'])
+  assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'raw' } })).status, 200, 'raw continua livre')
+  await activateFree(ctx, userId, sess)
+  r = await ctx.call('/v1/tokens', { session: sess })
+  assert.deepEqual([r.status, r.json.plan, r.json.balance, r.json.watermark, r.json.needsKey], [200, 'free', 100, true, false])
   r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'cloth' } })
   assert.deepEqual([r.status, r.json.balance, r.json.cost], [200, 85, 15])
   r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle_pro' } })
@@ -418,9 +425,28 @@ test('tokens: 30 exportações em paralelo nunca deixam saldo negativo nem cobra
   const a = await connected(ctx, 'paralelo@test.dev')
   const userId = ctx.store.sessions.at(-1)!.userId
   const sess = { access: a.access, key: a.sk }
+  await activateFree(ctx, userId, sess)
   const results = await Promise.all(Array.from({ length: 30 }, () => ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'cloth', idempotencyKey: crypto.randomUUID() } })))
   const ok = results.filter((r) => r.status === 200).length
   assert.equal(ok, 6, '100 / 15 = 6 exportações')
   assert.ok(results.filter((r) => r.status !== 200).every((r) => r.json.error === 'sem_tokens'))
   assert.equal(ctx.store.wallets.get(userId), 10)
+})
+
+async function activateFree(ctx: Ctx, userId: string, sess: { access: string; key: Key }) {
+  const id = crypto.randomUUID()
+  ctx.store.licenses.push({ id, userId, keyHash: null, productId: 'free', status: 'available', durationDays: null, deviceId: null, activatedAt: null, expiresAt: null, keyHint: null })
+  assert.equal((await ctx.call('/v1/licenses/activate', { session: sess, body: { licenseId: id } })).status, 200)
+}
+
+test('HWID banido: nem conecta de novo nem usa a sessão', async () => {
+  const ctx = await setup()
+  const a = await connected(ctx, 'hwid@test.dev')
+  const sess = { access: a.access, key: a.sk }
+  assert.equal((await ctx.call('/v1/me', { session: sess })).status, 200)
+  ctx.store.deviceBans.add(a.device.pub)
+  const r = await ctx.call('/v1/me', { session: sess })
+  assert.deepEqual([r.status, r.json.error], [403, 'dispositivo_banido'])
+  const again = await start(ctx, a.device)
+  assert.deepEqual([again.status, again.json.error], [403, 'dispositivo_banido'])
 })

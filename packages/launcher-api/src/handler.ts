@@ -110,6 +110,8 @@ const ACTIVATE_ERRORS: Record<string, [number, string]> = {
   other_device: [409, 'licenca_em_outro_pc'],
   expired: [410, 'licenca_vencida'],
   banned: [403, 'conta_banida'],
+  free_used: [409, 'key_free_ja_usada'],
+  device_banned: [403, 'dispositivo_banido'],
 }
 
 const LookupBody = z.object({ userCode: z.string().max(20) })
@@ -168,6 +170,7 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
     const sig = req.headers.get(SIGNING.deviceSignature) ?? ''
     if (!(await verifyP256(data.devicePublicKey, sig, signed.message))) fail(401, 'assinatura_invalida')
     await consumeNonce(`d:${data.devicePublicKey}`, signed.nonce)
+    if (await store.isDeviceBanned(data.devicePublicKey)) fail(403, 'dispositivo_banido')
     return data
   }
 
@@ -186,6 +189,10 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
     if (await store.isBanned(s.userId)) {
       await store.revokeSession(s.id)
       fail(403, 'conta_banida')
+    }
+    if (await store.isDeviceBanned(s.devicePublicKey)) {
+      await store.revokeSession(s.id)
+      fail(403, 'dispositivo_banido')
     }
     await store.touchDevice(s.deviceId, clock())
     return s
@@ -214,6 +221,14 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
   async function planOf(s: SessionRecord) {
     const rows = [...(await store.listEntitlements(s.userId)), ...licenseRows(await store.listLicenses(s.userId), s.deviceId)]
     return resolvePlan(rows, clock())
+  }
+
+  /** O FREE só tem tokens com uma key grátis ativada NESTE PC (HWID). */
+  async function hasFreeKey(s: SessionRecord) {
+    const now = nowMs()
+    return (await store.listLicenses(s.userId)).some(
+      (l) => l.productId === 'free' && l.status === 'available' && l.deviceId === s.deviceId && l.activatedAt !== null && (l.expiresAt === null || Date.parse(l.expiresAt) > now),
+    )
   }
 
   async function readJson(req: Request): Promise<unknown> {
@@ -386,8 +401,9 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
       const s = await sessionSigned(req, signed)
       const plan = await planOf(s)
       if (plan !== 'free') return json(200, { plan, unlimited: true, balance: null, allowance: null, watermark: false, costs: TOKEN_COSTS })
+      if (!(await hasFreeKey(s))) return json(200, { plan, unlimited: false, balance: 0, allowance: 0, watermark: true, needsKey: true, costs: TOKEN_COSTS })
       const balance = await store.spendTokens(s.userId, 'raw', 0, FREE_ALLOWANCE, FREE_PERIOD_DAYS)
-      return json(200, { plan, unlimited: false, balance, allowance: FREE_ALLOWANCE, watermark: true, costs: TOKEN_COSTS })
+      return json(200, { plan, unlimited: false, balance, allowance: FREE_ALLOWANCE, watermark: true, needsKey: false, costs: TOKEN_COSTS })
     },
 
     'GET /v1/tokens/history': async (req, signed) => {
@@ -405,6 +421,10 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
       if (plan !== 'free') return json(200, { plan, unlimited: true, balance: null, allowance: null, watermark: false })
       const cost = TOKEN_COSTS[b.action as keyof typeof TOKEN_COSTS]
       if (cost === 'pro') fail(403, 'recurso_pro')
+      if (!(await hasFreeKey(s))) {
+        if (cost !== 0) fail(403, 'key_free_necessaria')
+        return json(200, { plan, unlimited: false, balance: 0, allowance: 0, watermark: true, cost: 0, needsKey: true })
+      }
       const r = await store.spendTokensOnce(s.userId, b.action, cost as number, FREE_ALLOWANCE, FREE_PERIOD_DAYS, b.idempotencyKey ?? null)
       if (r.status === 'conflict') fail(409, 'idempotencia_conflito')
       if (r.status === 'insufficient') fail(402, 'sem_tokens')

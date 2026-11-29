@@ -61,30 +61,58 @@ fn quoted(list: &[String]) -> String {
     list.iter().map(|f| format!("  '{f}',")).collect::<Vec<_>>().join("\n")
 }
 
-/// lua54 + escrow_ignore restrito (configs e metas; nunca stream/).
-pub fn harden_manifest(text: &str, files_in_resource: &[String]) -> String {
-    let mut s = text.to_string();
-    if !s.contains("lua54") {
-        s = match s.find("game '") {
-            Some(i) => {
-                let end = s[i..].find('\n').map(|e| i + e + 1).unwrap_or(s.len());
-                format!("{}lua54 'yes'\n{}", &s[..end], &s[end..])
+/// Tira os blocos escrow_ignore que já vierem no manifesto (de um resource original, por exemplo):
+/// um `'stream/*.yft'` ali deixaria o modelo sem criptografia no Escrow.
+fn strip_escrow_ignore(text: &str) -> String {
+    let mut out = Vec::new();
+    let mut skip = false;
+    for line in text.lines() {
+        let t = line.trim_start();
+        if skip {
+            if t.contains('}') {
+                skip = false;
             }
-            None => format!("lua54 'yes'\n{s}"),
-        };
-    }
-    if !s.contains("escrow_ignore") {
-        let ignore: Vec<String> = files_in_resource
-            .iter()
-            .filter(|f| {
-                let l = f.to_ascii_lowercase();
-                !l.starts_with("stream/") && (l.ends_with(".meta") || (l.ends_with(".lua") && (l.contains("config") || l.starts_with("data/"))))
-            })
-            .cloned()
-            .collect();
-        if !ignore.is_empty() {
-            s.push_str(&format!("\n-- Cfx Escrow: só configs e metas ficam abertos; stream/ e scripts são protegidos ao subir no portal.\nescrow_ignore {{\n{}\n}}\n", quoted(&ignore)));
+            continue;
         }
+        if t.starts_with("escrow_ignore") {
+            skip = !t.contains('}');
+            continue;
+        }
+        out.push(line);
+    }
+    let mut s = out.join("\n");
+    if text.ends_with('\n') {
+        s.push('\n');
+    }
+    s
+}
+
+/// fx_version cerulean + game gta5 + lua54 e escrow_ignore restrito (configs e metas; nunca stream/).
+pub fn harden_manifest(text: &str, files_in_resource: &[String]) -> String {
+    let mut lines: Vec<String> = strip_escrow_ignore(text).lines().map(str::to_string).collect();
+    lines.retain(|l| {
+        let t = l.trim_start();
+        !(t.starts_with("fx_version") || t.starts_with("game ") || t.starts_with("game'") || t.starts_with("games ") || t.starts_with("lua54"))
+    });
+    // Comentários do topo continuam em cima.
+    let top = lines.iter().take_while(|l| l.trim_start().starts_with("--")).count();
+    let mut s = lines[..top].join("\n");
+    if top > 0 {
+        s.push('\n');
+    }
+    s.push_str("fx_version 'cerulean'\ngame 'gta5'\nlua54 'yes'\n");
+    s.push_str(&lines[top..].join("\n"));
+    s.push('\n');
+    let ignore: Vec<String> = files_in_resource
+        .iter()
+        .filter(|f| {
+            let l = f.to_ascii_lowercase();
+            !l.starts_with("stream/") && !l.contains("/stream/") && (l.ends_with(".meta") || (l.ends_with(".lua") && (l.contains("config") || l.starts_with("data/"))))
+        })
+        .cloned()
+        .collect();
+    if !ignore.is_empty() {
+        s.push_str(&format!("\n-- Cfx Escrow: só configs e metas ficam abertos; stream/ e scripts são criptografados ao subir no portal.\nescrow_ignore {{\n{}\n}}\n", quoted(&ignore)));
     }
     s
 }
@@ -152,6 +180,18 @@ pub fn shield_zip(bytes: &[u8]) -> Option<(Vec<u8>, Report)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn escrow_ignore_antigo_com_stream_nao_sobrevive() {
+        let fx = "-- meu carro\nfx_version 'adamant'\ngame 'gta5'\nescrow_ignore {\n  'stream/*.yft',\n  'stream/carro.ytd',\n}\nfiles { 'data/vehicles.meta' }\n";
+        let out = harden_manifest(fx, &["data/vehicles.meta".into(), "stream/carro.yft".into()]);
+        assert!(out.starts_with("-- meu carro\nfx_version 'cerulean'\ngame 'gta5'\nlua54 'yes'"), "{out}");
+        assert!(!out.contains("adamant"));
+        let block = &out[out.find("escrow_ignore {").expect("bloco")..];
+        assert!(!block.contains("'stream/"), "nada de stream no escrow_ignore: {out}");
+        assert_eq!(out.matches("escrow_ignore").count(), 1);
+        assert!(out.contains("'data/vehicles.meta'"));
+    }
 
     fn entry(name: &str, data: &[u8]) -> Entry {
         Entry { name: name.into(), method: 0, crc: crc32(data), size: data.len() as u32, data: data.to_vec() }

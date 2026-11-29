@@ -20,6 +20,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     { href: '/admin/licencas', label: t('nav.licenses') },
     { href: '/admin/keys', label: t('nav.keys') },
     { href: '/admin/usuarios', label: t('nav.users') },
+    { href: '/admin/admins', label: t('nav.admins') },
+    { href: '/admin/auditoria', label: t('nav.audit') },
     { href: '/painel', label: t('nav.back'), muted: true },
   ]
   return (

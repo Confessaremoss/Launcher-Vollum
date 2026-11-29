@@ -35,7 +35,7 @@ select is(public.admin_status(), 'ok', 'admin aal2 entra');
 insert into keys select public.admin_create_keys('pro', 30, 2, 'teste');
 select is((select count(*)::int from keys), 2, 'gerou 2 keys');
 select ok((select bool_and(k ~ '^VLM(-[A-Z2-9]{4}){4}$') from keys), 'formato VLM-XXXX-XXXX-XXXX-XXXX');
-select throws_ok($$ select public.admin_create_keys('free', 30, 1) $$, '22023', null, 'não gera key do plano free');
+select is((select count(*)::int from public.admin_create_keys('free', null, 1)), 1, 'gera key grátis (plano free)');
 select throws_ok($$ select public.admin_create_keys('pro', 30, 51) $$, '22023', null, 'no máximo 50 por vez');
 
 -- Cliente resgata uma key (formato flexível: minúsculas e sem traços).

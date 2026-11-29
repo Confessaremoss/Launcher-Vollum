@@ -274,7 +274,9 @@
       "licenses": "Licenças",
       "keys": "Gerar keys",
       "users": "Usuários",
-      "back": "Voltar ao painel"
+      "back": "Voltar ao painel",
+      "audit": "Auditoria",
+      "admins": "Admins"
     },
     "needsMfaTitle": "Ative a verificação em duas etapas",
     "needsMfaBody": "A área administrativa só funciona com 2FA ativo e confirmado nesta sessão. Ative em Segurança e entre de novo.",
@@ -336,6 +338,26 @@
     "noPcs": "Nenhum PC conectado.",
     "lastSeen": "visto",
     "revoked": "Revogado",
-    "disconnectPc": "Desconectar PC"
+    "disconnectPc": "Desconectar PC",
+    "tokens": "Tokens",
+    "tokensBalance": "Saldo",
+    "tokensNone": "sem carteira (key grátis não usada)",
+    "setTokens": "Definir saldo",
+    "recentSpend": "Últimos lançamentos",
+    "hwidBanned": "HWID banido",
+    "banHwid": "Banir HWID",
+    "unbanHwid": "Desbanir HWID",
+    "accounts": "contas",
+    "fingerprint": "HWID",
+    "adminsTitle": "Administradores",
+    "adminsExplain": "Promova por e-mail. O novo admin só usa o painel com 2FA ativo. Você não pode remover a si mesmo nem o último admin.",
+    "grant": "Tornar admin",
+    "revokeAdmin": "Remover admin",
+    "email": "E-mail",
+    "auditExplain": "Ações administrativas e mudanças em licenças, dispositivos e tokens (somente leitura; o banco não deixa alterar).",
+    "when": "Quando",
+    "who": "Quem",
+    "what": "Ação",
+    "target": "Alvo"
   }
 }

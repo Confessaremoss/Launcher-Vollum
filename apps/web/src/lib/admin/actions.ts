@@ -77,3 +77,27 @@ export async function setBan(form: FormData) {
 export async function revokeDeviceAdmin(form: FormData) {
   await rpc('admin_revoke_device', { p_device: Id.parse(field(form, 'device')) })
 }
+
+export async function setTokens(form: FormData) {
+  await rpc('admin_set_tokens', {
+    p_user: Id.parse(field(form, 'user')),
+    p_balance: z.coerce.number().int().min(0).max(1_000_000).parse(field(form, 'balance')),
+    p_reason: field(form, 'reason').slice(0, 200) || null,
+  })
+}
+
+export async function banHwid(form: FormData) {
+  await rpc('admin_ban_hwid', { p_device: Id.parse(field(form, 'device')), p_reason: field(form, 'reason').slice(0, 200) || null })
+}
+
+export async function unbanHwid(form: FormData) {
+  await rpc('admin_unban_hwid', { p_device: Id.parse(field(form, 'device')) })
+}
+
+export async function grantAdmin(form: FormData) {
+  await rpc('admin_grant', { p_email: z.email().max(254).parse(field(form, 'email').trim().toLowerCase()) })
+}
+
+export async function revokeAdmin(form: FormData) {
+  await rpc('admin_revoke', { p_user: Id.parse(field(form, 'user')) })
+}
