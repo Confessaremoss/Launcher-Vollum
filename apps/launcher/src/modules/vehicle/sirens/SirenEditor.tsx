@@ -10,7 +10,7 @@ import { StepHeader } from '../../../ui'
 import { loadVehicle, vehicleStore, type LoadStep } from '../store'
 import { VehicleViewer } from '../viewer'
 import {
-  AUDIO, COLORS, ID_MAX, ID_MIN, MAX_SIRENS, PATTERNS, carcolsIds, initialSetup, isLightPart, isOn, sirenSlot, validate,
+  AUDIO, COLORS, COLOR_PAIRS, ID_MAX, ID_MIN, MAX_SIRENS, PATTERNS, applyColorPair, carcolsIds, initialSetup, isLightPart, isOn, mirrorPatch, sirenSlot, validate,
   type Pattern, type Siren, type SirenSetup,
 } from './model'
 import { buildSirenPack } from './pack'
@@ -115,7 +115,8 @@ export function SirenEditor() {
         if (!s.enabled) continue
         // Controlador ligado: o pisca segue o ritmo do tom (grupo A/B), Aux 1 strobe acende tudo.
         if (p.active) { on.set(s.slot, p.strobe || (s.group === 'A' ? p.a : p.b) ? 1 : 0); continue }
-        on.set(s.slot, !playing ? 1 : s.pattern === 'rotativo' ? 0.5 + 0.5 * Math.sin(t * s.rotationSpeed * Math.PI * 2 + (s.group === 'B' ? Math.PI : 0)) : isOn(s, setup.bpm, t) ? 1 : 0)
+        const lit = !playing ? 1 : s.pattern === 'rotativo' ? 0.5 + 0.5 * Math.sin(t * s.rotationSpeed * Math.PI * 2 + (s.group === 'B' ? Math.PI : 0)) : isOn(s, setup.bpm, t) ? 1 : 0
+        on.set(s.slot, lit * Math.min(1, (setup.brightness ?? 100) / 100))
       }
       viewer.current?.setSirenStates(on)
       raf = requestAnimationFrame(tick)
@@ -139,6 +140,19 @@ export function SirenEditor() {
     const { slot: _s, ...rest } = siren
     patchSiren(n, { ...rest, enabled: true, dx: 0, dy: 0, dz: 0, rx: 0, ry: 0, rz: 0 })
     setSel(n)
+  }
+  /** Copiar para o outro lado: o próximo osso sirenN livre vai para a posição espelhada (esquerda ↔ direita). */
+  const mirror = () => {
+    const n = nextFree()
+    const from = siren ? bonePos.get(siren.slot) : undefined
+    const to = n === undefined ? undefined : bonePos.get(n)
+    if (!siren || !from) { setMsg('Selecione uma sirene que tenha osso no .yft.'); return }
+    if (n === undefined || !to) { setMsg(`Sem osso de sirene livre para o outro lado. O launcher só move ossos sirenN que já existem no .yft (${present.length} neste modelo); não cria osso novo.`); return }
+    const p = mirrorPatch(siren, from, to)
+    if ([p.dx ?? 0, p.dy ?? 0, p.dz ?? 0].some((v) => Math.abs(v) > 5)) { setMsg(`O osso siren${n} está longe demais da posição espelhada (mais de 5 m). Use outro modelo ou mova pelos campos.`); return }
+    patchSiren(n, p)
+    setSel(n)
+    setMsg(`siren${siren.slot} copiada para o outro lado no osso siren${n}.`)
   }
   const isolateLights = () => {
     const keep = new Set(lightParts.map((p) => p.name))
@@ -300,6 +314,7 @@ export function SirenEditor() {
               <div className="grid grid-cols-3 gap-1">
                 {(['rx', 'ry', 'rz'] as const).map((k) => <Num key={k} title={k} value={siren[k]} min={-180} max={180} step={1} onChange={(v) => patchSiren(siren.slot, { [k]: v } as Partial<Siren>)} />)}
               </div>
+              <button type="button" className={`${btn()} w-full`} disabled={!siren.enabled || !bonePos.has(siren.slot)} onClick={mirror} title="Liga o próximo osso sirenN livre na posição espelhada (esquerda ↔ direita), com a mesma cor e padrão">Copiar para o outro lado</button>
               <p className="text-[11px] leading-snug text-sand/35">Mover ou girar grava o osso no .yft (e no _hi.yft). Sem mudança, o .yft vai igual ao original.</p>
             </div>
           ) : <p className="p-3 text-sand/35">Selecione uma sirene.</p>}
@@ -309,7 +324,16 @@ export function SirenEditor() {
             <div className="flex flex-col gap-2 p-3">
               <div className="grid grid-cols-2 gap-2">
                 <div><p className={label}>ID sirenSettings</p><div className="mt-1"><Num title={`ID (${ID_MIN}–${ID_MAX})`} value={setup.id} min={ID_MIN} max={ID_MAX} step={1} onChange={(v) => patch({ id: Math.round(v) })} /></div></div>
-                <div><p className={label}>BPM</p><div className="mt-1"><Num title="BPM (60–1500)" value={setup.bpm} min={60} max={1500} step={10} onChange={(v) => patch({ bpm: Math.round(v) })} /></div></div>
+                <div><p className={label}>BPM</p><div className="mt-1"><Num title="BPM (60–1500): velocidade do pisca, uma só para o carro inteiro" value={setup.bpm} min={60} max={1500} step={10} onChange={(v) => patch({ bpm: Math.round(v) })} /></div></div>
+              </div>
+              <div><p className={label}>Brilho de todas as luzes (%)</p><div className="mt-1"><Num title="Brilho (10–200%): multiplica a intensidade de cada sirene" value={setup.brightness ?? 100} min={10} max={200} step={5} onChange={(v) => patch({ brightness: Math.round(v) })} /></div></div>
+              <div><p className={label}>Cores (grupo A / grupo B)</p>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {COLOR_PAIRS.map(([a, b, n]) => (
+                    <button key={n} type="button" title={`${n}: aplica nas sirenes ligadas (A = 1ª cor, B = 2ª)`} aria-label={n} onClick={() => setSetup((c) => (c ? applyColorPair(c, a, b) : c))}
+                      className="h-6 w-6 rounded-[2px] border border-sand/20 hover:border-sand/[0.38]" style={{ background: `linear-gradient(90deg, ${a} 50%, ${b} 50%)` }} />
+                  ))}
+                </div>
               </div>
               <div><p className={label}>Nome</p><input className={`${input} mt-1 w-full`} value={setup.name} maxLength={48} onChange={(e) => patch({ name: e.target.value.replace(/[^A-Za-z0-9_]/g, '') })} /></div>
               <div className="grid grid-cols-2 gap-2">
