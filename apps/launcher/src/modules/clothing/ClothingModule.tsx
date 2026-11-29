@@ -14,7 +14,7 @@ import { buildClothResource, ymtSpec } from './resource'
 import { diffuseIndex, texturePng, ytdTextures, diffusePng, type TexInfo } from './texture'
 import { Gallery } from '../catalog/Gallery'
 import { CharacterPreview, type Worn } from '../catalog/CharacterPreview'
-import { CostTag, ShieldToggle, isPro, useTokens } from '../../app/plan'
+import { CostTag, ShieldToggle, TokenCoin, isPro, useTokens } from '../../app/plan'
 
 const head = 'font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55'
 
@@ -300,7 +300,8 @@ export function ClothingModule() {
     <div className="flex h-full min-w-0 flex-col">
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-sand/10 px-3">
         <span className="whitespace-nowrap text-[13px] font-semibold text-sand">Cloth Studio</span>
-        <span className="ml-auto flex gap-1.5">
+        <span className="ml-auto flex items-center gap-1.5">
+          <TokenCoin />
           {fileInput('Abrir projeto', '.zip', false, (f) => { const x = f?.[0]; if (x) void openProject(x) }, `${btn('ghost')}`)}
           <button type="button" className={`${btn('ghost')}`} onClick={() => void saveProject()} disabled={!project.pieces.length}>Salvar projeto</button>
         </span>

@@ -28,6 +28,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.34.1', notes: ['Cloth Studio: saldo de tokens com moedinha no topo'] },
   { version: '0.34.0', notes: ['Tokens FREE: textura/handling 10, roupa 15, arma 20, veículo 25; PRO ilimitado', 'Custo em todos os botões de exportar, saldo sempre visível e bloqueio quando falta token', 'Débito só depois do arquivo pronto, com Idempotency-Key e extrato imutável em Licenças', 'Blindagem 32+, _hi.yft e live-sync PSD conferidos no servidor (PRO)'] },
   { version: '0.33.0', notes: ['PRO Shield (exclusivo KEY PRO): pacote só com o que o FiveM usa, fxmanifest pronto para o Cfx Escrow (lua54, escrow_ignore restrito), sem caminhos locais e com SHA256SUMS.txt', 'Recursos .ydr/.ydd/.ytd/.yft não são alterados pela proteção (sem risco de crash)'] },
   { version: '0.32.0', notes: ['Handling Lab no layout da referência: topo com tour, coluna de parâmetros fixa, 4 métricas e grade 2×2 de cartões', 'Mostradores com escala, marchas numeradas no gráfico de força, rótulos sem sobreposição e drag race com raias'] },
