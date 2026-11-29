@@ -14,6 +14,7 @@ import {
   type Pattern, type Siren, type SirenSetup,
 } from './model'
 import { buildSirenPack } from './pack'
+import { SirenPanel, type PanelLights } from './SirenPanel'
 
 const STEPS: Record<LoadStep, string> = { yft: 'Identificando YFT', ytd: 'Lendo YTD e metas', preview: 'Montando preview 3D' }
 const label = 'font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55'
@@ -37,6 +38,9 @@ export function SirenEditor() {
   const [step, setStep] = useState<LoadStep | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [panel, setPanel] = useState(true)
+  /** Estado do giroflex do controlador (quando ligado, comanda o pisca do 3D). */
+  const panelLights = useRef<PanelLights>({ active: false, a: false, b: false, strobe: false, takedown: false, advisor: -1 })
 
   useEffect(() => {
     if (!host.current) return
@@ -106,12 +110,15 @@ export function SirenEditor() {
     const tick = () => {
       const t = (performance.now() - t0) / 1000
       const on = new Map<number, number>()
+      const p = panelLights.current
       for (const s of setup.sirens) {
         if (!s.enabled) continue
+        // Controlador ligado: o pisca segue o ritmo do tom (grupo A/B), Aux 1 strobe acende tudo.
+        if (p.active) { on.set(s.slot, p.strobe || (s.group === 'A' ? p.a : p.b) ? 1 : 0); continue }
         on.set(s.slot, !playing ? 1 : s.pattern === 'rotativo' ? 0.5 + 0.5 * Math.sin(t * s.rotationSpeed * Math.PI * 2 + (s.group === 'B' ? Math.PI : 0)) : isOn(s, setup.bpm, t) ? 1 : 0)
       }
       viewer.current?.setSirenStates(on)
-      if (playing) raf = requestAnimationFrame(tick)
+      raf = requestAnimationFrame(tick)
     }
     tick()
     return () => cancelAnimationFrame(raf)
@@ -222,6 +229,7 @@ export function SirenEditor() {
               <button type="button" className={segItem(!playing)} onClick={() => setPlaying(false)}>Parado</button>
             </div>
             <span className="min-w-0 flex-1" />
+            <button type="button" className={btn(panel ? 'active' : 'secondary')} onClick={() => setPanel(!panel)} title="Mostra/esconde o controlador de sirene (simulador de som e luzes)">Controlador</button>
             <button type="button" className={btn()} disabled={!vehicle} onClick={isolateLights} title="Mostra só as peças de luz (siren, lightbar, extra_*)">Isolar luzes</button>
             <button type="button" className={btn()} disabled={!vehicle} onClick={() => viewer.current?.setHidden(new Set())}>Mostrar tudo</button>
             <button type="button" className={btn()} disabled={!vehicle} onClick={() => viewer.current?.view('top')}>Topo</button>
@@ -242,6 +250,13 @@ export function SirenEditor() {
             ) : null}
             {step ? <span className="absolute right-3 top-3 border border-sand/10 bg-ink-900 px-2 py-1 font-mono text-[11px] text-sand/75">{STEPS[step]}…</span> : null}
           </div>
+          {panel ? (
+            <SirenPanel
+              colorA={setup?.sirens.find((s) => s.enabled && s.group === 'A')?.color ?? '#ff0000'}
+              colorB={setup?.sirens.find((s) => s.enabled && s.group === 'B')?.color ?? '#0033ff'}
+              onLights={(l) => { panelLights.current = l }}
+            />
+          ) : null}
         </section>
 
         <aside className="flex w-[clamp(260px,18vw,340px)] shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-ink-900 text-xs">

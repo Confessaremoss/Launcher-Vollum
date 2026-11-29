@@ -71,3 +71,13 @@ test('movimento de osso só para sirenes ligadas com deslocamento', () => {
   c.sirens[1] = { ...c.sirens[1]!, dx: 0 }
   assert.deepEqual(moves(c), [{ name: 'siren1', dx: 0, dy: 0, dz: 0.1, rx: 0, ry: 0, rz: 0 }])
 })
+
+test('controlador: giroflex segue a fase do tom; Piercer pisca no ritmo dividido; sem tom 2 Hz', async () => {
+  const { flashState, TONES } = await import('../src/modules/vehicle/sirens/audio.ts')
+  assert.deepEqual(flashState(0.1, TONES.wail.hz, 0), { a: true, b: false })
+  assert.deepEqual(flashState(0.7, TONES.yelp.hz, 0), { a: false, b: true })
+  // Piercer (11/s) → 5,5/s visível.
+  assert.deepEqual(flashState(0.99, TONES.piercer.hz, 0.01), { a: true, b: false })
+  assert.deepEqual(flashState(0, 0, 0.3), { a: false, b: true })
+  assert.ok(TONES.hilo.shape === 'square' && TONES.wail.hz < TONES.yelp.hz && TONES.yelp.hz < TONES.piercer.hz)
+})
