@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildCarcols, buildCarvariations, carcolsIds, initialSetup, isOn, moves, patchVehiclesAudio, sirenSlot, sequencer, suggestId, validate } from '../src/modules/vehicle/sirens/model.ts'
+import { applyColorPair, buildCarcols, buildCarvariations, carcolsIds, initialSetup, isOn, mirrorPatch, moves, patchVehiclesAudio, sirenSlot, sequencer, suggestId, validate } from '../src/modules/vehicle/sirens/model.ts'
 
 test('sirene: slot pelo osso e ID sugerido fora dos originais', () => {
   assert.equal(sirenSlot('siren1'), 1)
@@ -80,4 +80,48 @@ test('controlador: giroflex segue a fase do tom; Piercer pisca no ritmo dividido
   assert.deepEqual(flashState(0.99, TONES.piercer.hz, 0.01), { a: true, b: false })
   assert.deepEqual(flashState(0, 0, 0.3), { a: false, b: true })
   assert.ok(TONES.hilo.shape === 'square' && TONES.wail.hz < TONES.yelp.hz && TONES.yelp.hz < TONES.piercer.hz)
+})
+
+test('sirene (vídeo): padrões novos viram sequencer real no carcols', () => {
+  // Todas juntas: A e B iguais. Quádruplo: 4 flashes por metade, A e B sem sobrepor.
+  assert.equal(sequencer('juntas', 'A'), sequencer('juntas', 'B'))
+  assert.equal(sequencer('quadruplo', 'A') & sequencer('quadruplo', 'B'), 0)
+  assert.equal(sequencer('quadruplo', 'A').toString(2).split('').filter((b) => b === '1').length, 8)
+  // Varredura: mesma janela, 2 passos de defasagem por slot.
+  assert.equal(sequencer('varredura', 'A', 1), 0xf0000000)
+  assert.equal(sequencer('varredura', 'A', 2), 0x3c000000)
+  assert.equal(sequencer('varredura', 'B', 2), sequencer('varredura', 'A', 2))
+  const c = initialSetup('pd', [1, 2])
+  c.sirens[1] = { ...c.sirens[1]!, pattern: 'varredura' }
+  assert.match(buildCarcols(c, null), new RegExp(`<sequencer value="${0x3c000000}"/>`))
+})
+
+test('sirene (vídeo): brilho de todas as luzes multiplica a intensidade e é validado', () => {
+  const c = { ...initialSetup('pd', [1]), brightness: 50 }
+  assert.match(buildCarcols(c, null), /<intensity value="0\.50000000"\/>/)
+  const bad = validate({ ...c, brightness: 5 }, [1], [])
+  assert.equal(bad.find((x) => x.label === 'Brilho')?.ok, false)
+  assert.equal(validate(c, [1], []).find((x) => x.label === 'Brilho')?.ok, true)
+})
+
+test('sirene (vídeo): par de cores pinta grupo A e B só nas ligadas', () => {
+  const c = initialSetup('pd', [1, 2])
+  const p = applyColorPair(c, '#ffa000', '#ffffff')
+  assert.equal(p.sirens[0]!.color, '#ffa000') // siren1 = grupo A
+  assert.equal(p.sirens[1]!.color, '#ffffff') // siren2 = grupo B
+  assert.equal(p.sirens[2]!.color, c.sirens[2]!.color, 'desligada não muda')
+})
+
+test('sirene (vídeo): copiar para o outro lado espelha no eixo X do GTA', () => {
+  const src = { ...initialSetup('pd', [1, 2]).sirens[0]!, dx: 0.1, dy: 0.2, dz: 0.05, ry: 10, rz: 15, color: '#00ff40' }
+  // Preview Y-up: [x, cima, -frente]. Origem: X=0.6+0.1, frente=-(-1.2)+0.2=1.4, cima=0.9+0.05.
+  const p = mirrorPatch(src, [0.6, 0.9, -1.2], [-0.5, 0.8, -1.0])
+  // Destino tem que cair em X=-0.7, frente=1.4, cima=0.95.
+  assert.equal(-0.5 + p.dx!, -0.7)
+  assert.equal(Math.round((1.0 + p.dy!) * 1000) / 1000, 1.4)
+  assert.equal(Math.round((0.8 + p.dz!) * 1000) / 1000, 0.95)
+  assert.equal(p.ry, -10)
+  assert.equal(p.rz, -15)
+  assert.equal(p.color, '#00ff40')
+  assert.equal(p.enabled, true)
 })

@@ -100,3 +100,28 @@ A barra giroflex (painel) e os pontos de sirene no 3D piscam no ritmo do tom: gr
 M Manual, K Peak, B Brake, N Mute, 1/2/3 Aux, Espaço PTT.
 
 Limite: é preview. O som no FiveM continua sendo o banco do jogo (`audioNameHash`); o microfone depende da permissão do Windows.
+
+## Fluxo do vídeo de referência (0.40.0)
+
+O vídeo `tampa_strips_tutorial.mp4` mostra um editor que cria barras e faixas de luz novas. No VELLUM só entra o que
+dá para gravar de verdade no `carcols.meta` e no `.yft` (ossos `sirenN` que já existem):
+
+| No vídeo | No launcher |
+|---|---|
+| Fixo · Wig-wag · Pisca duplo · Alternado rápido | Fixo · Alternado · Duplo flash · Strobe (já existiam) |
+| Pisca quádruplo · Todas juntas · Varredura | Novos padrões, gravados no `<sequencer>` de cada sirene (Varredura defasa 2 passos por slot) |
+| Cores em par (Vermelho e azul, Âmbar e branco…) | "Cores (grupo A / grupo B)": 1ª cor no grupo A, 2ª no B, nas sirenes ligadas |
+| Cor personalizada | Seletor de cor (qualquer `#RRGGBB`) |
+| Copiar para o outro lado | Liga o próximo osso `sirenN` livre na posição espelhada no eixo X (rotação Y/Z invertida); o osso é movido no `.yft` e no `_hi.yft` |
+| Velocidade do pisca (uma para o carro) | BPM do `sirenSettings` |
+| Brilho (um para o carro) | "Brilho de todas as luzes (%)": multiplica o `<intensity>` de cada sirene (10–200%) |
+| Brilho forte em cada luz | Halo (corona) |
+| Mover / Girar · Apagar luz · Prévia | Campos X/Y/Z e rotação · Remover · Piscar/Parado |
+
+Fora, por limite real (não é simulado):
+
+- Catálogo de barras de teto, luzes extras e "dentro do carro", e a faixa desenhada: precisam de malha 3D nova e de ossos
+  novos no `.yft`. O launcher não cria malha nem osso, só move os `sirenN` que o modelo já tem.
+- Cor da barra (preta/branca/prata): é material de uma carcaça que o carro não tem.
+- Arrastar pelo gizmo: posição e rotação continuam pelos campos numéricos.
+- Pagamento de 26 tokens do vídeo: no VELLUM a sirene é recurso PRO e a exportação segue o fluxo de tokens/plano do servidor.
