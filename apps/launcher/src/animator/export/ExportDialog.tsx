@@ -1,6 +1,6 @@
 // Janela de exportação: junta os arquivos do modelo (Sollumz) e gera o resource addon pronto para o servidor.
 import { useState } from 'react'
-import { api } from '../../api'
+import { api, canExport } from '../../api'
 import { errorMessage } from '../../messages'
 import { SmallButton } from '../controls'
 import { pictureCanvas } from '../pictures'
@@ -67,6 +67,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
   }
 
   const run = async () => {
+    if (!(await canExport('weapon'))) return
     setBusy(true)
     setError(null)
     try {

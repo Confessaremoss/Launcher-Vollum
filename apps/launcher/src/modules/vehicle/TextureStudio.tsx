@@ -1,7 +1,7 @@
 // Carros › Texture Studio: texturas reais do .ytd, mapa UV real do .yft por slot desenhado sobre a
 // textura, prévia 3D com a livery, troca de textura e exportação do .ytd e do template UV.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { api } from '../../api'
+import { api, canExport } from '../../api'
 import { btn, segGroup, segItem } from '../../app/buttons'
 import { Icon } from '../../app/icons'
 import type { AppRoute } from '../../app/moduleRegistry'
@@ -144,6 +144,7 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
 
   /** Template UV transparente 2048x2048 (ou maior, se a textura for maior) para editar no Photoshop. */
   const downloadUv = async () => {
+    if (!(await canExport('texture'))) return
     if (!slot || !current) return
     const w = Math.max(2048, current.width || 0)
     const h = Math.max(2048, current.height || 0)
@@ -158,6 +159,7 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
 
   /** .ytd com só as texturas trocadas regravadas (BCn com mipmaps); as outras ficam com os bytes originais. */
   const exportYtd = async () => {
+    if (!(await canExport('texture'))) return
     if (!vehicle) return
     if (!vehicle.ytd) { setMsg('Este veículo usa texturas embutidas no .yft; não há .ytd para gravar.'); return }
     if (!replaced.size) { setMsg('Nenhuma textura trocada ainda.'); return }

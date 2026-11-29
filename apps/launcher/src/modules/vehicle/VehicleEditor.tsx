@@ -1,7 +1,7 @@
 // Carros › Vehicle Editor: lê .yft + .ytd + .meta (ou o .zip do addon), mostra a estrutura real do
 // veículo (peças por osso, rodas e vidros detectados) com seleção sincronizada entre 3D e árvore.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
-import { api } from '../../api'
+import { api, canExport } from '../../api'
 import { btn, segGroup, segItem } from '../../app/buttons'
 import { Icon } from '../../app/icons'
 import { unzipAny, zip } from '../../animator/export/zip'
@@ -10,7 +10,7 @@ import { errorMessage } from '../../messages'
 import { StepHeader } from '../../ui'
 import { GLASS, WHEEL, loadVehicle, vehicleStore, type LoadStep } from './store'
 import type { VehicleInfo } from '../../api'
-import { FULL_ARMOR, buildPack } from './packer'
+import { FULL_ARMOR, buildPack, materialFor, needsPro } from './packer'
 import { VehicleViewer, type CamView, type ViewMode } from './viewer'
 import { CostTag, isPro, ShieldToggle, useTokens } from '../../app/plan'
 
@@ -171,11 +171,14 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
 
   const exportVehicle = async () => {
     if (!vehicle) return
+    // FREE: só o .yft principal (sem blindagem 32+ nem _hi.yft); com essas edições a ação é PRO.
+    const action = needsPro(vehicle, vehicleStore.edits()) && (pro || vehicleStore.edits().armor.some((a) => materialFor(a.level) === 123)) ? 'vehicle_pro' : 'vehicle'
+    if (!(await canExport(action))) return
     setExporting(true)
     setMsg(null)
     try {
-      const pack = await buildPack(vehicle, vehicleStore.edits(), vehicleStore.handling(), vehicleStore.replaced())
-      setMsg(`Pacote FiveM salvo em ${await api.saveExport(`${vehicle.name}_vellum.zip`, pack, 'vehicle')}`)
+      const pack = await buildPack(vehicle, vehicleStore.edits(), vehicleStore.handling(), vehicleStore.replaced(), pro)
+      setMsg(`Pacote FiveM salvo em ${await api.saveExport(`${vehicle.name}_vellum.zip`, pack, action)}`)
     } catch (e) { setMsg(errorMessage(e)) } finally { setExporting(false) }
   }
 
@@ -381,7 +384,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Adicionar blindagem</p>
                 <div className="grid grid-cols-2 gap-1">
                   {ARMOR.map(([l, level, hint]) => (
-                    <button key={level} type="button" className={`${btn(level === FULL ? 'accent' : 'secondary')} ${level === FULL ? 'col-span-2' : ''}`} disabled={!glassSel.size} onClick={() => applyArmor(level)} title={hint}>{l}{level >= 32 && !pro ? <span className="font-mono text-[10px] opacity-75">PRO</span> : null}</button>
+                    <button key={level} type="button" className={`${btn(level === FULL ? 'accent' : 'secondary')} ${level === FULL ? 'col-span-2' : ''}`} disabled={!glassSel.size} onClick={() => { if (level >= 32 && !pro) { window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' })); return } applyArmor(level) }} title={hint}>{l}{level >= 32 && !pro ? <span className="font-mono text-[10px] opacity-75">PRO</span> : null}</button>
                   ))}
                 </div>
                 <div className="grid h-7 grid-cols-[minmax(72px,38%)_1fr_44px] items-center gap-2">
@@ -389,7 +392,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                   <input type="range" min={1} max={128} step={1} value={fine} onChange={(e) => setFine(Number(e.target.value))} className="vl-range" style={{ '--p': `${((fine - 1) / 127) * 100}%` } as unknown as CSSProperties} aria-label="Tiros" />
                   <span className="text-right font-mono tabular-nums text-sand">{fine}</span>
                 </div>
-                <button type="button" className={btn()} disabled={!glassSel.size} onClick={() => applyArmor(fine)}>Aplicar {fine} tiros</button>
+                <button type="button" className={btn()} disabled={!glassSel.size} onClick={() => { if (materialFor(fine) === 123 && !pro) { window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' })); return } applyArmor(fine) }}>Aplicar {fine} tiros{materialFor(fine) === 123 && !pro ? <span className="font-mono text-[10px] opacity-75">PRO</span> : null}</button>
                 <p className="text-[11px] leading-snug text-sand/35">Original = 120, 16 tiros = 122 (vidro forte nativo), Full = 123. Os outros níveis gravam 123 e o pacote leva client/server vellum_armor.lua que conta os tiros por vidro e estilhaça no número escolhido. Atual: {[...new Set(glassRows.flatMap((g) => g.materials))].map((m) => `${m}${MAT_NAME[m] ? ` (${MAT_NAME[m]})` : ''}`).join(', ') || '—'}.</p>
               </div>
             </>
@@ -411,8 +414,8 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                   <li key={l} className="flex h-6 items-center gap-2"><span className={`font-mono ${ok ? 'text-sand' : 'text-wine-hover'}`}>{ok ? '✓' : '!'}</span><span className="text-sand/75">{l}</span><span className="ml-auto truncate font-mono tabular-nums text-sand/55">{d}</span></li>
                 ))}
               </ul>
-              {vehicle?.hi ? <p className="mx-3 border-l-2 border-wine bg-wine/[0.18] px-2 py-1.5 text-[11px] text-sand/75">{vehicle.hi.name} recebe as mesmas remoções e vidros (casados por osso, shader e posição).</p> : null}
-              <div className="flex flex-col gap-2 p-3"><ShieldToggle /><button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={!vehicle || exporting} onClick={() => void exportVehicle()}>{exporting ? 'Gravando…' : 'Exportar pacote FiveM (.zip)'}<CostTag action="vehicle" /></button></div>
+              {vehicle?.hi ? <p className="mx-3 border-l-2 border-wine bg-wine/[0.18] px-2 py-1.5 text-[11px] text-sand/75">{pro ? `${vehicle.hi.name} recebe as mesmas remoções e vidros (casados por osso, shader e posição).` : `FREE: ${vehicle.hi.name} vai sem edição (a peça removida pode voltar de perto). Editar o _hi.yft é PRO.`}</p> : null}
+              <div className="flex flex-col gap-2 p-3"><ShieldToggle /><button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={!vehicle || exporting} onClick={() => void exportVehicle()}>{exporting ? 'Gravando…' : 'Exportar pacote FiveM (.zip)'}<CostTag action={vehicle && needsPro(vehicle, vehicleStore.edits()) && (pro || [...armor.values()].some((l) => materialFor(l) === 123)) ? 'vehicle_pro' : 'vehicle'} /></button></div>
             </>
           ) : null}
           </div>

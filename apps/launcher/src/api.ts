@@ -15,10 +15,9 @@ export type License = {
 }
 export type ConnectStart = { userCode: string; expiresIn: number; interval: number; opened: boolean; verificationUri: string }
 /** Ação de exportação: o custo em tokens (plano FREE) é decidido na API. */
-export type ExportAction = 'cloth' | 'texture' | 'handling' | 'tattoo' | 'vehicle' | 'weapon' | 'project' | 'raw'
-export type Tokens = { plan: Plan; unlimited: boolean; balance: number | null; allowance: number | null; watermark: boolean }
-/** Custos exibidos nos botões (espelho da API; quem decide é o servidor). */
-export const TOKEN_COST: Record<ExportAction, number | 'pro'> = { cloth: 15, texture: 10, handling: 10, tattoo: 10, vehicle: 'pro', weapon: 'pro', project: 0, raw: 0 }
+import { gate, type ExportAction, type Tokens } from './lib/licensing/tokens'
+export type { ExportAction, Tokens } from './lib/licensing/tokens'
+export type TokenEntry = { action: string; cost: number; balanceAfter: number; createdAt: string }
 
 /** PRO Shield (anti-dump): preferência do usuário; o núcleo Rust recusa sem plano pago. */
 let shieldOn = (() => { try { return localStorage.getItem('vellum.shield') === '1' } catch { return false } })()
@@ -35,6 +34,16 @@ let tokenState: Tokens | null = null
 const tokenListeners = new Set<(t: Tokens | null) => void>()
 export const tokensNow = () => tokenState
 export function onTokens(fn: (t: Tokens | null) => void) { tokenListeners.add(fn); return () => { tokenListeners.delete(fn) } }
+/**
+ * Antes de gerar o arquivo (e de rodar o sidecar): confere plano e saldo. Bloqueado abre o modal
+ * de upgrade. É só para não fazer trabalho à toa; o núcleo Rust confere de novo no servidor.
+ */
+export async function canExport(action: ExportAction): Promise<boolean> {
+  const g = gate(await refreshTokens(), action)
+  if (!g.ok) window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: g.code }))
+  return g.ok
+}
+
 export async function refreshTokens() {
   try { tokenState = await invoke<Tokens>('tokens') } catch { /* sem sessão: mantém o último */ }
   for (const fn of tokenListeners) fn(tokenState)
@@ -81,6 +90,7 @@ export const api = {
     } finally { void refreshTokens() }
   },
   tokens: () => invoke<Tokens>('tokens'),
+  tokenHistory: async () => (await invoke<{ entries: TokenEntry[] }>('token_history')).entries,
   ydrToGlb: async (ydr: Uint8Array, ytd?: Uint8Array) => {
     const header = new Uint8Array(4)
     new DataView(header.buffer).setUint32(0, ydr.length, true)

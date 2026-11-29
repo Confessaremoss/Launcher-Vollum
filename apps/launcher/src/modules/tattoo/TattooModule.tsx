@@ -1,7 +1,7 @@
 // Tatuagens › Criador de Tatuagens: manequim intacto, clique no corpo posiciona a imagem, ajustes
 // de posição/escala/rotação/opacidade, e pacote FiveM (.ytd DXT5 por overlay + XML + configs).
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { api } from '../../api'
+import { api, canExport } from '../../api'
 import { btn, segGroup, segItem } from '../../app/buttons'
 import { Icon } from '../../app/icons'
 import { zip } from '../../animator/export/zip'
@@ -126,6 +126,7 @@ export function TattooModule() {
   }
 
   const generate = async () => {
+    if (!(await canExport('tattoo'))) return
     const v = viewer.current
     if (!v) return
     if (!validResource(resource)) { setMsg('Nome do resource: letras minúsculas, números e _ (começando por letra).'); return }

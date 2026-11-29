@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { StepHeader } from '../../ui'
 import { btn } from '../../app/buttons'
 import type * as THREE from 'three'
-import { api, type CatalogEntry } from '../../api'
+import { api, type CatalogEntry, canExport } from '../../api'
 import { errorMessage } from '../../messages'
 import { drawUv, uvPng, uvTriangles, toObj } from '../../core/export/meshExport'
 import { unzip, zip, type ZipEntry } from '../../animator/export/zip'
@@ -14,7 +14,7 @@ import { buildClothResource, ymtSpec } from './resource'
 import { diffuseIndex, texturePng, ytdTextures, diffusePng, type TexInfo } from './texture'
 import { Gallery } from '../catalog/Gallery'
 import { CharacterPreview, type Worn } from '../catalog/CharacterPreview'
-import { CostTag, ShieldToggle } from '../../app/plan'
+import { CostTag, ShieldToggle, isPro, useTokens } from '../../app/plan'
 
 const head = 'font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55'
 
@@ -31,6 +31,7 @@ export function ClothingModule() {
   const [uvOpen, setUvOpen] = useState(false)
   const [face, setFace] = useState<number | null>(null)
   const [watching, setWatching] = useState<string | null>(null)
+  const pro = isPro(useTokens())
   const pieceRoot = useRef<THREE.Object3D | null>(null)
   const uvCanvas = useRef<HTMLCanvasElement>(null)
   const [rootVersion, setRootVersion] = useState(0)
@@ -176,6 +177,7 @@ export function ClothingModule() {
   }
 
   const exportAddon = async () => {
+    if (!(await canExport('cloth'))) return
     if (!collectionOk) return setMsg('Nome do pack inválido: só letras minúsculas e números, começando por letra.')
     if (!project.pieces.length) return setMsg('Adicione pelo menos uma peça.')
     try {
@@ -195,6 +197,7 @@ export function ClothingModule() {
   }
 
   const exportTexture = async () => {
+    if (!(await canExport('texture'))) return
     if (!tex) return
     const png = tex.png ?? await diffusePng(tex.data)
     if (!png) return setMsg('Não foi possível ler essa textura.')
@@ -202,11 +205,13 @@ export function ClothingModule() {
     try { setMsg(`Salvo em ${await api.saveExport(`${base}.zip`, zip([{ path: `${base}.png`, data: png }, { path: tex.name, data: tex.data }]), 'texture')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
   const exportUv = async () => {
+    if (!(await canExport('texture'))) return
     const r = pieceRoot.current
     if (!sel || !r) return
     try { setMsg(`Salvo em ${await api.saveExport(`${sel.name}_uv.zip`, zip([{ path: `${sel.name}_uv.png`, data: await uvPng(r, 4096) }]), 'texture')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
   const exportObj = async () => {
+    if (!(await canExport('cloth'))) return
     const r = pieceRoot.current
     if (!sel || !r) return
     const { obj, mtl } = toObj(r, sel.name)
@@ -406,13 +411,13 @@ export function ClothingModule() {
                   {fileInput('Vincular arquivo', '.ytd', false, (f) => void linkFile(f), `${btn()} w-full`)}
                   <button type="button" className={`${btn()} w-full`} disabled={!tex?.png} onClick={() => setPiece(sel.id, (p) => ({ ...p, textures: p.textures.map((t, i) => (i === texIndex ? { ...t, png: undefined } : t)) }))} title="Volta para o .ytd original">Desvincular arquivo</button>
                 </div>
-                <button type="button" className={`${btn('accent')} w-full`} disabled={!tex} onClick={() => void editTexture()}>Editar PSD (live-sync Ctrl+S)</button>
+                <button type="button" className={`${btn('accent')} w-full`} disabled={!tex} onClick={() => { if (!pro) { window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' })); return } void editTexture() }}>Editar PSD (live-sync Ctrl+S){pro ? null : <span className="font-mono text-[10px] opacity-75">· PRO</span>}</button>
 
                 <p className={`${head} mt-2`}>Exportar</p>
-                <div className="grid grid-cols-3 gap-1">
-                  <button type="button" className={`${btn()} w-full`} disabled={!tex} onClick={() => void exportTexture()}>Textura</button>
-                  <button type="button" className={`${btn()} w-full`} onClick={() => void exportUv()}>UV map</button>
-                  <button type="button" className={`${btn()} w-full`} onClick={() => void exportObj()}>OBJ</button>
+                <div className="flex flex-col gap-1">
+                  <button type="button" className={`${btn()} w-full`} disabled={!tex} onClick={() => void exportTexture()}>Textura<CostTag action="texture" /></button>
+                  <button type="button" className={`${btn()} w-full`} onClick={() => void exportUv()}>UV map<CostTag action="texture" /></button>
+                  <button type="button" className={`${btn()} w-full`} onClick={() => void exportObj()}>OBJ<CostTag action="cloth" /></button>
                 </div>
               </>
             ) : <p className="text-sand/35">Escolha uma peça do projeto.</p>}

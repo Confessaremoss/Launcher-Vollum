@@ -17,7 +17,7 @@ import { TextureStudio } from '../modules/vehicle/TextureStudio'
 import { HandlingLab } from '../modules/handling/HandlingLab'
 import { TattooModule } from '../modules/tattoo/TattooModule'
 import { refreshTokens } from '../api'
-import { PlanBadge, UpgradeModal } from './plan'
+import { PlanBadge, TokenStatus, UpgradeModal } from './plan'
 import { GunAnimatorModule } from '../modules/gun-animator/GunAnimatorModule'
 import { WeaponsModule, type WeaponsTool } from '../modules/weapons/WeaponsModule'
 import { ACCOUNT_TOOLS, CATEGORIES, type AppRoute, type NavTool } from './moduleRegistry'
@@ -225,7 +225,8 @@ function StatusBar() {
     <footer className="flex h-6 shrink-0 items-center gap-3 border-t border-sand/10 bg-black px-3 font-mono text-[10px] text-sand/55">
       <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 ${gta ? 'bg-sand' : 'bg-wine'}`} />
       <span className="min-w-0 truncate" title={gta || 'Pasta do GTA V não configurada'}>{gta || 'GTA V não configurado'}</span>
-      {version ? <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums max-[1240px]:hidden">VELLUM {version}</span> : null}
+      <TokenStatus />
+      {version ? <span className="shrink-0 whitespace-nowrap tabular-nums max-[1240px]:hidden">VELLUM {version}</span> : null}
     </footer>
   )
 }

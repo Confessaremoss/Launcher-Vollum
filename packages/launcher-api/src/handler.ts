@@ -104,7 +104,7 @@ const PollBody = z.object({
 const RefreshBody = z.object({ refreshToken: z.string().min(10).max(200), devicePublicKey: publicKey, sessionPublicKey: publicKey })
 const LicenseIdBody = z.object({ licenseId: z.uuid() })
 const RedeemBody = z.object({ key: z.string().min(10).max(40) })
-const SpendBody = z.object({ action: z.string().max(20) })
+const SpendBody = z.object({ action: z.string().max(20), idempotencyKey: z.uuid().optional() }).strict()
 const ACTIVATE_ERRORS: Record<string, [number, string]> = {
   not_found: [404, 'nao_encontrado'],
   other_device: [409, 'licenca_em_outro_pc'],
@@ -385,12 +385,18 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
     'GET /v1/tokens': async (req, signed) => {
       const s = await sessionSigned(req, signed)
       const plan = await planOf(s)
-      if (plan !== 'free') return json(200, { plan, unlimited: true, balance: null, allowance: null, watermark: false })
+      if (plan !== 'free') return json(200, { plan, unlimited: true, balance: null, allowance: null, watermark: false, costs: TOKEN_COSTS })
       const balance = await store.spendTokens(s.userId, 'raw', 0, FREE_ALLOWANCE, FREE_PERIOD_DAYS)
-      return json(200, { plan, unlimited: false, balance, allowance: FREE_ALLOWANCE, watermark: true })
+      return json(200, { plan, unlimited: false, balance, allowance: FREE_ALLOWANCE, watermark: true, costs: TOKEN_COSTS })
     },
 
-    // O Launcher (núcleo Rust) chama antes de gravar cada exportação; o custo é decidido aqui.
+    'GET /v1/tokens/history': async (req, signed) => {
+      const s = await sessionSigned(req, signed)
+      return json(200, { entries: await store.listTokenLedger(s.userId, 50) })
+    },
+
+    // O Launcher (núcleo Rust) chama depois de gerar o arquivo e antes de gravá-lo; o custo é decidido
+    // só aqui (o cliente manda a ação, nunca o preço). Idempotency-Key evita débito duplo em retry.
     'POST /v1/tokens/spend': async (req, signed) => {
       const s = await sessionSigned(req, signed)
       const b = bodyOf(signed, SpendBody)
@@ -399,9 +405,10 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
       if (plan !== 'free') return json(200, { plan, unlimited: true, balance: null, allowance: null, watermark: false })
       const cost = TOKEN_COSTS[b.action as keyof typeof TOKEN_COSTS]
       if (cost === 'pro') fail(403, 'recurso_pro')
-      const balance = await store.spendTokens(s.userId, b.action, cost as number, FREE_ALLOWANCE, FREE_PERIOD_DAYS)
-      if (balance < 0) fail(402, 'sem_tokens')
-      return json(200, { plan, unlimited: false, balance, allowance: FREE_ALLOWANCE, watermark: true, cost })
+      const r = await store.spendTokensOnce(s.userId, b.action, cost as number, FREE_ALLOWANCE, FREE_PERIOD_DAYS, b.idempotencyKey ?? null)
+      if (r.status === 'conflict') fail(409, 'idempotencia_conflito')
+      if (r.status === 'insufficient') fail(402, 'sem_tokens')
+      return json(200, { plan, unlimited: false, balance: r.balance, allowance: FREE_ALLOWANCE, watermark: true, cost, replay: r.status === 'replay' })
     },
 
     'GET /v1/me': async (req, signed) => {

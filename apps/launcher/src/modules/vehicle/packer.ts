@@ -31,7 +31,11 @@ export async function editedYtd(v: Vehicle, replaced: Map<string, Uint8Array>): 
   return ytd
 }
 
-export async function buildPack(v: Vehicle, edits: Edits, handling: HandlingState | null, replaced: Map<string, Uint8Array>): Promise<Uint8Array> {
+/** Blindagem avançada (32–128 tiros / Full = material 123) ou edição do _hi.yft = recurso PRO. */
+export const needsPro = (v: Vehicle, edits: Edits) => edits.armor.some((a) => materialFor(a.level) === 123) || (!!v.hi && edits.marked.length > 0)
+
+/** editHi = false (plano FREE): o _hi.yft vai sem edição. */
+export async function buildPack(v: Vehicle, edits: Edits, handling: HandlingState | null, replaced: Map<string, Uint8Array>, editHi = true): Promise<Uint8Array> {
   const args = { remove: edits.marked, glass: edits.armor.map((a) => ({ child: a.child, material: materialFor(a.level) })) }
   const edited = args.remove.length > 0 || args.glass.length > 0
   const yft = edited ? await api.cw.vehicleEdit(v.yft.data, args) : v.yft.data
@@ -39,7 +43,7 @@ export async function buildPack(v: Vehicle, edits: Edits, handling: HandlingStat
   const enc = new TextEncoder()
   const files: Array<{ path: string; data: Uint8Array }> = [{ path: `${root}/stream/${v.yft.name}`, data: yft }]
   // _hi.yft recebe as mesmas remoções e vidros (casados pelo .yft principal), senão a peça volta de perto.
-  if (v.hi) files.push({ path: `${root}/stream/${v.hi.name}`, data: edited ? await api.cw.vehicleEdit(v.yft.data, args, v.hi.data) : v.hi.data })
+  if (v.hi) files.push({ path: `${root}/stream/${v.hi.name}`, data: edited && editHi ? await api.cw.vehicleEdit(v.yft.data, args, v.hi.data) : v.hi.data })
   const ytd = await editedYtd(v, replaced)
   if (v.ytd && ytd) files.push({ path: `${root}/stream/${v.ytd.name}`, data: ytd })
   const metas = v.metas.filter((m) => m.name.toLowerCase() !== 'handling.meta')

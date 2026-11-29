@@ -93,7 +93,35 @@ export function Licenses({ onSessionLost, onChanged }: { onSessionLost: () => vo
             )
           })}
         </Panel>
+        <TokenHistory onSessionLost={onSessionLost} />
       </div>
     </div>
+  )
+}
+
+const ACTION_LABEL: Record<string, string> = {
+  texture: 'Textura / livery / UV', handling: 'handling.meta', cloth: 'Roupa', weapon: 'Arma', vehicle: 'Veículo', tattoo: 'Tatuagem', vehicle_pro: 'Veículo (PRO)',
+}
+
+/** Extrato de consumo de tokens (imutável no servidor). */
+function TokenHistory({ onSessionLost }: { onSessionLost: () => void }) {
+  const { data, error } = useLoad(api.tokenHistory, onSessionLost)
+  const cols = 'grid grid-cols-[minmax(0,1.4fr)_96px_96px_minmax(0,1fr)] items-center gap-3 px-3'
+  return (
+    <Panel title="Consumo de tokens">
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      <div className={`${cols} h-7 border-b border-sand/10 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55`}>
+        <span>Ação</span><span className="text-right">Tokens</span><span className="text-right">Saldo</span><span className="text-right">Data/Hora</span>
+      </div>
+      {data?.length === 0 ? <p className="px-3 py-3 text-xs text-sand/55">Nenhuma exportação cobrada ainda.</p> : null}
+      {data?.map((e, i) => (
+        <div key={`${e.createdAt}-${i}`} className={`${cols} min-h-[32px] border-b border-sand/10 text-xs text-sand/75 last:border-0`}>
+          <span className="truncate text-sand">{ACTION_LABEL[e.action] ?? e.action}</span>
+          <span className="text-right font-mono tabular-nums text-sand">−{e.cost}</span>
+          <span className="text-right font-mono tabular-nums">{e.balanceAfter}</span>
+          <span className="text-right font-mono tabular-nums">{new Date(e.createdAt).toLocaleString('pt-BR')}</span>
+        </div>
+      ))}
+    </Panel>
   )
 }
