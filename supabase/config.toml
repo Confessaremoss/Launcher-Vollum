@@ -65,3 +65,7 @@ content_path = "./supabase/templates/confirmation.html"
 # API do Launcher: sem JWT do Supabase; autenticação própria (assinatura do dispositivo + sessão opaca).
 [functions.launcher-api]
 verify_jwt = false
+
+# Bot do Discord: o Discord não manda JWT; cada requisição é conferida pela assinatura Ed25519.
+[functions.discord-bot]
+verify_jwt = false

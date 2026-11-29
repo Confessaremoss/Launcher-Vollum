@@ -274,7 +274,9 @@
       "licenses": "Licenses",
       "keys": "Generate keys",
       "users": "Users",
-      "back": "Back to dashboard"
+      "back": "Back to dashboard",
+      "audit": "Audit log",
+      "admins": "Admins"
     },
     "needsMfaTitle": "Turn on two-step verification",
     "needsMfaBody": "The admin area only works with 2FA active and confirmed in this session. Enable it under Security and sign in again.",
@@ -336,6 +338,26 @@
     "noPcs": "No connected PC.",
     "lastSeen": "seen",
     "revoked": "Revoked",
-    "disconnectPc": "Disconnect PC"
+    "disconnectPc": "Disconnect PC",
+    "tokens": "Tokens",
+    "tokensBalance": "Balance",
+    "tokensNone": "no wallet (free key not used)",
+    "setTokens": "Set balance",
+    "recentSpend": "Recent entries",
+    "hwidBanned": "HWID banned",
+    "banHwid": "Ban HWID",
+    "unbanHwid": "Unban HWID",
+    "accounts": "accounts",
+    "fingerprint": "HWID",
+    "adminsTitle": "Administrators",
+    "adminsExplain": "Promote by e-mail. The new admin can only use the panel with 2FA on. You cannot remove yourself or the last admin.",
+    "grant": "Make admin",
+    "revokeAdmin": "Remove admin",
+    "email": "E-mail",
+    "auditExplain": "Admin actions and changes to licenses, devices and tokens (read-only; the database blocks edits).",
+    "when": "When",
+    "who": "Who",
+    "what": "Action",
+    "target": "Target"
   }
 }
