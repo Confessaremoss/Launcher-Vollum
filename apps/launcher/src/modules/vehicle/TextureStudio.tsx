@@ -10,7 +10,7 @@ import { StepHeader } from '../../ui'
 import { editedYtd } from './packer'
 import { vehicleStore } from './store'
 import { VehicleViewer, diffuseSlot } from './viewer'
-import { CostTag } from '../../app/plan'
+import { CostTag, ShieldToggle } from '../../app/plan'
 
 type Show = 'both' | 'tex' | 'uv'
 const LIVERY = /(_sign_\d|livery)/i
@@ -253,6 +253,7 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
           </div>
           <div className="flex h-7 shrink-0 items-center border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">UVMap & export</div>
           <div className="flex flex-col gap-2 p-3">
+            <ShieldToggle compact />
             <button type="button" className={`${btn()} w-full`} disabled={busy || !textures.length} onClick={() => void exportYtd()}>Exportar FiveM Safe (.ytd)<CostTag action="texture" /></button>
             <p className="text-[11px] leading-snug text-sand/35">Só as texturas trocadas são regravadas (DXT1/DXT5/BC7 conforme o alfa, com mipmaps). As outras saem com os bytes originais.</p>
           </div>

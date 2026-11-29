@@ -20,6 +20,17 @@ export type Tokens = { plan: Plan; unlimited: boolean; balance: number | null; a
 /** Custos exibidos nos botões (espelho da API; quem decide é o servidor). */
 export const TOKEN_COST: Record<ExportAction, number | 'pro'> = { cloth: 15, texture: 10, handling: 10, tattoo: 10, vehicle: 'pro', weapon: 'pro', project: 0, raw: 0 }
 
+/** PRO Shield (anti-dump): preferência do usuário; o núcleo Rust recusa sem plano pago. */
+let shieldOn = (() => { try { return localStorage.getItem('vellum.shield') === '1' } catch { return false } })()
+const shieldListeners = new Set<(on: boolean) => void>()
+export const shieldEnabled = () => shieldOn
+export function setShield(on: boolean) {
+  shieldOn = on
+  try { localStorage.setItem('vellum.shield', on ? '1' : '0') } catch { /* sem storage */ }
+  for (const fn of shieldListeners) fn(on)
+}
+export function onShield(fn: (on: boolean) => void) { shieldListeners.add(fn); return () => { shieldListeners.delete(fn) } }
+
 let tokenState: Tokens | null = null
 const tokenListeners = new Set<(t: Tokens | null) => void>()
 export const tokensNow = () => tokenState
@@ -61,7 +72,9 @@ export const api = {
    * ação no servidor e, no plano FREE, aplica a marca d'água antes de gravar.
    */
   saveExport: async (fileName: string, bytes: Uint8Array, action: ExportAction) => {
-    try { return await invoke<string>('save_export', bytes, { headers: { 'x-file-name': fileName, 'x-action': action } }) } catch (e) {
+    const headers: Record<string, string> = { 'x-file-name': fileName, 'x-action': action }
+    if (shieldOn && action !== 'raw' && action !== 'project') headers['x-shield'] = '1'
+    try { return await invoke<string>('save_export', bytes, { headers }) } catch (e) {
       const code = (e as { code?: unknown } | null)?.code
       if (code === 'sem_tokens' || code === 'recurso_pro') window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: code }))
       throw e

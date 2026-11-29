@@ -14,7 +14,7 @@ import { buildClothResource, ymtSpec } from './resource'
 import { diffuseIndex, texturePng, ytdTextures, diffusePng, type TexInfo } from './texture'
 import { Gallery } from '../catalog/Gallery'
 import { CharacterPreview, type Worn } from '../catalog/CharacterPreview'
-import { CostTag } from '../../app/plan'
+import { CostTag, ShieldToggle } from '../../app/plan'
 
 const head = 'font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55'
 
@@ -424,6 +424,7 @@ export function ClothingModule() {
                 className={`h-7 rounded-[2px] border bg-ink-800 px-2 font-mono text-xs text-sand outline-none ${collectionOk ? 'border-sand/20 focus:border-sand' : 'border-wine-hover shadow-[inset_2px_0_0_#800020]'}`} />
               <span className={`text-[10px] ${collectionOk ? 'text-sand/35' : 'text-sand'}`}>só letras minúsculas e números, começando por letra</span>
             </label>
+            <ShieldToggle />
             <button type="button" onClick={() => void exportAddon()} disabled={!project.pieces.length} className={`${btn('primary', 'lg')} w-full`}>
               Exportar addon ZIP<CostTag action="cloth" />
             </button>

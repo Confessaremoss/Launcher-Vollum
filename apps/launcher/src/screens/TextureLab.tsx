@@ -7,7 +7,7 @@ import { zip } from '../animator/export/zip'
 import { effectImages, effectModels, modelStore, projectStore } from '../animator/store'
 import { newMaterialOverride, type MaterialOverride } from '../animator/types'
 import { errorMessage } from '../messages'
-import { CostTag } from '../app/plan'
+import { CostTag, ShieldToggle } from '../app/plan'
 
 const PRESETS: Array<{ name: string; o: Partial<MaterialOverride> }> = [
   { name: 'Metal escovado', o: { roughness: 0.35, metalness: 1, tint: '#d9d9d9' } },
@@ -133,6 +133,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
           <p className="text-sm font-semibold text-sand">Texture & Shader Lab</p>
           {model ? <p className="truncate text-xs text-sand/55">{model.name} · {materials.length} materiais · {overrides.length} editados</p> : null}
         </div>
+        <div className="w-44 shrink-0"><ShieldToggle compact /></div>
         <SmallButton tone="primary" onClick={() => void exportTextures()} disabled={!overrides.some((x) => x.map)} title="Salva as texturas trocadas num .zip em Downloads\VELLUM">Salvar<CostTag action="texture" /> <kbd className="font-mono text-[10px] text-sand/75">Ctrl S</kbd></SmallButton>
       </header>
       <div className="flex min-h-0 flex-1">
