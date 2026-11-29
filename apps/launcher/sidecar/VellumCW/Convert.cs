@@ -78,7 +78,7 @@ public static class Convert
     }
 
     /// Matriz absoluta de cada osso (TRS local encadeado até a raiz).
-    static SharpDX.Matrix[] BoneMatrices(Skeleton sk)
+    internal static SharpDX.Matrix[] BoneMatrices(Skeleton sk)
     {
         var bones = sk?.Bones?.Items;
         if (bones == null) return Array.Empty<SharpDX.Matrix>();

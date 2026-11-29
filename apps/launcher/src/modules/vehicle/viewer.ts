@@ -217,6 +217,70 @@ export class VehicleViewer {
     this.dirty = true
   }
 
+  private sirenGroup: THREE.Group | null = null
+  private sirenMarks = new Map<number, { core: THREE.Mesh; glow: THREE.Mesh; color: THREE.Color }>()
+
+  /**
+   * Pontos de sirene no carro (posição em Y-up do .glb, já com o deslocamento): núcleo + halo aditivo.
+   * Fica dentro do carro (acompanha o giro e a altura do preview).
+   */
+  setSirens(list: Array<{ slot: number; pos: [number, number, number]; color: string; selected: boolean }>) {
+    if (!this.root) return
+    if (!this.sirenGroup || this.sirenGroup.parent !== this.root) {
+      this.sirenGroup = new THREE.Group()
+      this.sirenGroup.renderOrder = 20
+      this.root.add(this.sirenGroup)
+      this.sirenMarks.clear()
+    }
+    const keep = new Set(list.map((l) => l.slot))
+    for (const [slot, m] of this.sirenMarks) {
+      if (keep.has(slot)) continue
+      for (const o of [m.core, m.glow]) { o.removeFromParent(); o.geometry.dispose(); (o.material as THREE.Material).dispose() }
+      this.sirenMarks.delete(slot)
+    }
+    const r = this.size * 0.008
+    for (const l of list) {
+      let m = this.sirenMarks.get(l.slot)
+      if (!m) {
+        const core = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }))
+        const glow = new THREE.Mesh(new THREE.SphereGeometry(r * 3.2, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }))
+        core.renderOrder = glow.renderOrder = 20
+        this.sirenGroup.add(core, glow)
+        m = { core, glow, color: new THREE.Color() }
+        this.sirenMarks.set(l.slot, m)
+      }
+      m.color.set(l.color)
+      m.core.position.set(l.pos[0], l.pos[1], l.pos[2])
+      m.glow.position.copy(m.core.position)
+      m.core.scale.setScalar(l.selected ? 1.6 : 1)
+      m.core.userData.selected = l.selected
+    }
+    this.dirty = true
+  }
+
+  /** Estado de cada sirene no instante do preview (0 = apagada, 1 = acesa). */
+  setSirenStates(on: Map<number, number>) {
+    for (const [slot, m] of this.sirenMarks) {
+      const k = on.get(slot) ?? 0
+      ;(m.core.material as THREE.MeshBasicMaterial).color.copy(m.color).multiplyScalar(0.25 + 0.75 * k)
+      ;(m.core.material as THREE.MeshBasicMaterial).opacity = m.core.userData.selected ? 1 : 0.95
+      ;(m.glow.material as THREE.MeshBasicMaterial).color.copy(m.color)
+      ;(m.glow.material as THREE.MeshBasicMaterial).opacity = 0.55 * k
+    }
+    this.dirty = true
+  }
+
+  /** Desloca (só no preview) as malhas presas a ossos movidos: osso → deslocamento em Y-up. */
+  offsetBones(offsets: Map<string, [number, number, number]>) {
+    for (const [name, mesh] of this.meshes) {
+      const bone = (name.split('/').pop() ?? name).split('#')[0]!.toLowerCase()
+      const base = (mesh.userData.basePos as THREE.Vector3 | undefined) ?? (mesh.userData.basePos = mesh.position.clone())
+      const o = offsets.get(bone)
+      mesh.position.set(base.x + (o?.[0] ?? 0), base.y + (o?.[1] ?? 0), base.z + (o?.[2] ?? 0))
+    }
+    this.dirty = true
+  }
+
   /** Foca a câmera na peça (tecla F). */
   focus(name: string) {
     this.focusMany([name])
