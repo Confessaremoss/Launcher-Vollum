@@ -3,6 +3,7 @@ import { api, type License } from '../api'
 import { errorMessage } from '../messages'
 import { Badge, Button, ErrorText, PageHeader, Panel } from '../ui'
 import { useLoad } from '../useLoad'
+import { TokenCoin } from '../app/plan'
 
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—')
 const PLAN_LABEL: Record<string, string> = { free: 'Grátis', pro: 'Pro', studio: 'Studio', enterprise: 'Enterprise' }
@@ -39,9 +40,17 @@ export function Licenses({ onSessionLost, onChanged }: { onSessionLost: () => vo
     }
   }
 
+  // Resgata a key e já ativa neste PC (a key resgatada é a única livre com o mesmo final).
+  const redeemAndActivate = async (raw: string) => {
+    await api.redeemKey(raw)
+    const hint = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-4)
+    const target = (await api.licenses()).find((l) => l.status === 'available' && l.where === 'none' && !l.expired && l.keyHint === hint)
+    if (target) await api.activateLicense(target.id)
+  }
+
   return (
     <div className="flex min-h-full flex-col">
-      <PageHeader title="Licenças" />
+      <PageHeader title="Licenças" right={<TokenCoin />} />
       <div className="flex max-w-4xl flex-col gap-4 p-6">
         <Panel title="Plano atual" accent>
           <div className="flex flex-col gap-1.5 p-3">
@@ -50,18 +59,19 @@ export function Licenses({ onSessionLost, onChanged }: { onSessionLost: () => vo
               {me ? <Badge tone={me.plan === 'free' ? 'muted' : 'wine'}>{me.plan === 'free' ? 'Plano grátis' : me.plan}</Badge> : null}
             </div>
             <p className="text-xs text-sand/55">
-              {me?.addons.length ? `Add-ons: ${me.addons.join(', ')}` : 'Sem add-ons.'} Cada licença vale em um PC; para trocar de PC, peça o reset de HWID ao suporte.
+              {me?.addons.length ? `Add-ons: ${me.addons.join(', ')}` : 'Sem add-ons.'} Cada licença fica presa a um PC (HWID); só o administrador pode resetar.
             </p>
           </div>
         </Panel>
 
         <Panel title="Ativar licença">
-          <form className="flex flex-col gap-2 p-3" onSubmit={(e) => { e.preventDefault(); void run(() => api.redeemKey(key), 'Key resgatada. Ative no histórico abaixo.').then(() => setKey('')) }}>
+          <form className="flex flex-col gap-2 p-3" onSubmit={(e) => { e.preventDefault(); void run(() => redeemAndActivate(key), 'Key ativada neste PC.').then(() => setKey('')) }}>
             <label className="grid grid-cols-[minmax(72px,40%)_minmax(0,1fr)] items-center gap-2 text-xs text-sand/55">
               Chave
               <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="VLM-XXXX-XXXX-XXXX-XXXX" spellCheck={false} required
                 className="h-7 min-w-0 rounded-[2px] border border-sand/20 bg-ink-800 px-2 font-mono text-xs text-sand outline-none placeholder:text-sand/35 focus:border-sand" />
             </label>
+            <p className="text-[11px] leading-snug text-sand/55">Ao ativar, a key fica presa a este PC (HWID) para sempre: não dá para desvincular. Key grátis: pegue com <span className="font-mono text-sand">/key</span> no Discord do VELLUM; é uma por PC e por conta. Upgrade: ative a key nova aqui.</p>
             <div className="flex gap-2">
               <Button type="submit" disabled={busy || !key.trim()}>Ativar</Button>
               <Button type="button" variant="ghost" onClick={() => void api.openSite('/precos')}>Comprar no site</Button>

@@ -84,7 +84,7 @@ export type LicenseRecord = {
   keyHint: string | null
 }
 
-export type ActivateResult = 'ok' | 'not_found' | 'other_device' | 'expired' | 'banned'
+export type ActivateResult = 'ok' | 'not_found' | 'other_device' | 'expired' | 'banned' | 'free_used' | 'device_banned'
 
 export interface StorePort {
   touchDevice(deviceId: string, at: Date): Promise<void>
@@ -115,6 +115,8 @@ export interface StorePort {
   renameDevice(userId: string, deviceId: string, name: string): Promise<boolean>
   revokeDevice(userId: string, deviceId: string): Promise<boolean>
   isBanned(userId: string): Promise<boolean>
+  /** HWID (chave pública do dispositivo) banido pelo admin. */
+  isDeviceBanned(devicePublicKey: string): Promise<boolean>
   listLicenses(userId: string): Promise<LicenseRecord[]>
   /** Atômico no banco: prende a licença do usuário a este PC (o prazo começa na primeira ativação). */
   activateLicense(userId: string, deviceId: string, licenseId: string): Promise<ActivateResult>

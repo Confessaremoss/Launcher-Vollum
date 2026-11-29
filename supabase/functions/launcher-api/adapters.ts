@@ -240,6 +240,10 @@ export function supabaseStore(db: SupabaseClient): StorePort {
       )
       return (r?.length ?? 0) > 0
     },
+    async isDeviceBanned(devicePublicKey) {
+      const r = check(await db.from('device_bans').select('public_key').eq('public_key', devicePublicKey).maybeSingle())
+      return r != null
+    },
     async isBanned(userId) {
       const r = check(await db.from('profiles').select('banned_at').eq('id', userId).maybeSingle()) as { banned_at: string | null } | null
       return r?.banned_at != null

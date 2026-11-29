@@ -39,6 +39,7 @@ export class FakeStore implements StorePort {
   siteAttempts: Array<{ userId: string; ok: boolean; at: number }> = []
   entitlements = new Map<string, EntitlementRow[]>()
   banned = new Set<string>()
+  deviceBans = new Set<string>()
   licenses: Array<LicenseRecord & { userId: string | null; keyHash: string | null }> = []
   now = () => Date.now()
 
@@ -146,6 +147,9 @@ export class FakeStore implements StorePort {
     d.revoked = true
     for (const s of this.sessions) if (s.deviceId === id) s.revoked = true // espelha o trigger do banco
     return true
+  }
+  async isDeviceBanned(pk: string) {
+    return this.deviceBans.has(pk)
   }
   async isBanned(userId: string) {
     return this.banned.has(userId)
