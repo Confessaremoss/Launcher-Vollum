@@ -271,6 +271,13 @@ export function supabaseStore(db: SupabaseClient): StorePort {
     async spendTokens(userId, action, cost, allowance, periodDays) {
       return check(await db.rpc('launcher_spend_tokens', { p_user: userId, p_action: action, p_cost: cost, p_allowance: allowance, p_period_days: periodDays })) as number
     },
+    async spendTokensOnce(userId, action, cost, allowance, periodDays, key) {
+      return check(await db.rpc('launcher_spend_tokens_v2', { p_user: userId, p_action: action, p_cost: cost, p_allowance: allowance, p_period_days: periodDays, p_key: key })) as { status: 'ok' | 'replay' | 'insufficient' | 'conflict'; balance?: number }
+    },
+    async listTokenLedger(userId, limit) {
+      const rows = check(await db.from('token_ledger').select('action, cost, balance_after, created_at').eq('user_id', userId).order('id', { ascending: false }).limit(limit)) as Array<{ action: string; cost: number; balance_after: number; created_at: string }>
+      return rows.map((r) => ({ action: r.action, cost: r.cost, balanceAfter: r.balance_after, createdAt: r.created_at }))
+    },
     async redeemKey(userId, keyHash) {
       const r = check(
         await db.from('licenses').update({ user_id: userId }).eq('key_hash', keyHash).is('user_id', null).eq('status', 'available').select('id'),

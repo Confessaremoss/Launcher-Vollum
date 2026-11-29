@@ -122,6 +122,10 @@ export interface StorePort {
   redeemKey(userId: string, keyHash: string): Promise<boolean>
   /** Atômico: cria/renova a carteira do ciclo e debita. Saldo novo, ou -1 se faltar token. */
   spendTokens(userId: string, action: string, cost: number, allowance: number, periodDays: number): Promise<number>
+  /** Igual, com Idempotency-Key: mesma chave não debita duas vezes; chave com outra ação = conflict. */
+  spendTokensOnce(userId: string, action: string, cost: number, allowance: number, periodDays: number, key: string | null): Promise<{ status: 'ok' | 'replay' | 'insufficient' | 'conflict'; balance?: number }>
+  /** Extrato (mais recente primeiro). */
+  listTokenLedger(userId: string, limit: number): Promise<Array<{ action: string; cost: number; balanceAfter: number; createdAt: string }>>
 }
 
 export type Clock = () => Date

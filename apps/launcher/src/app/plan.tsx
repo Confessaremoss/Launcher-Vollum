@@ -1,7 +1,8 @@
 // Plano e tokens na interface: badge, custo nos botões de exportar e aviso de upgrade.
 // Só exibe: quem decide custo, saldo e marca d'água é a API + o núcleo Rust (save_export).
 import { useEffect, useState } from 'react'
-import { onShield, onTokens, refreshTokens, setShield, shieldEnabled, TOKEN_COST, tokensNow, type ExportAction, type Tokens } from '../api'
+import { onShield, onTokens, refreshTokens, setShield, shieldEnabled, tokensNow, type ExportAction, type Tokens } from '../api'
+import { costLabel, gate } from '../lib/licensing/tokens'
 import { MESSAGES } from '../messages'
 import { btn } from './buttons'
 
@@ -15,27 +16,58 @@ export function useTokens(): Tokens | null {
   return t
 }
 
-/** "· 15 tokens" / "· PRO" no plano FREE; nada nos planos pagos. */
+/** Custo dentro do botão: "· 15 tokens", "· Tokens insuficientes (12/15)", "· PRO" (FREE) ou "· ∞ PRO" (pago). */
 export function CostTag({ action }: { action: ExportAction }) {
   const t = useTokens()
-  const c = TOKEN_COST[action]
-  if (t?.unlimited || c === 0) return null
-  return <span className="ml-1 shrink-0 font-mono text-[10px] tabular-nums opacity-75">· {c === 'pro' ? 'PRO' : `${c} tokens`}</span>
+  const label = costLabel(t, action)
+  if (!label) return null
+  const blocked = !gate(t, action).ok
+  return <span className={`ml-1 shrink-0 font-mono text-[10px] tabular-nums ${blocked ? 'text-sand underline decoration-wine decoration-2 underline-offset-2' : 'opacity-75'}`}>· {label}</span>
+}
+
+/** true quando o FREE não pode pagar a ação (o botão fica apagado, mas o clique abre o upgrade). */
+export function useBlocked(action: ExportAction): boolean {
+  return !gate(useTokens(), action).ok
 }
 
 export const isPro = (t: Tokens | null) => !!t?.unlimited
 
-/** Badge do plano: "FREE · 85 / 100 tokens" ou "PRO · ILIMITADO". */
-export function PlanBadge({ onClick, compact = false }: { onClick: () => void; compact?: boolean }) {
+/** Saldo na barra de status (sempre visível, inclusive com a barra lateral recolhida). */
+export function TokenStatus() {
   const t = useTokens()
-  if (!t) return null
-  const pro = t.unlimited
-  const label = pro ? `${t.plan.toUpperCase()} · ILIMITADO` : `FREE · ${t.balance ?? 0} / ${t.allowance ?? 100} tokens`
+  if (!t) return <span className="ml-auto" />
   return (
-    <button type="button" onClick={onClick} title={pro ? 'Plano pago: exportações ilimitadas e sem marca d’água' : 'Plano FREE: exportações gastam tokens e saem com marca d’água'}
-      className={`flex h-7 items-center gap-1.5 rounded-[2px] border px-2 font-mono text-[10px] uppercase tabular-nums tracking-[0.08em] ${pro ? 'border-wine bg-wine text-sand' : 'border-sand/20 text-sand/75 hover:border-sand/[0.38] hover:text-sand'}`}>
-      {compact ? (pro ? 'PRO' : `${t.balance ?? 0}`) : label}
-    </button>
+    <span className={`ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums ${t.unlimited ? 'text-sand' : 'text-sand/75'}`}>
+      {t.unlimited ? `PLANO ${t.plan.toUpperCase()} · ∞ TOKENS` : `PLANO FREE · ${Math.max(0, t.balance ?? 0)} / ${t.allowance ?? 100} TOKENS`}
+    </span>
+  )
+}
+
+/** Indicador permanente do plano: FREE com saldo e barra; PRO com ∞ e estado do PRO Shield. */
+export function PlanBadge({ onClick }: { onClick: () => void }) {
+  const t = useTokens()
+  const [shield, setShieldOn] = useState(shieldEnabled)
+  useEffect(() => onShield(setShieldOn), [])
+  if (!t) return null
+  if (t.unlimited) {
+    return (
+      <button type="button" onClick={onClick} title="Plano pago: exportações ilimitadas e sem marca d’água"
+        className="flex w-full flex-col gap-1 rounded-[2px] border border-wine bg-wine/[0.18] px-2 py-1.5 text-left">
+        <span className="font-mono text-[10px] uppercase tabular-nums tracking-[0.08em] text-sand">Plano {t.plan.toUpperCase()} · ∞ tokens</span>
+        <span className={`self-start rounded-[2px] border px-1 font-mono text-[9px] uppercase tracking-[0.08em] ${shield ? 'border-wine bg-wine text-sand' : 'border-sand/20 text-sand/55'}`}>{shield ? 'PRO Shield ativo' : 'PRO Shield desligado'}</span>
+      </button>
+    )
+  }
+  const allowance = t.allowance ?? 100
+  const balance = Math.max(0, t.balance ?? 0)
+  return (
+    <div className="flex w-full flex-col gap-1.5 rounded-[2px] border border-sand/20 px-2 py-1.5">
+      <span className="font-mono text-[10px] uppercase tabular-nums tracking-[0.08em] text-sand/75">Plano FREE · {balance} / {allowance} tokens</span>
+      <span className="h-[3px] w-full bg-sand/10" role="progressbar" aria-valuemin={0} aria-valuemax={allowance} aria-valuenow={balance} aria-label="Tokens restantes">
+        <span className="block h-full bg-wine" style={{ width: `${Math.min(100, (balance / Math.max(1, allowance)) * 100)}%` }} />
+      </span>
+      <button type="button" onClick={onClick} className="h-6 rounded-[2px] border border-wine bg-wine text-[11px] font-medium text-sand hover:bg-wine-hover">Upgrade PRO</button>
+    </div>
   )
 }
 
@@ -57,8 +89,10 @@ export function UpgradeModal({ onLicenses }: { onLicenses: () => void }) {
         {t && !t.unlimited ? <p className="font-mono tabular-nums text-sand/55">Saldo: {t.balance ?? 0} / {t.allowance ?? 100} tokens · renova a cada 30 dias</p> : null}
         <ul className="flex flex-col gap-1 border-y border-sand/10 py-2 text-[11px]">
           <li>KEY PRO: tokens ilimitados em todas as ferramentas</li>
-          <li>Blindagem até 128 tiros + Full Blindado, remoção em .yft e _hi.yft</li>
-          <li>Arma animada (.ydr + .ycd) e exportações sem marca d’água</li>
+          <li>FREE: textura/handling 10 · roupa 15 · arma 20 · veículo 25 tokens</li>
+          <li>Blindagem 32–128 tiros + Full Blindado, edição do _hi.yft e live-sync PSD</li>
+          <li>Proteção Anti-Dump (PRO Shield)</li>
+          <li>Exportações 100% limpas, sem marca d’água</li>
         </ul>
         <div className="flex justify-end gap-2">
           <button type="button" className={btn('ghost')} onClick={() => setCode(null)}>Agora não</button>

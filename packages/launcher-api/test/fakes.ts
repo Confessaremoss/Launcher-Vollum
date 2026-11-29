@@ -175,6 +175,20 @@ export class FakeStore implements StorePort {
     if (cost > 0) this.ledger.push({ userId, action, cost })
     return b - cost
   }
+  ledgerKeys = new Map<string, string>()
+  async spendTokensOnce(userId: string, action: string, cost: number, allowance: number, _days: number, key: string | null) {
+    if (key) {
+      const prev = this.ledgerKeys.get(`${userId}|${key}`)
+      if (prev) return prev === action ? { status: 'replay' as const, balance: this.wallets.get(userId) } : { status: 'conflict' as const }
+    }
+    const b = await this.spendTokens(userId, action, cost, allowance)
+    if (b < 0) return { status: 'insufficient' as const, balance: this.wallets.get(userId) }
+    if (key && cost > 0) this.ledgerKeys.set(`${userId}|${key}`, action)
+    return { status: 'ok' as const, balance: b }
+  }
+  async listTokenLedger(userId: string, limit: number) {
+    return this.ledger.filter((l) => l.userId === userId).slice(-limit).reverse().map((l) => ({ action: l.action, cost: l.cost, balanceAfter: 0, createdAt: new Date(this.now()).toISOString() }))
+  }
   async redeemKey(userId: string, keyHash: string) {
     const l = this.licenses.find((x) => x.keyHash === keyHash && x.userId === null && x.status === 'available')
     if (!l) return false

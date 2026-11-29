@@ -52,7 +52,7 @@ struct State {
 }
 
 /// Ações de exportação conhecidas pela API (o custo em tokens é decidido no servidor).
-const EXPORT_ACTIONS: &[&str] = &["cloth", "texture", "handling", "tattoo", "vehicle", "weapon", "project", "raw"];
+const EXPORT_ACTIONS: &[&str] = &["cloth", "texture", "handling", "tattoo", "vehicle", "vehicle_pro", "weapon", "project", "raw"];
 
 /// Endereço do site (compilado no binário). Só páginas desta lista podem ser abertas pelo Launcher.
 /// Sem VELLUM_SITE_URL no build, aponta para o site local e a interface mostra "MODO DE TESTE".
@@ -74,6 +74,8 @@ struct App {
     state: Mutex<State>,
     /// Uma renovação por vez; `generation` muda a cada sessão nova (evita mandar o mesmo refresh duas vezes).
     refresh_lock: Mutex<()>,
+    /// Exportações em série (sem débito paralelo por clique duplo).
+    export_lock: Mutex<()>,
     generation: AtomicU64,
 }
 
@@ -359,18 +361,34 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
     if name.len() < 5 || ![".zip", ".ytd", ".png"].iter().any(|e| lower.ends_with(e)) {
         name = "vellum_export.zip".into();
     }
-    // PRO Shield só com plano pago: confere antes de debitar qualquer token.
+    // Uma exportação por vez: cliques rápidos não disparam débitos paralelos.
+    let _one = state.export_lock.lock().await;
+    let mut action = action;
+    // Fail-closed: pacote com o script de blindagem finita é recurso PRO, diga o cliente o que disser.
+    if action == "vehicle" && export_mark::is_zip(bytes) && export_mark::read_zip(bytes).is_some_and(|e| e.iter().any(|x| x.name.contains("vellum_armor"))) {
+        action = "vehicle_pro".into();
+    }
+    // 1) Confere plano e saldo ANTES de gerar qualquer coisa (o custo vem do servidor).
+    let pre = state.session_call("GET", "/v1/tokens", None).await?;
+    let paid = pre.get("unlimited").and_then(Value::as_bool).unwrap_or(false);
     let shield = header("x-shield") == "1" && action != "raw" && action != "project";
-    if shield {
-        let plan = state.session_call("GET", "/v1/tokens", None).await?;
-        if !plan.get("unlimited").and_then(Value::as_bool).unwrap_or(false) {
+    if !paid {
+        if shield {
             return Err(ApiError { status: 403, code: "recurso_pro".into(), detail: None });
         }
+        let cost = pre.get("costs").and_then(|c| c.get(&action));
+        if cost.and_then(Value::as_str) == Some("pro") {
+            return Err(ApiError { status: 403, code: "recurso_pro".into(), detail: None });
+        }
+        let need = cost.and_then(Value::as_i64).unwrap_or(0);
+        let have = pre.get("balance").and_then(Value::as_i64).unwrap_or(0);
+        if need > have {
+            return Err(ApiError { status: 402, code: "sem_tokens".into(), detail: Some(format!("{have}/{need}")) });
+        }
     }
-    let grant = state.session_call("POST", "/v1/tokens/spend", Some(json!({ "action": action }))).await?;
-    let watermark = grant.get("watermark").and_then(Value::as_bool).unwrap_or(true);
+    // 2) Gera o arquivo final (FREE: marca d'água; pago + Shield: pacote endurecido).
     let mut data = bytes.clone();
-    if watermark && action != "raw" {
+    if !paid && action != "raw" {
         let cache = catalog_cache(&app)?;
         let n = name.clone();
         data = blocking(move || {
@@ -379,7 +397,7 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
         })
         .await?;
     }
-    if shield && !watermark && export_mark::is_zip(&data) {
+    if paid && shield && export_mark::is_zip(&data) {
         if let Some((protected, _)) = shield::shield_zip(&data) {
             data = protected;
         }
@@ -391,14 +409,45 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
     let dir = home.join("Downloads").join("VELLUM");
     std::fs::create_dir_all(&dir).map_err(|_| ApiError::local("export_pasta"))?;
     let path = dir.join(&name);
+    let part = dir.join(format!(".{name}.part"));
+    std::fs::write(&part, &data).map_err(|_| ApiError::local("export_pasta"))?;
+    // 3) Só depois do arquivo pronto o servidor debita (atômico, com Idempotency-Key). Falhou: descarta.
+    let grant = match state.session_call("POST", "/v1/tokens/spend", Some(json!({ "action": action, "idempotencyKey": signing::uuid_v4() }))).await {
+        Ok(g) => g,
+        Err(e) => {
+            let _ = std::fs::remove_file(&part);
+            return Err(e);
+        }
+    };
+    // O plano mudou no meio (ex.: licença venceu): o arquivo gerado não vale.
+    if grant.get("watermark").and_then(Value::as_bool).unwrap_or(true) == paid {
+        let _ = std::fs::remove_file(&part);
+        return Err(ApiError::local("plano_mudou"));
+    }
     // PRO Shield em arquivo solto (.ytd/.png do Texture Studio): hash ao lado, já que não há ZIP.
-    if shield && !watermark && !export_mark::is_zip(&data) {
+    if paid && shield && !export_mark::is_zip(&data) {
         let sum = format!("{}  {}\n", signing::sha256_hex(&data), name);
         std::fs::write(dir.join(format!("{name}.sha256")), sum).map_err(|_| ApiError::local("export_pasta"))?;
     }
-    std::fs::write(&path, data).map_err(|_| ApiError::local("export_pasta"))?;
+    std::fs::rename(&part, &path).map_err(|_| ApiError::local("export_pasta"))?;
     let _ = open::that(&dir);
     Ok(path.display().to_string())
+}
+
+/// Extrato de tokens (ação, custo, saldo depois, data).
+#[tauri::command]
+async fn token_history(app: tauri::State<'_, App>) -> CmdResult<Value> {
+    app.session_call("GET", "/v1/tokens/history", None).await
+}
+
+/// Recurso só de plano pago: confere na API (fail-closed: sem sessão ou erro = recusa).
+async fn require_paid(app: &App) -> CmdResult<()> {
+    let t = app.session_call("GET", "/v1/tokens", None).await?;
+    if t.get("unlimited").and_then(Value::as_bool).unwrap_or(false) {
+        Ok(())
+    } else {
+        Err(ApiError { status: 403, code: "recurso_pro".into(), detail: None })
+    }
 }
 
 /// Plano e saldo de tokens (FREE: saldo do ciclo; pagos: ilimitado).
@@ -534,7 +583,7 @@ async fn cw_vehicle_info(app: tauri::AppHandle, request: tauri::ipc::Request<'_>
 }
 
 #[tauri::command]
-async fn cw_vehicle_edit(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<tauri::ipc::Response> {
+async fn cw_vehicle_edit(app: tauri::AppHandle, state: tauri::State<'_, App>, request: tauri::ipc::Request<'_>) -> CmdResult<tauri::ipc::Response> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err(ApiError::local("rage_invalido"));
     };
@@ -546,6 +595,11 @@ async fn cw_vehicle_edit(app: tauri::AppHandle, request: tauri::ipc::Request<'_>
         .ok_or_else(|| ApiError::local("rage_invalido"))?;
     let remove = args.get("remove").cloned().unwrap_or(serde_json::json!([]));
     let glass = args.get("glass").cloned().unwrap_or(serde_json::json!([]));
+    // Blindagem avançada (material 123 = 32–128 tiros / Full) e edição do _hi.yft: só plano pago.
+    let advanced = glass.as_array().is_some_and(|g| g.iter().any(|x| x.get("material").and_then(Value::as_i64) == Some(123)));
+    if advanced || request.headers().get("x-ref").and_then(|v| v.to_str().ok()) == Some("1") {
+        require_paid(&state).await?;
+    }
     // Com x-ref = 1 o corpo é [u32 LE tamanho do .yft principal][.yft principal][_hi.yft].
     let (reference, target) = if request.headers().get("x-ref").and_then(|v| v.to_str().ok()) == Some("1") {
         if bytes.len() < 4 {
@@ -646,8 +700,10 @@ fn explorer_catalog_dir(app: tauri::AppHandle) -> CmdResult<String> {
     Ok(catalog_dir(&app)?.display().to_string())
 }
 
+/// Live-sync PSD (Ctrl+S): recurso PRO.
 #[tauri::command]
-fn edit_texture_open(request: tauri::ipc::Request<'_>) -> CmdResult<String> {
+async fn edit_texture_open(state: tauri::State<'_, App>, request: tauri::ipc::Request<'_>) -> CmdResult<String> {
+    require_paid(&state).await?;
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err(ApiError::local("export_invalido"));
     };
@@ -717,7 +773,7 @@ pub fn run() {
         Err(e) => panic!("configuração da API inválida: {}", e.code),
     };
     tauri::Builder::default()
-        .manage(App { api, state: Mutex::new(State::default()), refresh_lock: Mutex::new(()), generation: AtomicU64::new(0) })
+        .manage(App { api, state: Mutex::new(State::default()), refresh_lock: Mutex::new(()), export_lock: Mutex::new(()), generation: AtomicU64::new(0) })
         .invoke_handler(tauri::generate_handler![
             session_restore,
             build_info,
@@ -735,6 +791,7 @@ pub fn run() {
             redeem_key,
             save_export,
             tokens,
+            token_history,
             ydr_to_glb,
             build_ytd,
             explorer_list_dir,

@@ -386,11 +386,18 @@ test('tokens: FREE começa com 100, cada exportação debita, recurso PRO é rec
   assert.deepEqual([r.status, r.json.plan, r.json.balance, r.json.watermark], [200, 'free', 100, true])
   r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'cloth' } })
   assert.deepEqual([r.status, r.json.balance, r.json.cost], [200, 85, 15])
-  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle' } })
+  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle_pro' } })
   assert.deepEqual([r.status, r.json.error], [403, 'recurso_pro'])
   assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'inventada' } })).status, 400)
   assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'raw' } })).json.balance, 85, 'raw não custa')
-  for (let i = 0; i < 8; i++) assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'texture' } })).status, 200)
+  // Mesma Idempotency-Key: debita uma vez só; com outra ação, recusa.
+  const key = crypto.randomUUID()
+  assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'texture', idempotencyKey: key } })).json.balance, 75)
+  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'texture', idempotencyKey: key } })
+  assert.deepEqual([r.status, r.json.balance, r.json.replay], [200, 75, true])
+  assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'cloth', idempotencyKey: key } })).json.error, 'idempotencia_conflito')
+  assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'texture', price: 0 } })).status, 400, 'campo extra recusado')
+  for (let i = 0; i < 7; i++) assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'texture' } })).status, 200)
   r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'texture' } })
   assert.deepEqual([r.status, r.json.error], [402, 'sem_tokens'])
   assert.equal(ctx.store.wallets.get(userId), 5, 'recusa não debita')
@@ -399,6 +406,21 @@ test('tokens: FREE começa com 100, cada exportação debita, recurso PRO é rec
     durationDays: null, deviceId: null, activatedAt: null, expiresAt: null, keyHint: null })
   const id = ctx.store.licenses.at(-1)!.id
   assert.equal((await ctx.call('/v1/licenses/activate', { session: sess, body: { licenseId: id } })).status, 200)
-  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle' } })
+  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle_pro' } })
   assert.deepEqual([r.status, r.json.plan, r.json.unlimited, r.json.watermark], [200, 'pro', true, false])
+  const hist = await ctx.call('/v1/tokens/history', { session: sess })
+  assert.equal(hist.json.entries[0].action, 'texture')
+  assert.ok(hist.json.entries.every((e: { cost: number }) => e.cost > 0))
+})
+
+test('tokens: 30 exportações em paralelo nunca deixam saldo negativo nem cobram além do que havia', async () => {
+  const ctx = await setup()
+  const a = await connected(ctx, 'paralelo@test.dev')
+  const userId = ctx.store.sessions.at(-1)!.userId
+  const sess = { access: a.access, key: a.sk }
+  const results = await Promise.all(Array.from({ length: 30 }, () => ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'cloth', idempotencyKey: crypto.randomUUID() } })))
+  const ok = results.filter((r) => r.status === 200).length
+  assert.equal(ok, 6, '100 / 15 = 6 exportações')
+  assert.ok(results.filter((r) => r.status !== 200).every((r) => r.json.error === 'sem_tokens'))
+  assert.equal(ctx.store.wallets.get(userId), 10)
 })

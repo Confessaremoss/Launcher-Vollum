@@ -3,7 +3,7 @@
 // A exportação passa por save_export (tokens e marca do plano FREE aplicados pelo núcleo Rust).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { zip } from '../../animator/export/zip'
-import { api } from '../../api'
+import { api, canExport } from '../../api'
 import { btn } from '../../app/buttons'
 import { Icon } from '../../app/icons'
 import { CostTag, ShieldToggle, useTokens } from '../../app/plan'
@@ -109,6 +109,7 @@ export function HandlingLab() {
   const free = !!tokens && !tokens.unlimited
   const itemXml = () => (handling ? `${free ? '<!-- Created with VELLUM Free -->\n' : ''}${handling.itemXml()}` : '')
   const download = async () => {
+    if (!(await canExport('handling'))) return
     if (!handling) return
     setBusy(true)
     setMsg(null)

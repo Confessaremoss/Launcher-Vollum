@@ -1,6 +1,6 @@
 // Texture & Shader Lab: troca e ajusta as texturas e os materiais da arma aberta, com prévia em 3D.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { api } from '../api'
+import { api, canExport } from '../api'
 import { Colors, Num, Section, Slider, SmallButton } from '../animator/controls'
 import { Stage } from '../animator/engine'
 import { zip } from '../animator/export/zip'
@@ -100,6 +100,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
   }
 
   const exportTextures = async () => {
+    if (!(await canExport('texture'))) return
     setMsg(null)
     try {
       const files: Array<{ path: string; data: Uint8Array | string }> = []

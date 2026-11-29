@@ -8,8 +8,9 @@ export const TOKEN_COSTS = {
   texture: 10, // textura, livery, UV map
   handling: 10, // handling.meta
   tattoo: 10,
-  vehicle: 'pro', // .yft editado (remoção, blindagem, _hi)
-  weapon: 'pro', // arma animada (.ydr + .ycd)
+  weapon: 20, // arma (.ydr/.ytd/.ycd)
+  vehicle: 25, // veículo (.yft/.ytd) sem blindagem avançada nem _hi.yft
+  vehicle_pro: 'pro', // blindagem 32–128 tiros / Full e edição do _hi.yft
   psd_sync: 'pro',
   project: 0, // salvar projeto: sem custo, mas com marca no FREE
   raw: 0, // arquivo original sem edição (Explorer, Vault, print do preview)
