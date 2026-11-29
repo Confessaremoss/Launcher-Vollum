@@ -109,8 +109,8 @@ export function UpgradeModal({ onLicenses }: { onLicenses: () => void }) {
         {code === 'key_free_necessaria' ? <p className="leading-relaxed">No Discord do VELLUM use <span className="font-mono text-sand">/key</span>, depois em Licenças: Resgatar key → Ativar neste PC. A key fica presa a este PC para sempre; é uma por PC e por conta.</p> : null}
         {t && !t.unlimited && !t.needsKey ? <p className="font-mono uppercase tabular-nums text-sand/55">Saldo: {Math.max(0, t.balance ?? 0)} tokens · renova para {t.allowance ?? 100} a cada 30 dias</p> : null}
         <ul className="flex flex-col gap-1 border-y border-sand/10 py-2 text-[11px]">
-          <li>KEY PRO: tokens ilimitados em todas as ferramentas</li>
-          <li>FREE: textura/handling 10 · roupa 15 · arma 20 · veículo 25 tokens</li>
+          <li>KEY PRO: todas as ferramentas (armas, Vehicle Editor, Texture Studio, tatuagens, Vault) e tokens ilimitados</li>
+          <li>FREE: só VELLUM Explorer, Cloth Studio e Handling · textura/handling 10 · roupa 15 tokens</li>
           <li>Blindagem 32–128 tiros + Full Blindado, edição do _hi.yft e live-sync PSD</li>
           <li>PRO Shield: pacote limpo + manifesto pronto para o Cfx Escrow</li>
           <li>Exportações 100% limpas, sem marca d’água</li>

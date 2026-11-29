@@ -1,5 +1,5 @@
 import type { EntitlementRow } from '@vellum/contracts'
-import type { AuthPort, ConnectLimits, ConnectRecord, ConsumeResult, DeviceRecord, NewConnect, NewSession, NewSessionTokens, SessionRecord, SiteUser, StorePort, ActivateResult, LicenseRecord, RedeemResult } from '../src/ports.ts'
+import type { AuthPort, ConnectLimits, ConnectRecord, ConsumeResult, DeviceRecord, NewConnect, NewSession, NewSessionTokens, SessionRecord, SiteUser, StorePort, ActivateResult, KeyLoginInput, KeyLoginStatus, LicenseRecord, RedeemResult } from '../src/ports.ts'
 
 type FakeUser = { id: string; email: string; mfa: boolean }
 
@@ -24,6 +24,14 @@ export class FakeAuth implements AuthPort {
   async getUser(userId: string) {
     const u = this.users.get(userId)
     return u ? { email: u.email, hasVerifiedMfa: u.mfa } : null
+  }
+  byEmail(email: string) {
+    return [...this.users.values()].find((u) => u.email.toLowerCase() === email.toLowerCase())
+  }
+  async createUserByEmail(email: string) {
+    if (this.byEmail(email)) return 'exists' as const
+    this.add(email)
+    return 'ok' as const
   }
 }
 
@@ -194,6 +202,27 @@ export class FakeStore implements StorePort {
   }
   async listTokenLedger(userId: string, limit: number) {
     return this.ledger.filter((l) => l.userId === userId).slice(-limit).reverse().map((l) => ({ action: l.action, cost: l.cost, balanceAfter: 0, createdAt: new Date(this.now()).toISOString() }))
+  }
+  /** Para o keyLogin achar a conta pelo e-mail (no banco real é auth.users). */
+  auth: FakeAuth | null = null
+  async keyLogin(i: KeyLoginInput): Promise<KeyLoginStatus> {
+    if (this.deviceBans.has(i.devicePublicKey)) return 'device_banned'
+    const l = this.licenses.find((x) => x.keyHash === i.keyHash)
+    if (!l || l.status !== 'available') return 'invalid'
+    const u = this.auth?.byEmail(i.email)
+    if (l.userId) { if (!u || u.id !== l.userId) return 'invalid' }
+    else {
+      if (!u) return 'new_account'
+      if (this.licenses.some((x) => x.userId === u.id)) return 'account_has_keys'
+      l.userId = u.id
+    }
+    if (this.banned.has(u.id)) return 'banned'
+    const dev = this.upsertDevice(u.id, i.devicePublicKey, i.deviceName, i.tpm)
+    const r = await this.activateLicense(u.id, dev.id, l.id)
+    if (r !== 'ok') return r === 'not_found' ? 'invalid' : r
+    for (const s of this.sessions) if (s.deviceId === dev.id) s.revoked = true
+    this.createSession({ userId: u.id, deviceId: dev.id, aal: 'key', ...i.tokens })
+    return 'ok'
   }
   async redeemKey(userId: string, keyHash: string): Promise<RedeemResult> {
     const l = this.licenses.find((x) => x.keyHash === keyHash && x.userId === null && x.status === 'available')

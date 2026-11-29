@@ -8,9 +8,10 @@ import { unzipAny, zip } from '../../animator/export/zip'
 import type { AppRoute } from '../../app/moduleRegistry'
 import { errorMessage } from '../../messages'
 import { StepHeader } from '../../ui'
-import { GLASS, WHEEL, loadVehicle, vehicleStore, type LoadStep } from './store'
+import { GLASS, WHEEL, isGlassPart, isWheelPart, loadVehicle, vehicleStore, type LoadStep } from './store'
 import type { VehicleInfo } from '../../api'
 import { FULL_ARMOR, buildPack, materialFor, needsPro } from './packer'
+import { windowIndex } from './armorScript'
 import { VehicleViewer, type CamView, type ViewMode } from './viewer'
 import { CostTag, isPro, ShieldToggle, useTokens } from '../../app/plan'
 
@@ -40,6 +41,8 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const host = useRef<HTMLDivElement>(null)
   const viewer = useRef<VehicleViewer | null>(null)
   const pickRef = useRef<(n: string | null) => void>(() => {})
+  const isolateRef = useRef<() => void>(() => {})
+  const showAllRef = useRef<() => void>(() => {})
   const [step, setStep] = useState<LoadStep | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [mode, setMode] = useState<ViewMode>('texture')
@@ -61,6 +64,8 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const [armor, setArmor] = useState<Map<number, number>>(new Map())
   const [exporting, setExporting] = useState(false)
   const [fine, setFine] = useState(48)
+  /** Nível escolhido para os vidros selecionados; só vale depois de "Aplicar". */
+  const [pendingLevel, setPendingLevel] = useState<number | null>(null)
   const setHiddenSet = (next: Set<string>) => { setHistory((h) => [...h.slice(0, at + 1), [...next]]); setAt((a) => a + 1) }
 
   useEffect(() => {
@@ -103,8 +108,11 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   // F foca a peça selecionada.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== 'f' || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.matches?.('input,textarea,select')) return
-      if (selected) viewer.current?.focus(selected)
+      if (e.ctrlKey || e.altKey || (e.target as HTMLElement)?.matches?.('input,textarea,select')) return
+      const k = e.key.toLowerCase()
+      if (k === 'f' && selected) viewer.current?.focus(selected)
+      if (k === 'i' && selected) isolateRef.current()
+      if (k === 'escape') showAllRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -139,8 +147,12 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     return [...m.entries()]
   }, [parts])
   const shown = bones.filter(([b, list]) => !query || b.toLowerCase().includes(query.toLowerCase()) || list.some((n) => n.toLowerCase().includes(query.toLowerCase())))
-  const wheels = [...new Set(parts.filter((p) => WHEEL.test(p.bone)).map((p) => p.bone))]
-  const glass = [...new Set(parts.filter((p) => GLASS.test(p.bone)).map((p) => p.bone))]
+  // Rodas e vidros: pelo osso do GTA ou, em modelos com tudo no chassis, pela textura/nome da malha.
+  const wheelParts = parts.filter(isWheelPart)
+  const glassParts = parts.filter(isGlassPart)
+  const wheels = [...new Set(wheelParts.map((p) => (WHEEL.test(p.bone) ? p.bone : p.name)))]
+  const glass = [...new Set(glassParts.map((p) => (GLASS.test(p.bone) ? p.bone : p.name)))]
+  const noBone = parts.filter((p) => !p.bone).length
   /** Peça inteira = todas as malhas do mesmo osso. */
   const group = (n: string) => removeMode === 'part' ? parts.filter((p) => p.bone === parts.find((x) => x.name === n)?.bone).map((p) => p.name) : [n]
   const mark = (n: string) => setMarked((m) => {
@@ -151,9 +163,25 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     return next
   })
   pickRef.current = (n) => { setSelected(n); if (n && tab === 'remove') mark(n) }
-  const isolate = () => { if (selected) setHiddenSet(new Set(parts.map((p) => p.name).filter((n) => n !== selected))) }
+  /** Esconde tudo menos `names` e enquadra a câmera neles. */
+  const isolateNames = (names: string[]) => {
+    if (!names.length) return
+    const keep = new Set(names)
+    setHiddenSet(new Set(parts.map((p) => p.name).filter((n) => !keep.has(n))))
+    requestAnimationFrame(() => viewer.current?.focusMany(names))
+  }
+  const boneOf = (n: string) => parts.find((p) => p.name === n)?.bone
+  const isolate = () => { if (selected) isolateNames([selected]) }
+  const isolatePart = () => { if (selected) isolateNames(parts.filter((p) => p.bone === boneOf(selected)).map((p) => p.name)) }
+  const showAll = () => { if (hidden.size) setHiddenSet(new Set()) }
+  const isolated = hidden.size > 0
 
+  isolateRef.current = () => isolate()
+  showAllRef.current = () => showAll()
   const glassRows = (info?.physics ?? []).filter((p) => p.bound !== 'nenhum')
+  // Ossos de vidro achados pela malha (exceto ossos genéricos, que levariam a carroceria junto).
+  const glassBones = new Set(glassParts.map((p) => p.bone).filter((b) => b && !/^(chassis|bodyshell|chassis_dummy)$/i.test(b)))
+  const isGlassRow = (bone: string) => GLASS.test(bone) || glassBones.has(bone)
   // Seleção manual: clique numa malha no viewport marca/desmarca o vidro do mesmo osso.
   useEffect(() => {
     if (!manualGlass || !selected) return
@@ -161,8 +189,21 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     const row = glassRows.find((g) => g.bone === bone)
     if (row) setGlassSel((sel) => { const x = new Set(sel); if (x.has(row.child)) x.delete(row.child); else x.add(row.child); return x })
   }, [selected]) // eslint-disable-line react-hooks/exhaustive-deps
-  const autoGlass = () => setGlassSel(new Set(glassRows.filter((p) => GLASS.test(p.bone)).map((p) => p.child)))
-  const applyArmor = (level: number) => setArmor((a) => { const next = new Map(a); for (const c of glassSel) next.set(c, level); return next })
+  const autoGlass = () => setGlassSel(new Set(glassRows.filter((p) => isGlassRow(p.bone)).map((p) => p.child)))
+  /** Aplica o nível escolhido nos vidros selecionados (Original = tira a blindagem). Vai para o pacote exportado. */
+  const applyArmor = () => {
+    if (pendingLevel === null || !glassSel.size) return
+    if (materialFor(pendingLevel) === 123 && !pro) { window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' })); return }
+    setArmor((a) => {
+      const next = new Map(a)
+      for (const c of glassSel) { if (pendingLevel === 0) next.delete(c); else next.set(c, pendingLevel) }
+      return next
+    })
+    const bones = glassRows.filter((g) => glassSel.has(g.child)).map((g) => g.bone)
+    const noCounter = pendingLevel !== 0 && pendingLevel !== 16 && pendingLevel !== FULL ? bones.filter((b) => windowIndex(b) === undefined) : []
+    setMsg(`Blindagem aplicada: ${levelLabel(pendingLevel)} em ${glassSel.size} vidro(s). Vai no pacote ao exportar.${noCounter.length ? ` Sem contador de tiros no jogo para: ${noCounter.join(', ')} (ficam à prova de bala).` : ''}`)
+  }
+  const finiteWithoutCounter = [...armor].filter(([child, level]) => level !== 0 && level !== 16 && level !== FULL && windowIndex(glassRows.find((g) => g.child === child)?.bone ?? '') === undefined)
 
   // As edições vão para o store: a aba Handling e o Texture Studio exportam o mesmo pacote.
   useEffect(() => {
@@ -223,7 +264,8 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
             {shown.map(([bone, list]) => (
               <li key={bone}>
                 <div className="group flex h-[30px] items-center gap-1.5 px-3 text-sand/75">
-                  <span className={`min-w-0 flex-1 truncate font-mono ${WHEEL.test(bone) || GLASS.test(bone) ? 'text-sand' : ''}`} title={bone}>{bone}</span>
+                  <button type="button" onDoubleClick={() => isolateNames(list)} onClick={() => viewer.current?.focusMany(list)} title={`${bone}: clique foca, duplo clique isola`}
+                    className={`min-w-0 flex-1 truncate text-left font-mono ${WHEEL.test(bone) || GLASS.test(bone) ? 'text-sand' : ''}`}>{bone}</button>
                   <span className="font-mono text-[10px] tabular-nums text-sand/35">{list.length}</span>
                   <button type="button" onClick={() => toggle(list)} title={list.every((n) => hidden.has(n)) ? 'Exibir' : 'Ocultar'} aria-label={`Ocultar ou exibir ${bone}`} className="shrink-0 text-sand/35 hover:text-sand"><Icon name="eye" className="h-3.5 w-3.5" /></button>
                 </div>
@@ -254,6 +296,9 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
               <button key={k} type="button" aria-pressed={helpers[k]} onClick={() => setHelpers((h) => ({ ...h, [k]: !h[k] }))} className={btn(helpers[k] ? 'active' : 'secondary')}>{k === 'grid' ? 'Grid' : k === 'bounds' ? 'Bounds' : 'Pivôs'}</button>
             ))}
             <span className="min-w-0 flex-1" />
+            <button type="button" className={btn()} disabled={!selected} onClick={isolatePart} title="Mostra só a peça selecionada (todas as malhas do osso) e enquadra · I">Isolar peça</button>
+            <button type="button" className={btn()} disabled={!selected} onClick={() => selected && viewer.current?.focus(selected)} title="Enquadra a malha selecionada · F">Focar</button>
+            <button type="button" className={btn(isolated ? 'active' : 'secondary')} disabled={!hidden.size} onClick={showAll} title="Mostra todas as peças de novo · Esc">Mostrar tudo</button>
             <button type="button" disabled={!vehicle} onClick={() => onOpen('livery')} className={btn('accent')}><Icon name="texture" className="h-3.5 w-3.5" />Abrir Texture Studio (Livery & UV)</button>
           </div>
           <div className="relative min-h-0 flex-1">
@@ -327,10 +372,13 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                 <dt className="text-sand/55">Osso</dt><dd className="truncate font-mono text-sand">{p?.bone || '—'}</dd>
                 <dt className="text-sand/55">Triângulos</dt><dd className="font-mono tabular-nums text-sand">{p?.tris ?? 0}</dd>
                 <dt className="text-sand/55">Texturas</dt><dd className="flex flex-wrap gap-1">{p?.textures.length ? p.textures.map((t) => <span key={t} className="inline-flex h-4 max-w-full items-center truncate rounded-[2px] border border-sand/20 px-1 font-mono text-[10px] text-sand/75" title={t}>{t}</span>) : <span className="text-sand/35">—</span>}</dd>
-                <dd className="col-span-2 grid grid-cols-3 gap-1 pt-1">
+                <dt className="text-sand/55">Tipo</dt><dd className="font-mono text-sand">{p && isGlassPart(p) ? 'vidro' : p && isWheelPart(p) ? 'roda' : 'carroceria/peça'}</dd>
+                <dd className="col-span-2 grid grid-cols-2 gap-1 pt-1">
                   <button type="button" className={btn()} onClick={() => toggle([selected])}>{hidden.has(selected) ? 'Exibir' : 'Ocultar'}</button>
-                  <button type="button" className={btn()} onClick={isolate}>Isolar</button>
                   <button type="button" className={btn()} onClick={() => viewer.current?.focus(selected)} title="Focar (F)">Focar</button>
+                  <button type="button" className={btn()} onClick={isolate} title="Só esta malha">Isolar malha</button>
+                  <button type="button" className={btn()} onClick={isolatePart} title="Todas as malhas do osso (I)">Isolar peça</button>
+                  <button type="button" className={`${btn()} col-span-2`} disabled={!hidden.size} onClick={showAll} title="Esc">Mostrar tudo</button>
                 </dd>
               </dl>
             )
@@ -374,25 +422,34 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                     <li key={g.child}>
                       <label className={`flex h-[30px] cursor-pointer items-center gap-2 px-2 ${glassSel.has(g.child) ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#800020]' : 'text-sand/75 hover:bg-sand/5'}`}>
                         <input type="checkbox" checked={glassSel.has(g.child)} onChange={() => setGlassSel((s) => { const x = new Set(s); if (x.has(g.child)) x.delete(g.child); else x.add(g.child); return x })} className="accent-wine" />
-                        <span className={`min-w-0 flex-1 truncate font-mono text-[11px] ${GLASS.test(g.bone) ? 'text-sand' : ''}`} title={`${g.bone} · ${g.bound}`}>{g.bone}</span>
+                        <span className={`min-w-0 flex-1 truncate font-mono text-[11px] ${isGlassRow(g.bone) ? 'text-sand' : ''}`} title={`${g.bone} · ${g.bound}`}>{g.bone}</span>
                         <span className="shrink-0 font-mono text-[10px] tabular-nums text-sand/55">{armor.has(g.child) ? `→ ${levelLabel(armor.get(g.child)!)}` : g.materials.join(',') || '—'}</span>
                       </label>
                     </li>
                   ))}
                   {info && !glassRows.length ? <li className="px-2 py-2 text-sand/35">Sem colisões editáveis neste .yft.</li> : null}
                 </ul>
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Adicionar blindagem</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">1 · Escolha o nível</p>
                 <div className="grid grid-cols-2 gap-1">
                   {ARMOR.map(([l, level, hint]) => (
-                    <button key={level} type="button" className={`${btn(level === FULL ? 'accent' : 'secondary')} ${level === FULL ? 'col-span-2' : ''}`} disabled={!glassSel.size} onClick={() => { if (level >= 32 && !pro) { window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' })); return } applyArmor(level) }} title={hint}>{l}{level >= 32 && !pro ? <span className="font-mono text-[10px] opacity-75">PRO</span> : null}</button>
+                    <button key={level} type="button" aria-pressed={pendingLevel === level} className={`${btn(pendingLevel === level ? 'active' : level === FULL ? 'accent' : 'secondary')} ${level === FULL ? 'col-span-2' : ''}`} onClick={() => setPendingLevel(level)} title={hint}>{l}{level >= 32 && !pro ? <span className="font-mono text-[10px] opacity-75">PRO</span> : null}</button>
                   ))}
                 </div>
                 <div className="grid h-7 grid-cols-[minmax(72px,38%)_1fr_44px] items-center gap-2">
                   <span className="text-sand/55">Ajuste fino</span>
-                  <input type="range" min={1} max={128} step={1} value={fine} onChange={(e) => setFine(Number(e.target.value))} className="vl-range" style={{ '--p': `${((fine - 1) / 127) * 100}%` } as unknown as CSSProperties} aria-label="Tiros" />
+                  <input type="range" min={1} max={128} step={1} value={fine} onChange={(e) => { setFine(Number(e.target.value)); setPendingLevel(Number(e.target.value)) }} className="vl-range" style={{ '--p': `${((fine - 1) / 127) * 100}%` } as unknown as CSSProperties} aria-label="Tiros" />
                   <span className="text-right font-mono tabular-nums text-sand">{fine}</span>
                 </div>
-                <button type="button" className={btn()} disabled={!glassSel.size} onClick={() => { if (materialFor(fine) === 123 && !pro) { window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' })); return } applyArmor(fine) }}>Aplicar {fine} tiros{materialFor(fine) === 123 && !pro ? <span className="font-mono text-[10px] opacity-75">PRO</span> : null}</button>
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">2 · Aplique nos vidros selecionados</p>
+                <button type="button" className={`${btn('primary')} w-full`} disabled={pendingLevel === null || !glassSel.size} onClick={applyArmor}>
+                  {pendingLevel === null ? 'Escolha um nível' : !glassSel.size ? 'Selecione os vidros' : `Aplicar ${levelLabel(pendingLevel)} em ${glassSel.size} vidro(s)`}
+                  {pendingLevel !== null && materialFor(pendingLevel) === 123 && !pro ? <span className="font-mono text-[10px] opacity-75">PRO</span> : null}
+                </button>
+                <div className="flex flex-col gap-0.5 border border-sand/10 p-2 font-mono text-[11px] tabular-nums">
+                  <span className="text-sand/55">Aplicado (vai no export):</span>
+                  {armor.size ? [...armor].map(([child, level]) => <span key={child} className="text-sand">{glassRows.find((g) => g.child === child)?.bone ?? `filho ${child}`} → {levelLabel(level)}</span>) : <span className="text-sand/35">nenhuma blindagem</span>}
+                </div>
+                {finiteWithoutCounter.length ? <p className="border-l-2 border-wine bg-wine/[0.18] px-2 py-1.5 text-[11px] text-sand/75">Sem índice de vidro no jogo para {finiteWithoutCounter.length} vidro(s): ficam à prova de bala (123), sem contar tiros.</p> : null}
                 <p className="text-[11px] leading-snug text-sand/35">Original = 120, 16 tiros = 122 (vidro forte nativo), Full = 123. Os outros níveis gravam 123 e o pacote leva client/server vellum_armor.lua que conta os tiros por vidro e estilhaça no número escolhido. Atual: {[...new Set(glassRows.flatMap((g) => g.materials))].map((m) => `${m}${MAT_NAME[m] ? ` (${MAT_NAME[m]})` : ''}`).join(', ') || '—'}.</p>
               </div>
             </>
@@ -405,7 +462,8 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                   ['Modelo', !!vehicle, vehicle?.yft.name ?? ''],
                   ['Rodas', wheels.length > 0, `${wheels.length} detectada(s)`],
                   ['Vidros', glass.length > 0, `${glass.length} detectado(s)`],
-                  ['Armor config', true, armor.size ? `${armor.size} vidro(s): ${[...new Set([...armor.values()].map(levelLabel))].join(', ')}` : 'sem mudança'],
+                  ['Armor config', finiteWithoutCounter.length === 0, armor.size ? `${armor.size} vidro(s): ${[...new Set([...armor.values()].map(levelLabel))].join(', ')}` : 'sem mudança'],
+                  ['Peças com osso', noBone === 0, noBone ? `${noBone} malha(s) sem osso` : `${parts.length} malha(s)`],
                   ['Handling', !!vehicleStore.handling(), vehicleStore.handling()?.fromPack ? 'handling.meta do pacote' : 'handling.meta novo (aba Handling)'],
                   ['Materiais/texturas', (vehicle?.textures.length ?? 0) > 0, `${vehicle?.textures.length ?? 0} textura(s)`],
                   ['Remoções', true, marked.size ? `${marked.size} malha(s)` : 'nenhuma'],

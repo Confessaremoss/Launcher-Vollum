@@ -66,3 +66,11 @@ export const ACCOUNT_TOOLS: NavTool[] = [
   { route: 'licenses', label: 'Licenças' },
   { route: 'devices', label: 'Dispositivos' },
 ]
+
+/**
+ * Plano FREE: só VELLUM Explorer, Cloth Studio e Handling (+ início e conta). O resto é PRO.
+ * A trava na interface é só para guiar: o servidor recusa exportar arma, veículo e tatuagem no FREE
+ * (custo 'pro') e o núcleo Rust confere o plano no servidor antes dos recursos pagos.
+ */
+export const FREE_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>(['overview', 'asset-explorer', 'clothing', 'handling', 'account', 'licenses', 'devices'])
+export const routeAllowed = (route: AppRoute, paid: boolean) => paid || FREE_ROUTES.has(route)

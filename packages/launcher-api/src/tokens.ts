@@ -7,9 +7,10 @@ export const TOKEN_COSTS = {
   cloth: 15, // roupa (.ydd/.ytd/addon)
   texture: 10, // textura, livery, UV map
   handling: 10, // handling.meta
-  tattoo: 10,
-  weapon: 20, // arma (.ydr/.ytd/.ycd)
-  vehicle: 25, // veículo (.yft/.ytd) sem blindagem avançada nem _hi.yft
+  // FREE só usa VELLUM Explorer, Cloth Studio e Handling: o resto é exclusivo dos planos pagos.
+  tattoo: 'pro',
+  weapon: 'pro', // arma (.ydr/.ytd/.ycd)
+  vehicle: 'pro', // veículo (.yft/.ytd)
   vehicle_pro: 'pro', // blindagem 32–128 tiros / Full e edição do _hi.yft
   psd_sync: 'pro',
   project: 0, // salvar projeto: sem custo, mas com marca no FREE

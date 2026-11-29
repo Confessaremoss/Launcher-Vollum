@@ -7,6 +7,8 @@ export interface AuthPort {
   /** Valida o JWT no Supabase Auth (getUser) e devolve o usuário, o nível da sessão e se ele tem MFA ativo. */
   verifyUserJwt(jwt: string): Promise<SiteUser | null>
   getUser(userId: string): Promise<{ email: string; hasVerifiedMfa: boolean } | null>
+  /** Cria a conta só com o e-mail (sem senha), para a primeira entrada por E-mail + Key. */
+  createUserByEmail(email: string): Promise<'ok' | 'exists' | 'error'>
 }
 
 export type SessionRecord = {
@@ -16,7 +18,8 @@ export type SessionRecord = {
   devicePublicKey: string
   deviceRevoked: boolean
   sessionPublicKey: string
-  aal: 'aal1' | 'aal2'
+  /** aal1/aal2: entrou pelo site (sem/com 2FA); key: entrou com E-mail + Key no Launcher. */
+  aal: 'aal1' | 'aal2' | 'key'
   accessExpiresAt: number
   refreshExpiresAt: number
   revoked: boolean
@@ -88,6 +91,19 @@ export type LicenseRecord = {
 
 export type ActivateResult = 'ok' | 'not_found' | 'other_device' | 'expired' | 'banned' | 'free_used' | 'device_banned' | 'used_on_pc'
 
+export type KeyLoginInput = {
+  email: string
+  keyHash: string
+  devicePublicKey: string
+  deviceName: string
+  tpm: boolean
+  ip: string | null
+  tokens: NewSessionTokens
+}
+export type KeyLoginStatus =
+  | 'ok' | 'new_account' | 'invalid' | 'limit' | 'account_has_keys' | 'other_device' | 'expired' | 'key_expired'
+  | 'used_up' | 'free_used' | 'used_on_pc' | 'banned' | 'device_banned'
+
 export type RedeemResult = 'ok' | 'invalid' | 'expired' | 'used_up' | 'already' | 'banned'
 
 export interface StorePort {
@@ -126,6 +142,8 @@ export interface StorePort {
   activateLicense(userId: string, deviceId: string, licenseId: string): Promise<ActivateResult>
   /** Resgata uma key (hash = sha256 hex da key normalizada). Uso único: ainda sem dono; vários usos: cria uma licença para esta conta. */
   redeemKey(userId: string, keyHash: string): Promise<RedeemResult>
+  /** Atômico no banco: confere e-mail + key, resgata se preciso, prende ao PC e cria a sessão. */
+  keyLogin(input: KeyLoginInput): Promise<KeyLoginStatus>
   /** Atômico: cria/renova a carteira do ciclo e debita. Saldo novo, ou -1 se faltar token. */
   spendTokens(userId: string, action: string, cost: number, allowance: number, periodDays: number): Promise<number>
   /** Igual, com Idempotency-Key: mesma chave não debita duas vezes; chave com outra ação = conflict. */

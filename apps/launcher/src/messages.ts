@@ -2,7 +2,7 @@
 export const MESSAGES: Record<string, string> = {
   codigo_invalido: 'O pedido de conexão venceu ou não vale mais. Tente de novo.',
   mfa_obrigatorio: 'Confirme a verificação em duas etapas no site para aprovar.',
-  muitas_tentativas: 'Muitas tentativas de conexão. Aguarde alguns minutos.',
+  muitas_tentativas: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
   tente_de_novo: 'Não foi possível gerar o código agora. Tente de novo.',
   dispositivo_revogado: 'Este PC foi revogado. Conecte de novo para registrá-lo como novo dispositivo.',
   sessao_invalida: 'Sua sessão terminou. Entre de novo.',
@@ -32,6 +32,8 @@ export const MESSAGES: Record<string, string> = {
   key_free_necessaria: 'O plano FREE precisa de uma key grátis ativada neste PC. Pegue com /key no Discord do VELLUM e ative em Licenças.',
   key_free_ja_usada: 'Este PC ou esta conta já usou uma key grátis. A key grátis é uma por PC e fica presa a ele.',
   dispositivo_banido: 'Este PC foi bloqueado pelo administrador.',
+  email_ou_key_invalidos: 'E-mail ou key inválidos. Confira os dois (a key é a VLM-XXXX-XXXX-XXXX-XXXX).',
+  conta_ja_tem_key: 'Esta conta já tem key: entre com a key que já está nela. Keys novas você resgata em Licenças depois de entrar.',
   key_vencida: 'Esta key passou do prazo para resgatar.',
   key_esgotada: 'Esta key já atingiu o limite de usos.',
   key_ja_resgatada: 'Você já resgatou esta key nesta conta.',

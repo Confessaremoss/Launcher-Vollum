@@ -109,6 +109,13 @@ export async function loadVehicle(files: File[], onStep: (s: LoadStep) => void):
   return v
 }
 
-/** Peças especiais pelo nome do osso do GTA. */
-export const WHEEL = /^wheel_[lr][fmr]\d?$|^wheel_[lr][fr]$/i
-export const GLASS = /^(window_[lr][fr]|windscreen(_r)?|window_[lr]m)$/i
+/** Peças especiais pelo nome do osso do GTA (com as variações comuns dos modelos addon). */
+export const WHEEL = /^(wheel_[lr][fmr]\d*|wheelmesh_[lr][fmr]\d*|wheel_[lr]m\d*)$/i
+export const GLASS = /^(window_[lr][fmr]\d*|windscreen(_[fr])?\d*|windshield(_r)?\d*|window_r\d*|window_f\d*)$/i
+const GLASS_TEX = /(^|_)(glass|vehglass|window|windscreen|windshield|vehicle_genericglass)/i
+const WHEEL_TEX = /(^|_)(wheel|tyre|tire|rim)s?(_|$)/i
+
+/** Vidro: pelo osso ou, em modelos com tudo no chassis, pela textura/nome da malha. */
+export const isGlassPart = (p: VehiclePart) => GLASS.test(p.bone) || GLASS_TEX.test(p.name.split('#')[1] ?? '') || p.textures.some((t) => GLASS_TEX.test(t))
+/** Roda: pelo osso (wheel_lf...) ou pela textura do pneu/aro quando o osso é genérico. */
+export const isWheelPart = (p: VehiclePart) => WHEEL.test(p.bone) || (!GLASS.test(p.bone) && p.textures.some((t) => WHEEL_TEX.test(t)) && /wheel|tyre|tire|rim/i.test(`${p.bone} ${p.name}`))

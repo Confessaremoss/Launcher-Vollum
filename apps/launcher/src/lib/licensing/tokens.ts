@@ -7,7 +7,7 @@ export type Tokens = { plan: Plan; unlimited: boolean; balance: number | null; a
 
 /** Espelho da tabela do servidor (usado só até a API responder com `costs`). */
 export const DEFAULT_COSTS: Record<ExportAction, Cost> = {
-  texture: 10, handling: 10, tattoo: 10, cloth: 15, weapon: 20, vehicle: 25, vehicle_pro: 'pro', project: 0, raw: 0,
+  texture: 10, handling: 10, cloth: 15, tattoo: 'pro', weapon: 'pro', vehicle: 'pro', vehicle_pro: 'pro', project: 0, raw: 0,
 }
 
 export function costOf(t: Tokens | null, action: ExportAction): Cost {

@@ -7,8 +7,9 @@ const pro: Tokens = { plan: 'pro', unlimited: true, balance: null, allowance: nu
 
 test('FREE: custo por ação, saldo insuficiente e recurso PRO', () => {
   assert.equal(costLabel(free(100), 'cloth'), '15 TOKENS')
-  assert.equal(costLabel(free(100), 'weapon'), '20 TOKENS')
-  assert.equal(costLabel(free(100), 'vehicle'), '25 TOKENS')
+  assert.equal(costLabel(free(100), 'handling'), '10 TOKENS')
+  assert.equal(costLabel(free(100), 'weapon'), 'PRO')
+  assert.equal(costLabel(free(100), 'vehicle'), 'PRO')
   assert.equal(costLabel(free(12), 'cloth'), 'TOKENS INSUFICIENTES (12/15)')
   assert.deepEqual(gate(free(12), 'cloth'), { ok: false, code: 'sem_tokens', have: 12, need: 15 })
   assert.equal(gate(free(100), 'vehicle_pro').ok, false)
@@ -33,8 +34,8 @@ test('FREE sem key grátis ativada: nada que custe token passa', () => {
 test('FREE com tokens ∞ (key ilimitada ou admin): exporta sem contar, mas recurso PRO segue bloqueado', () => {
   const t: Tokens = { plan: 'free', unlimited: true, balance: null, allowance: null, watermark: true }
   assert.equal(isPaid(t), false)
-  assert.equal(gate(t, 'vehicle').ok, true)
-  assert.equal(costLabel(t, 'vehicle'), '∞ TOKENS')
+  assert.equal(gate(t, 'cloth').ok, true)
+  assert.equal(costLabel(t, 'cloth'), '∞ TOKENS')
   assert.deepEqual(gate(t, 'vehicle_pro'), { ok: false, code: 'recurso_pro', have: 0, need: 0 })
   assert.equal(balanceLabel(t), '∞ TOKENS')
   assert.equal(balanceLabel(free(85)), '85 TOKENS')

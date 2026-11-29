@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { getVersion } from '@tauri-apps/api/app'
+import { useEffect, useRef, useState } from 'react'
 import { Wordmark } from '../ui'
 import { Icon, routeIcon } from './icons'
 import { getGtaPath } from './environment'
@@ -17,10 +16,11 @@ import { TextureStudio } from '../modules/vehicle/TextureStudio'
 import { HandlingLab } from '../modules/handling/HandlingLab'
 import { TattooModule } from '../modules/tattoo/TattooModule'
 import { refreshTokens } from '../api'
-import { PlanBadge, TokenStatus, UpgradeModal, useTokenSync } from './plan'
+import { PlanBadge, TokenStatus, UpgradeModal, isPro, useTokenSync, useTokens } from './plan'
+import { DISPLAY_VERSION } from './version'
 import { GunAnimatorModule } from '../modules/gun-animator/GunAnimatorModule'
 import { WeaponsModule, type WeaponsTool } from '../modules/weapons/WeaponsModule'
-import { ACCOUNT_TOOLS, CATEGORIES, type AppRoute, type NavTool } from './moduleRegistry'
+import { ACCOUNT_TOOLS, CATEGORIES, routeAllowed, type AppRoute, type NavTool } from './moduleRegistry'
 
 type Props = {
   onSessionLost: () => void
@@ -41,7 +41,21 @@ function loadOpen(): Record<string, boolean> {
 
 export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }: Props) {
   useTokenSync()
-  const [route, setRoute] = useState<AppRoute>('overview')
+  // Sem plano confirmado pelo servidor conta como FREE (fail-closed).
+  const paid = isPro(useTokens())
+  const paidRef = useRef(paid)
+  paidRef.current = paid
+  const [route, setRouteRaw] = useState<AppRoute>('overview')
+  /** Abre a ferramenta; no FREE, ferramenta PRO abre o aviso de upgrade em vez da tela. */
+  const setRoute = (r: AppRoute) => {
+    if (!routeAllowed(r, paidRef.current)) {
+      window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' }))
+      return
+    }
+    setRouteRaw(r)
+  }
+  // Plano caiu (licença venceu/bloqueada) com uma ferramenta PRO aberta: volta para o início.
+  useEffect(() => { if (!routeAllowed(route, paid)) setRouteRaw('overview') }, [route, paid])
   const weaponsTool: WeaponsTool = route === 'texture' || route === 'meta' ? route : 'weapons'
   const weaponsArea = route === 'weapons' || route === 'texture' || route === 'meta'
   const editorActive = route === 'weapons' || route === 'animator'
@@ -100,7 +114,9 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
     >
       <Icon name={routeIcon(t.route, t.label)} className="h-3.5 w-3.5" />
       <span className="min-w-0 flex-1 truncate">{t.label}</span>
-      {t.soon ? <span className="shrink-0 font-mono text-[10px] text-sand/35">em breve</span> : t.shortcut ? (
+      {t.soon ? <span className="shrink-0 font-mono text-[10px] text-sand/35">em breve</span> : !routeAllowed(t.route, paid) ? (
+        <span className="shrink-0 rounded-[2px] border border-wine px-1 font-mono text-[10px] text-sand" title="Exclusivo do plano PRO">PRO</span>
+      ) : t.shortcut ? (
         <kbd className="hidden shrink-0 font-mono text-[10px] text-sand/35 group-hover:text-sand/55 min-[1441px]:inline">Ctrl {t.shortcut}</kbd>
       ) : null}
     </button>
@@ -213,9 +229,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
 /** Barra de status (24px): ponto e pasta do GTA V; versão só acima de 1240px. */
 function StatusBar() {
   const [gta, setGta] = useState(getGtaPath)
-  const [version, setVersion] = useState('')
   useEffect(() => {
-    getVersion().then(setVersion).catch(() => setVersion(''))
     const on = () => setGta(getGtaPath())
     window.addEventListener('storage', on)
     window.addEventListener('focus', on)
@@ -227,7 +241,7 @@ function StatusBar() {
       <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 ${gta ? 'bg-sand' : 'bg-wine'}`} />
       <span className="min-w-0 truncate" title={gta || 'Pasta do GTA V não configurada'}>{gta || 'GTA V não configurado'}</span>
       <TokenStatus />
-      {version ? <span className="shrink-0 whitespace-nowrap tabular-nums max-[1240px]:hidden">VELLUM {version}</span> : null}
+      <span className="shrink-0 whitespace-nowrap tabular-nums max-[1240px]:hidden">VELLUM {DISPLAY_VERSION}</span>
     </footer>
   )
 }

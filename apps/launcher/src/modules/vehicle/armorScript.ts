@@ -7,9 +7,23 @@ export const WINDOW_INDEX: Record<string, number> = {
   window_lf: 0, window_rf: 1, window_lr: 2, window_rr: 3, window_lm: 4, window_rm: 5, windscreen: 6, windscreen_r: 7,
 }
 
+/**
+ * Índice do SmashVehicleWindow para o osso do vidro, aceitando as variações comuns dos modelos
+ * (window_lf1, windscreen_f, windshield, window_lm1...). undefined = vidro sem índice no jogo.
+ */
+export function windowIndex(bone: string): number | undefined {
+  const b = bone.toLowerCase()
+  if (b in WINDOW_INDEX) return WINDOW_INDEX[b]
+  const side = /^window_([lr])([fmr])\d*$/.exec(b)
+  if (side) return WINDOW_INDEX[`window_${side[1]}${side[2]}`]
+  if (/^(windscreen|windshield)(_f(ront)?)?\d*$/.test(b)) return WINDOW_INDEX.windscreen
+  if (/^(windscreen|windshield)_r(ear)?\d*$/.test(b)) return WINDOW_INDEX.windscreen_r
+  return undefined
+}
+
 export function armorFiles(model: string, hits: Record<string, number>): Array<{ path: string; text: string }> {
-  const entries = Object.entries(hits).filter(([bone]) => bone in WINDOW_INDEX)
-  const config = entries.map(([bone, n]) => `    [${WINDOW_INDEX[bone]}] = { bone = '${bone}', hits = ${Math.round(n)} },`).join('\n')
+  const entries = Object.entries(hits).filter(([bone]) => windowIndex(bone) !== undefined)
+  const config = entries.map(([bone, n]) => `    [${windowIndex(bone)}] = { bone = '${bone}', hits = ${Math.round(n)} },`).join('\n')
   const client = `-- Gerado pelo VELLUM: blindagem finita por vidro (${model}).
 -- Quem atira conta o impacto (posição exata do tiro) e o servidor guarda o total por veículo.
 local MODEL = \`${model}\`

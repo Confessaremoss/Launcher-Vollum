@@ -8,25 +8,42 @@ import { Splash } from './Splash'
 
 type Stage = 'loading' | 'login' | 'app'
 
+/** Tem licença ativa neste PC? (sessão antiga, de antes da ativação por key, pode não ter). */
+async function hasKeyHere(): Promise<boolean> {
+  const list = await api.licenses()
+  return list.some((l) => l.status === 'available' && l.where === 'this' && !l.expired)
+}
+
 export function App() {
   const [stage, setStage] = useState<Stage>('loading')
   const [needsSetup, setNeedsSetup] = useState(() => !getGtaPath() && !gtaSetupSkipped())
   const [build, setBuild] = useState<BuildInfo | null>(null)
   const [refresh, setRefresh] = useState(0)
   const [splash, setSplash] = useState(true)
+  /** Sessão válida mas sem key ativa neste PC: pede a key (e-mail já preenchido). */
+  const [activateEmail, setActivateEmail] = useState('')
   const endSplash = useCallback(() => setSplash(false), [])
 
   useEffect(() => {
     api.buildInfo().then(setBuild, () => undefined)
   }, [])
 
-  useEffect(() => {
-    api.sessionRestore().then((ok) => setStage(ok ? 'app' : 'login'), () => setStage('login'))
+  // Fail-closed: sem sessão, sem key ativa neste PC ou erro ao conferir = tela de ativação.
+  const gate = useCallback(async () => {
+    try {
+      if (!(await api.sessionRestore())) { setActivateEmail(''); return setStage('login') }
+      if (await hasKeyHere()) return setStage('app')
+      setActivateEmail(await api.me().then((m) => m.email, () => ''))
+      setStage('login')
+    } catch {
+      setStage('login')
+    }
   }, [])
+  useEffect(() => { void gate() }, [gate])
 
-  // Qualquer tela que receber "sessão inválida" volta para o login.
-  const onSessionLost = useCallback(() => setStage('login'), [])
-  const onLoggedIn = useCallback(() => setStage('app'), [])
+  // Qualquer tela que receber "sessão inválida" volta para a ativação.
+  const onSessionLost = useCallback(() => { setActivateEmail(''); setStage('login') }, [])
+  const onLoggedIn = useCallback(() => { setActivateEmail(''); setStage('app') }, [])
 
   const banner = build?.testMode ? (
     <div className="bg-wine px-3 py-0.5 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-sand">
@@ -42,7 +59,7 @@ export function App() {
         {overlay}
         {banner}
         <div className="flex-1">
-          <Login onDone={onLoggedIn} />
+          <Login key={activateEmail} email={activateEmail} onDone={onLoggedIn} />
         </div>
       </div>
     )

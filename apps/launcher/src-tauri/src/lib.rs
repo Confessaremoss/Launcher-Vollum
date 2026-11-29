@@ -271,6 +271,30 @@ async fn connect_poll(app: tauri::State<'_, App>) -> CmdResult<String> {
     }
 }
 
+/// Entrar com E-mail + Key (sem senha). Assinado pela chave do dispositivo: a API prende a key a este PC
+/// e devolve a sessão. A key não fica guardada no PC; só o refresh token (no cofre do Windows).
+#[tauri::command]
+async fn key_login(app: tauri::State<'_, App>, email: String, key: String) -> CmdResult<()> {
+    let email = email.trim().to_lowercase();
+    let key = key.trim().to_string();
+    if email.len() < 3 || email.len() > 254 || !email.contains('@') || key.len() < 10 || key.len() > 40 {
+        return Err(ApiError { status: 400, code: "email_ou_key_invalidos".into(), detail: None });
+    }
+    let dev = device()?;
+    let session = SessionKey::generate();
+    let body = json!({
+        "email": email,
+        "key": key,
+        "deviceName": device_name(),
+        "tpm": dev.tpm_backed(),
+        "devicePublicKey": dev.public_b64u().map_err(|_| ApiError::local("chave_dispositivo"))?,
+        "sessionPublicKey": session.public_b64u(),
+    });
+    let res = app.api.call("POST", "/v1/key/login", Some(&body), Signer::Device(dev.as_ref())).await?;
+    app.state.lock().await.pending_connect = None;
+    app.apply_tokens(&res, session).await
+}
+
 #[tauri::command]
 async fn connect_reopen(app: tauri::State<'_, App>) -> CmdResult<()> {
     let uri = app.state.lock().await.pending_connect.as_ref().map(|p| p.verification_uri.clone()).ok_or_else(|| ApiError::local("sem_conexao_pendente"))?;
@@ -781,6 +805,7 @@ pub fn run() {
             build_info,
             connect_start,
             connect_poll,
+            key_login,
             connect_reopen,
             connect_cancel,
             open_site,
