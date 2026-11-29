@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { api, canExport } from '../../api'
 import { btn, segGroup, segItem } from '../../app/buttons'
+import { CostTag } from '../../app/plan'
 import { Icon } from '../../app/icons'
 import { zip } from '../../animator/export/zip'
 import { errorMessage } from '../../messages'
@@ -264,7 +265,7 @@ export function TattooModule() {
           <div className={sec}><span>In the zip</span></div>
           <ul className="flex flex-col gap-0.5 p-3 font-mono text-[11px] text-sand/75">{inZip.length ? inZip.map((f) => <li key={f} className="truncate">{f}</li>) : <li className="text-sand/35">Defina o nome do resource.</li>}</ul>
           <div className="mt-auto border-t border-sand/10 p-3">
-            <button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={busy || !list.some((t) => t.hit)} onClick={() => void generate()}>{busy ? 'Gerando…' : 'Gerar tattoo pack'}</button>
+            <button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={busy || !list.some((t) => t.hit)} onClick={() => void generate()}>{busy ? 'Gerando…' : 'Gerar tattoo pack'}<CostTag action="tattoo" /></button>
           </div>
         </aside>
       </div>

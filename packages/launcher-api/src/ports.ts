@@ -76,15 +76,19 @@ export type DeviceRecord = {
 export type LicenseRecord = {
   id: string
   productId: string
-  status: 'pending' | 'available' | 'rejected' | 'revoked'
+  status: 'pending' | 'available' | 'rejected' | 'revoked' | 'blocked'
   durationDays: number | null
   deviceId: string | null
   activatedAt: string | null
   expiresAt: string | null
   keyHint: string | null
+  /** Tokens da key FREE: regra do plano (padrão), ∞ ou lote somado na ativação. */
+  tokensMode?: 'plan' | 'unlimited' | 'amount'
 }
 
-export type ActivateResult = 'ok' | 'not_found' | 'other_device' | 'expired' | 'banned' | 'free_used' | 'device_banned'
+export type ActivateResult = 'ok' | 'not_found' | 'other_device' | 'expired' | 'banned' | 'free_used' | 'device_banned' | 'used_on_pc'
+
+export type RedeemResult = 'ok' | 'invalid' | 'expired' | 'used_up' | 'already' | 'banned'
 
 export interface StorePort {
   touchDevice(deviceId: string, at: Date): Promise<void>
@@ -120,12 +124,12 @@ export interface StorePort {
   listLicenses(userId: string): Promise<LicenseRecord[]>
   /** Atômico no banco: prende a licença do usuário a este PC (o prazo começa na primeira ativação). */
   activateLicense(userId: string, deviceId: string, licenseId: string): Promise<ActivateResult>
-  /** Resgata uma key ainda sem dono (hash = sha256 hex da key normalizada). false = inválida/usada. */
-  redeemKey(userId: string, keyHash: string): Promise<boolean>
+  /** Resgata uma key (hash = sha256 hex da key normalizada). Uso único: ainda sem dono; vários usos: cria uma licença para esta conta. */
+  redeemKey(userId: string, keyHash: string): Promise<RedeemResult>
   /** Atômico: cria/renova a carteira do ciclo e debita. Saldo novo, ou -1 se faltar token. */
   spendTokens(userId: string, action: string, cost: number, allowance: number, periodDays: number): Promise<number>
   /** Igual, com Idempotency-Key: mesma chave não debita duas vezes; chave com outra ação = conflict. */
-  spendTokensOnce(userId: string, action: string, cost: number, allowance: number, periodDays: number, key: string | null): Promise<{ status: 'ok' | 'replay' | 'insufficient' | 'conflict'; balance?: number }>
+  spendTokensOnce(userId: string, action: string, cost: number, allowance: number, periodDays: number, key: string | null): Promise<{ status: 'ok' | 'replay' | 'insufficient' | 'conflict'; balance?: number; unlimited?: boolean }>
   /** Extrato (mais recente primeiro). */
   listTokenLedger(userId: string, limit: number): Promise<Array<{ action: string; cost: number; balanceAfter: number; createdAt: string }>>
 }

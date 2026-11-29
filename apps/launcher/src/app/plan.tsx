@@ -2,7 +2,7 @@
 // Só exibe: quem decide custo, saldo e marca d'água é a API + o núcleo Rust (save_export).
 import { useEffect, useState } from 'react'
 import { onShield, onTokens, refreshTokens, setShield, shieldEnabled, tokensNow, type ExportAction, type Tokens } from '../api'
-import { costLabel, gate } from '../lib/licensing/tokens'
+import { balanceLabel, costLabel, gate, isPaid } from '../lib/licensing/tokens'
 import { MESSAGES } from '../messages'
 import { btn } from './buttons'
 
@@ -27,7 +27,7 @@ export function useTokenSync() {
   }, [])
 }
 
-/** Custo dentro do botão: "· 15 tokens", "· Tokens insuficientes (12/15)", "· PRO" (FREE) ou "· ∞ PRO" (pago). */
+/** Custo dentro do botão: "· 15 TOKENS", "· TOKENS INSUFICIENTES (12/15)", "· PRO" (FREE) ou "· ∞ PRO" (pago). */
 export function CostTag({ action }: { action: ExportAction }) {
   const t = useTokens()
   const label = costLabel(t, action)
@@ -41,7 +41,8 @@ export function useBlocked(action: ExportAction): boolean {
   return !gate(useTokens(), action).ok
 }
 
-export const isPro = (t: Tokens | null) => !!t?.unlimited
+/** Plano pago. FREE com tokens ∞ não é PRO (marca d'água, sem PRO Shield/blindagem/_hi). */
+export const isPro = isPaid
 
 /** Moedinha VELLUM (bordô com borda bege). */
 export function Coin() {
@@ -54,79 +55,40 @@ export function Coin() {
   )
 }
 
-/** Saldo compacto para o topo das ferramentas: moedinha + tokens (FREE) ou ∞ (PRO). Clique no FREE abre o upgrade. */
-export function TokenCoin() {
+/**
+ * Badge único de saldo: moedinha V + "<saldo> TOKENS" ("∞ TOKENS" no pago ou no FREE ilimitado).
+ * Sem key ou sem saldo: clique abre o aviso de key/upgrade; senão leva a Licenças quando `onClick` vem.
+ */
+export function TokenCoin({ onClick, wide = false }: { onClick?: () => void; wide?: boolean }) {
   const t = useTokens()
   if (!t) return null
-  const free = !t.unlimited
-  const balance = Math.max(0, t.balance ?? 0)
-  const allowance = t.allowance ?? 100
-  if (free && t.needsKey) {
-    return (
-      <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'key_free_necessaria' }))} title="Sem key grátis ativada neste PC: 0 tokens"
-        className="flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border border-wine px-2 font-mono text-[11px] tabular-nums text-sand hover:bg-wine/[0.18]">
-        <Coin /><span>0</span><span className="text-[10px] uppercase tracking-[0.08em] text-sand/55">ativar key grátis</span>
-      </button>
-    )
+  const free = !isPaid(t)
+  const empty = free && !t.unlimited && (t.needsKey || (t.balance ?? 0) <= 0)
+  const click = () => {
+    if (empty) window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: t.needsKey ? 'key_free_necessaria' : 'sem_tokens' }))
+    else onClick?.()
   }
+  const title = t.needsKey ? 'Sem key grátis ativada neste PC: 0 tokens'
+    : t.unlimited ? (free ? 'Plano FREE com tokens ilimitados' : `Plano ${t.plan.toUpperCase()}: tokens ilimitados`)
+    : `Plano FREE: ${Math.max(0, t.balance ?? 0)} tokens (renova para ${t.allowance ?? 100} a cada 30 dias)`
   return (
-    <button type="button" onClick={() => { if (free) window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'sem_tokens' })) }}
-      title={free ? `Plano FREE: ${balance} de ${allowance} tokens (renova a cada 30 dias)` : `Plano ${t.plan.toUpperCase()}: tokens ilimitados`}
-      className={`flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border px-2 font-mono text-[11px] tabular-nums ${free ? 'border-sand/20 text-sand hover:border-sand/[0.38]' : 'cursor-default border-wine bg-wine/[0.18] text-sand'}`}>
-      <Coin />
-      {free ? <span>{balance}<span className="text-sand/35"> / {allowance}</span></span> : <span>∞</span>}
-      <span className="text-[10px] uppercase tracking-[0.08em] text-sand/55">tokens</span>
+    <button type="button" onClick={click} title={title}
+      className={`flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border px-2 font-mono text-[11px] uppercase tabular-nums tracking-[0.06em] text-sand ${wide ? 'w-full' : ''} ${empty ? 'border-wine hover:bg-wine/[0.18]' : 'border-sand/20 hover:border-sand/[0.38]'}`}>
+      <Coin /><span>{balanceLabel(t)}</span>
     </button>
   )
 }
 
-/** Saldo na barra de status (sempre visível, inclusive com a barra lateral recolhida). */
+/** Saldo na barra de status (visível mesmo com a barra lateral recolhida). */
 export function TokenStatus() {
   const t = useTokens()
   if (!t) return <span className="ml-auto" />
-  return (
-    <span className={`ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap font-mono tabular-nums ${t.unlimited ? 'text-sand' : 'text-sand/75'}`}>
-      <Coin />
-      {t.unlimited ? `PLANO ${t.plan.toUpperCase()} · ∞ TOKENS` : t.needsKey ? 'PLANO FREE · SEM KEY · 0 TOKENS' : `PLANO FREE · ${Math.max(0, t.balance ?? 0)} / ${t.allowance ?? 100} TOKENS`}
-    </span>
-  )
+  return <span className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap font-mono uppercase tabular-nums text-sand/75"><Coin />{balanceLabel(t)}</span>
 }
 
-/** Indicador permanente do plano: FREE com saldo e barra; PRO com ∞ e estado do PRO Shield. */
+/** Badge da barra lateral: o mesmo pill compacto (sem card de plano nem estado do Shield). */
 export function PlanBadge({ onClick }: { onClick: () => void }) {
-  const t = useTokens()
-  const [shield, setShieldOn] = useState(shieldEnabled)
-  useEffect(() => onShield(setShieldOn), [])
-  if (!t) return null
-  if (t.unlimited) {
-    return (
-      <button type="button" onClick={onClick} title="Plano pago: exportações ilimitadas e sem marca d’água"
-        className="flex w-full flex-col gap-1 rounded-[2px] border border-wine bg-wine/[0.18] px-2 py-1.5 text-left">
-        <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tabular-nums tracking-[0.08em] text-sand"><Coin />Plano {t.plan.toUpperCase()} · ∞ tokens</span>
-        <span className={`self-start rounded-[2px] border px-1 font-mono text-[9px] uppercase tracking-[0.08em] ${shield ? 'border-wine bg-wine text-sand' : 'border-sand/20 text-sand/55'}`}>{shield ? 'PRO Shield ativo' : 'PRO Shield desligado'}</span>
-      </button>
-    )
-  }
-  const allowance = t.allowance ?? 100
-  const balance = Math.max(0, t.balance ?? 0)
-  if (t.needsKey) {
-    return (
-      <div className="flex w-full flex-col gap-1.5 rounded-[2px] border border-wine px-2 py-1.5">
-        <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tabular-nums tracking-[0.08em] text-sand"><Coin />FREE · sem key · 0 tokens</span>
-        <span className="text-[10px] leading-snug text-sand/55">Pegue a key grátis com /key no Discord e ative em Licenças.</span>
-        <button type="button" onClick={onClick} className="h-6 rounded-[2px] border border-wine bg-wine text-[11px] font-medium text-sand hover:bg-wine-hover">Ativar key</button>
-      </div>
-    )
-  }
-  return (
-    <div className="flex w-full flex-col gap-1.5 rounded-[2px] border border-sand/20 px-2 py-1.5">
-      <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tabular-nums tracking-[0.08em] text-sand/75"><Coin />Plano FREE · {balance} / {allowance} tokens</span>
-      <span className="h-[3px] w-full bg-sand/10" role="progressbar" aria-valuemin={0} aria-valuemax={allowance} aria-valuenow={balance} aria-label="Tokens restantes">
-        <span className="block h-full bg-wine" style={{ width: `${Math.min(100, (balance / Math.max(1, allowance)) * 100)}%` }} />
-      </span>
-      <button type="button" onClick={onClick} className="h-6 rounded-[2px] border border-wine bg-wine text-[11px] font-medium text-sand hover:bg-wine-hover">Upgrade PRO</button>
-    </div>
-  )
+  return <TokenCoin onClick={onClick} wide />
 }
 
 /** Abre quando a API recusa a exportação por falta de tokens ou por ser recurso PRO. */
@@ -142,15 +104,15 @@ export function UpgradeModal({ onLicenses }: { onLicenses: () => void }) {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/70" role="dialog" aria-modal="true" aria-label="Plano PRO">
       <div className="flex w-[min(420px,92vw)] flex-col gap-3 rounded-[2px] border border-sand/20 bg-ink-900 p-5 text-xs text-sand/75">
-        <p className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55"><span aria-hidden="true" className="h-px w-6 bg-wine" />{code === 'sem_tokens' ? 'Tokens esgotados' : code === 'key_free_necessaria' ? 'Key grátis' : 'Recurso PRO'}</p>
+        <p className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55"><span aria-hidden="true" className="h-px w-6 bg-wine" />{code === 'sem_tokens' ? 'Tokens insuficientes' : code === 'key_free_necessaria' ? 'Key grátis' : 'Recurso PRO'}</p>
         <p className="text-sm text-sand">{MESSAGES[code] ?? MESSAGES.recurso_pro}</p>
         {code === 'key_free_necessaria' ? <p className="leading-relaxed">No Discord do VELLUM use <span className="font-mono text-sand">/key</span>, depois em Licenças: Resgatar key → Ativar neste PC. A key fica presa a este PC para sempre; é uma por PC e por conta.</p> : null}
-        {t && !t.unlimited && !t.needsKey ? <p className="font-mono tabular-nums text-sand/55">Saldo: {t.balance ?? 0} / {t.allowance ?? 100} tokens · renova a cada 30 dias</p> : null}
+        {t && !t.unlimited && !t.needsKey ? <p className="font-mono uppercase tabular-nums text-sand/55">Saldo: {Math.max(0, t.balance ?? 0)} tokens · renova para {t.allowance ?? 100} a cada 30 dias</p> : null}
         <ul className="flex flex-col gap-1 border-y border-sand/10 py-2 text-[11px]">
           <li>KEY PRO: tokens ilimitados em todas as ferramentas</li>
           <li>FREE: textura/handling 10 · roupa 15 · arma 20 · veículo 25 tokens</li>
           <li>Blindagem 32–128 tiros + Full Blindado, edição do _hi.yft e live-sync PSD</li>
-          <li>Proteção Anti-Dump (PRO Shield)</li>
+          <li>PRO Shield: pacote limpo + manifesto pronto para o Cfx Escrow</li>
           <li>Exportações 100% limpas, sem marca d’água</li>
         </ul>
         <div className="flex justify-end gap-2">
@@ -171,7 +133,7 @@ export function ShieldToggle({ compact = false }: { compact?: boolean }) {
   const t = useTokens()
   const [on, setOn] = useState(shieldEnabled)
   useEffect(() => onShield(setOn), [])
-  const pro = !!t?.unlimited
+  const pro = isPaid(t)
   const active = pro && on
   const click = () => {
     if (!pro) { window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' })); return }

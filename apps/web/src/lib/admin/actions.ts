@@ -30,12 +30,18 @@ function optionalDays(form: FormData): number | null {
 
 export async function createKeys(_: FormState & { keys?: string[] }, form: FormData): Promise<FormState & { keys?: string[] }> {
   try {
-    const keys = (await rpc('admin_create_keys', {
+    const t = keyTokens(form)
+    const redeemBy = field(form, 'redeemBy').trim()
+    const keys = (await rpc('admin_create_keys_v2', {
       p_product: Plan.parse(field(form, 'plan')),
       p_days: optionalDays(form),
       p_count: z.coerce.number().int().min(1).max(50).parse(field(form, 'count') || '1'),
       p_note: field(form, 'note').slice(0, 200) || null,
       p_user: field(form, 'user') ? Id.parse(field(form, 'user')) : null,
+      p_max_uses: field(form, 'usesMode') === 'multi' ? Uses.parse(field(form, 'maxUses') || '0') : 1,
+      p_tokens_mode: t.mode,
+      p_tokens_amount: t.amount,
+      p_redeem_by: redeemBy ? new Date(`${z.iso.date().parse(redeemBy)}T23:59:59-03:00`).toISOString() : null,
     })) as string[]
     return { keys }
   } catch {
@@ -78,12 +84,39 @@ export async function revokeDeviceAdmin(form: FormData) {
   await rpc('admin_revoke_device', { p_device: Id.parse(field(form, 'device')) })
 }
 
+const TokenMode = z.enum(['set', 'add', 'zero', 'unlimited', 'limited'])
+const Amount = z.coerce.number().int().min(0).max(1_000_000)
+
+/** Tokens do usuário: setar saldo exato, somar, zerar, liberar ilimitado ou voltar a contar. */
 export async function setTokens(form: FormData) {
-  await rpc('admin_set_tokens', {
+  const mode = TokenMode.parse(field(form, 'mode') || 'set')
+  await rpc('admin_adjust_tokens', {
     p_user: Id.parse(field(form, 'user')),
-    p_balance: z.coerce.number().int().min(0).max(1_000_000).parse(field(form, 'balance')),
+    p_mode: mode,
+    p_amount: mode === 'set' || mode === 'add' ? Amount.parse(field(form, 'balance')) : null,
     p_reason: field(form, 'reason').slice(0, 200) || null,
   })
+}
+
+const KeyTokens = z.enum(['plan', 'unlimited', 'amount'])
+const KeyAmount = z.coerce.number().int().min(1).max(1_000_000)
+
+function keyTokens(form: FormData) {
+  const mode = KeyTokens.parse(field(form, 'tokensMode') || 'plan')
+  return { mode, amount: mode === 'amount' ? KeyAmount.parse(field(form, 'tokensAmount')) : null }
+}
+
+/** Usos: "1" = uso único; "N" = N contas; "0" = ilimitada. */
+const Uses = z.coerce.number().int().min(0).max(100_000)
+
+export async function blockLicense(form: FormData) {
+  await rpc('admin_block_license', { p_id: Id.parse(field(form, 'id')), p_blocked: field(form, 'blocked') === 'true' })
+}
+
+export async function updateKey(form: FormData) {
+  const t = keyTokens(form)
+  const raw = field(form, 'maxUses').trim()
+  await rpc('admin_update_key', { p_id: Id.parse(field(form, 'id')), p_tokens_mode: t.mode, p_tokens_amount: t.amount, p_max_uses: raw === '' ? null : Uses.parse(raw) })
 }
 
 export async function banHwid(form: FormData) {

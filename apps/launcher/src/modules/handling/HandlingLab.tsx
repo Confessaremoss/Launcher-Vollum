@@ -106,7 +106,7 @@ export function HandlingLab() {
     } catch (e) { setMsg(e instanceof Error ? e.message : 'handling.meta inválido.') }
   }
 
-  const free = !!tokens && !tokens.unlimited
+  const free = !!tokens && tokens.plan === 'free'
   const itemXml = () => (handling ? `${free ? '<!-- Created with VELLUM Free -->\n' : ''}${handling.itemXml()}` : '')
   const download = async () => {
     if (!(await canExport('handling'))) return

@@ -450,3 +450,39 @@ test('HWID banido: nem conecta de novo nem usa a sessão', async () => {
   const again = await start(ctx, a.device)
   assert.deepEqual([again.status, again.json.error], [403, 'dispositivo_banido'])
 })
+
+test('tokens ilimitados no FREE: key ∞ neste PC ou carteira liberada pelo admin; marca d’água continua e PRO segue bloqueado', async () => {
+  const ctx = await setup()
+  const a = await connected(ctx, 'infinito@test.dev')
+  const userId = ctx.store.sessions[0]!.userId
+  const sess = { access: a.access, key: a.sk }
+  const id = crypto.randomUUID()
+  ctx.store.licenses.push({ id, userId, keyHash: null, productId: 'free', status: 'available', durationDays: null, deviceId: null, activatedAt: null, expiresAt: null, keyHint: null, tokensMode: 'unlimited' })
+  assert.equal((await ctx.call('/v1/licenses/activate', { session: sess, body: { licenseId: id } })).status, 200)
+  let r = await ctx.call('/v1/tokens', { session: sess })
+  assert.deepEqual([r.json.plan, r.json.unlimited, r.json.watermark, r.json.balance], ['free', true, true, null])
+  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle' } })
+  assert.deepEqual([r.status, r.json.unlimited, r.json.watermark], [200, true, true])
+  assert.equal(ctx.store.ledger.length, 0, 'não debitou')
+  r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle_pro' } })
+  assert.deepEqual([r.status, r.json.error], [403, 'recurso_pro'])
+  // Key bloqueada: perde o ∞.
+  ctx.store.licenses.find((l) => l.id === id)!.status = 'blocked'
+  assert.equal((await ctx.call('/v1/tokens', { session: sess })).json.needsKey, true)
+  // Admin liberou ilimitado na carteira: vale mesmo sem key.
+  ctx.store.unlimitedWallets.add(userId)
+  r = await ctx.call('/v1/tokens', { session: sess })
+  assert.deepEqual([r.json.unlimited, r.json.watermark], [true, true])
+  assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'cloth' } })).status, 200)
+})
+
+test('resgate: erros do banco viram códigos claros', async () => {
+  const ctx = await setup()
+  const a = await connected(ctx, 'resgate@test.dev')
+  const sess = { access: a.access, key: a.sk }
+  for (const [db, status, code] of [['used_up', 409, 'key_esgotada'], ['expired', 410, 'key_vencida'], ['already', 409, 'key_ja_resgatada'], ['invalid', 404, 'key_invalida']] as const) {
+    ctx.store.redeemKey = async () => db
+    const r = await ctx.call('/v1/licenses/redeem', { session: sess, body: { key: 'VLM-ABCD-EFGH-JKLM-NPQR' } })
+    assert.deepEqual([r.status, r.json.error], [status, code])
+  }
+})

@@ -18,6 +18,9 @@ export async function redeemKey(_: FormState, form: FormData): Promise<FormState
   const { data, error } = await supabase.rpc('license_redeem', { p_key: parsed.data })
   if (error) return { error: 'falha' }
   if (data === 'banned') return { error: 'banido' }
+  if (data === 'expired') return { error: 'key_vencida' }
+  if (data === 'used_up') return { error: 'key_esgotada' }
+  if (data === 'already') return { error: 'key_ja_resgatada' }
   if (data !== 'ok') return { error: 'key_invalida' }
   revalidatePath('/painel/licencas')
   return { info: 'resgatada' }
