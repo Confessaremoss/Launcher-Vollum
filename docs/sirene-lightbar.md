@@ -75,3 +75,28 @@
    `<sirenSettings value="ID"/>` no modelo; `vehicles.meta` com `POLICE3`.
 7. FiveM: pasta em `resources/`, `ensure <modelo>`, spawne o carro, aperte E: luzes no padrão e som da POLICE3.
 8. Com conta FREE: a ferramenta mostra PRO e o clique abre o upgrade.
+
+## Controlador de sirene (simulador no Launcher)
+
+Painel embaixo do 3D (botão **Controlador** na barra mostra/esconde). Som 100% sintetizado (Web Audio, sem arquivos):
+
+| Controle | Tipo | O que faz |
+|---|---|---|
+| Power | liga/desliga | Cria o áudio no 1º clique (exigência do navegador); desligar zera tudo |
+| Mute / Stand-by | liga/desliga | Corta o som na hora sem desligar (LED âmbar piscando) |
+| Wail · Yelp · Piercer · Hi-Lo | latch (um por vez) | Wail ~4,5 s/ciclo; Yelp ~3/s; Piercer ~11/s; Hi-Lo dois tons (590/870 Hz). Clicar no ativo desliga |
+| Off | — | Desliga o tom contínuo |
+| Air Horn | segure | Acorde grave de corneta + ar. Modo "Horn corta" (padrão) interrompe o tom e ele volta ao soltar; "Horn soma" toca por cima |
+| Manual | segure | Rotor: sobe enquanto pressionado (substitui o tom), desce devagar ao soltar |
+| Peak / Hold | segure | Vai ao máximo rápido e segura; ao soltar desce e o tom volta |
+| Brake | toque | Siren Brake: freia o rotor e desliga o tom |
+| PA + PTT | latch + segure | PA libera o Push-to-Talk; enquanto segura, o microfone sai com filtro de megafone e a sirene corta |
+| Luzes | liga/desliga | Giroflex |
+| Aux 1 · 2 · 3 | latch | Strobe branco · Takedown (centro branco fixo) · Traffic advisor (varredura âmbar) |
+| Volume · Pitch · Velocidade | sliders | 0–100%; 60–140%; 0,4–2,5× |
+
+A barra giroflex (painel) e os pontos de sirene no 3D piscam no ritmo do tom: grupo A na 1ª metade do ciclo, grupo B na 2ª
+(Piercer pisca na metade do ritmo para ficar visível; sem tom, 2 Hz). Atalhos (painel ligado): Q W E R tons, X Off, H Air Horn,
+M Manual, K Peak, B Brake, N Mute, 1/2/3 Aux, Espaço PTT.
+
+Limite: é preview. O som no FiveM continua sendo o banco do jogo (`audioNameHash`); o microfone depende da permissão do Windows.
