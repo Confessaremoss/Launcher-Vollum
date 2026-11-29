@@ -32,6 +32,35 @@ export function useBlocked(action: ExportAction): boolean {
 
 export const isPro = (t: Tokens | null) => !!t?.unlimited
 
+/** Moedinha VELLUM (bordô com borda bege). */
+function Coin() {
+  return (
+    <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0" aria-hidden="true">
+      <circle cx="8" cy="8" r="7" fill="#800020" stroke="#ECD3B5" strokeWidth="1" />
+      <circle cx="8" cy="8" r="4.6" fill="none" stroke="#ECD3B5" strokeOpacity="0.35" strokeWidth="0.8" />
+      <path d="M5.6 5.2 8 11l2.4-5.8" fill="none" stroke="#ECD3B5" strokeWidth="1.3" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** Saldo compacto para o topo das ferramentas: moedinha + tokens (FREE) ou ∞ (PRO). Clique no FREE abre o upgrade. */
+export function TokenCoin() {
+  const t = useTokens()
+  if (!t) return null
+  const free = !t.unlimited
+  const balance = Math.max(0, t.balance ?? 0)
+  const allowance = t.allowance ?? 100
+  return (
+    <button type="button" onClick={() => { if (free) window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'sem_tokens' })) }}
+      title={free ? `Plano FREE: ${balance} de ${allowance} tokens (renova a cada 30 dias)` : `Plano ${t.plan.toUpperCase()}: tokens ilimitados`}
+      className={`flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border px-2 font-mono text-[11px] tabular-nums ${free ? 'border-sand/20 text-sand hover:border-sand/[0.38]' : 'cursor-default border-wine bg-wine/[0.18] text-sand'}`}>
+      <Coin />
+      {free ? <span>{balance}<span className="text-sand/35"> / {allowance}</span></span> : <span>∞</span>}
+      <span className="text-[10px] uppercase tracking-[0.08em] text-sand/55">tokens</span>
+    </button>
+  )
+}
+
 /** Saldo na barra de status (sempre visível, inclusive com a barra lateral recolhida). */
 export function TokenStatus() {
   const t = useTokens()
