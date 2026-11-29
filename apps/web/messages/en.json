@@ -254,7 +254,8 @@
       "revoked": "Revoked",
       "expired": "Expired",
       "active": "Active",
-      "ready": "Ready to activate"
+      "ready": "Ready to activate",
+      "blocked": "Blocked"
     },
     "info": {
       "resgatada": "Key redeemed! Now activate it in the launcher.",
@@ -264,7 +265,10 @@
       "key_invalida": "Invalid or already used key.",
       "banido": "Your account is suspended.",
       "limite": "You already have 3 pending requests.",
-      "falha": "Could not complete. Try again."
+      "falha": "Could not complete. Try again.",
+      "key_vencida": "This key is past its redeem deadline.",
+      "key_esgotada": "This key has reached its use limit.",
+      "key_ja_resgatada": "You already redeemed this key."
     }
   },
   "admin": {
@@ -295,7 +299,10 @@
       "pending": "Pending",
       "available": "Released",
       "rejected": "Rejected",
-      "revoked": "Revoked"
+      "revoked": "Revoked",
+      "active": "Active",
+      "blocked": "Blocked",
+      "expired": "Expired"
     },
     "noLicenses": "Nothing here.",
     "requested": "Requested on the site",
@@ -358,6 +365,38 @@
     "when": "When",
     "who": "Who",
     "what": "Action",
-    "target": "Target"
+    "target": "Target",
+    "deniedTitle": "Access denied (403)",
+    "deniedBody": "The account {email} is not an administrator. Sign in with the admin account or ask an admin to grant you access in Admins.",
+    "deniedError": "Could not confirm your admin access. Sign out and sign in again.",
+    "usesMode": "Use",
+    "usesSingle": "Single use (1 redeem)",
+    "usesMulti": "Multiple uses",
+    "maxUses": "Max uses (0 = unlimited)",
+    "tokensMode": "Tokens",
+    "tokensPlan": "From the plan (FREE: 100 every 30 days)",
+    "tokensUnlimited": "Unlimited (∞)",
+    "tokensAmount": "Set amount",
+    "tokensAmountLabel": "Token amount",
+    "redeemBy": "Redeem by (optional)",
+    "keysAdvancedHint": "Multi-use key: each account redeems once and it works once per PC. \"Set amount\" adds the tokens on first activation. Tokens only count on FREE; PRO is already unlimited.",
+    "state": "State",
+    "uses": "Uses",
+    "block": "Block",
+    "unblock": "Unblock",
+    "saveKey": "Save key",
+    "fromTemplate": "redeemed from a multi-use key",
+    "discordKey": "Discord",
+    "tokensUnlimitedBadge": "∞ TOKENS",
+    "modeSet": "Set balance",
+    "modeAdd": "Add",
+    "modeZero": "Zero",
+    "modeUnlimited": "Unlimited (∞)",
+    "modeLimited": "Count again",
+    "apply": "Apply",
+    "ownerTokens": "Owner tokens",
+    "tokensHow": "FREE with a free key: 100 tokens every 30 days (the cycle never lowers a larger balance). PRO/STUDIO/ENTERPRISE: unlimited. Changes here apply to the whole account.",
+    "keyForUser": "Key for {email}: it is created already owned (shows up in their Licenses to activate on the PC).",
+    "newKeyForUser": "New key / upgrade"
   }
 }

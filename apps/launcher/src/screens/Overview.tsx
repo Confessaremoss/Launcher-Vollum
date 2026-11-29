@@ -28,6 +28,7 @@ const TOOLS: QuickTool[] = [
 ]
 
 const NEWS = [
+  { version: '0.36.0', notes: ['Badge único e compacto: moedinha V + saldo (∞ TOKENS no PRO)', 'Custo em todos os botões de exportar, inclusive Tattoo (EXPORTAR · 25 TOKENS / ∞ PRO)', 'Keys do admin: uso único ou vários usos, tokens ∞ ou saldo definido, prazo para resgatar e bloqueio', 'FREE com tokens ∞ continua com marca d’água e sem recursos PRO'] },
   { version: '0.35.0', notes: ['FREE: tokens só com key grátis (/key no Discord), presa ao PC para sempre; uma por PC e por conta', 'Moedinha com o saldo real (sincroniza com o servidor a cada 60 s)', 'Admin: tokens, ban de HWID, gestão de admins e auditoria no painel do site', 'PRO Shield: escrow_ignore antigo com stream/ não passa mais; fx_version forçado para cerulean'] },
   { version: '0.34.1', notes: ['Cloth Studio: saldo de tokens com moedinha no topo'] },
   { version: '0.34.0', notes: ['Tokens FREE: textura/handling 10, roupa 15, arma 20, veículo 25; PRO ilimitado', 'Custo em todos os botões de exportar, saldo sempre visível e bloqueio quando falta token', 'Débito só depois do arquivo pronto, com Idempotency-Key e extrato imutável em Licenças', 'Blindagem 32+, _hi.yft e live-sync PSD conferidos no servidor (PRO)'] },

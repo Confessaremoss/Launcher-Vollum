@@ -7,7 +7,7 @@ import { createServerSupabase } from '@/lib/supabase/server'
 type Row = {
   id: string
   product_id: string
-  status: 'pending' | 'available' | 'rejected' | 'revoked'
+  status: 'pending' | 'available' | 'rejected' | 'revoked' | 'blocked'
   duration_days: number | null
   key_hint: string | null
   device_id: string | null

@@ -31,9 +31,9 @@ select id from auth.users where email = 'seu@email.com';
 | Tela | Ações |
 |---|---|
 | Visão geral | Números gerais |
-| Licenças | Aprovar ou recusar pedidos; trocar plano e prazo; **resetar HWID**; revogar |
-| Gerar keys | Gerar keys de **qualquer plano, inclusive FREE**, com prazo ou vitalícias; aparecem uma única vez |
-| Usuários | Buscar contas; banir ou desbanir **conta**; ver PCs (HWID); **banir ou desbanir HWID**; desconectar PC; **definir saldo de tokens**; ver os últimos lançamentos; remover admin |
+| Licenças | Filtrar por estado (ativa, pendente, bloqueada, vencida, revogada, recusada); aprovar ou recusar pedidos; trocar plano e prazo; **resetar HWID**; **bloquear/desbloquear**; revogar; mudar os tokens da key antes da ativação; ajustar os tokens do dono |
+| Gerar keys | Keys de **qualquer plano, inclusive FREE**; prazo ou vitalícia; **uso único ou vários usos** (N contas ou ilimitada); **tokens do plano, ∞ ou saldo definido**; prazo opcional para resgatar. Aparecem uma única vez. Com "Nova key / upgrade" a key já sai com dono |
+| Usuários | Buscar contas; banir ou desbanir **conta**; ver PCs (HWID); **banir ou desbanir HWID**; desconectar PC; **tokens: setar, somar, zerar, ilimitado, voltar a contar** (direto no card); ver os últimos lançamentos; gerar key para o usuário; remover admin |
 | Admins | Promover por e-mail; remover admin (nunca você mesmo, nem o último) |
 | Auditoria | Log append-only de licenças, dispositivos, tokens, bans e admins |
 
@@ -68,6 +68,22 @@ O "HWID" é a chave de dispositivo do Launcher (`devices.public_key`). Fica no T
 - uma por conta do Discord.
 
 **Upgrade:** o usuário ativa a key PRO nova. A licença grátis continua presa ao mesmo PC.
+
+### Keys avançadas e tokens
+
+| Opção | O que faz |
+|---|---|
+| Uso único | 1 resgate. É o padrão (igual às keys antigas). |
+| Vários usos | Cada conta resgata 1 vez; para no limite (0 = ilimitada). Vale **1 vez por PC**: outra conta no mesmo PC recebe `key_ja_usada_neste_pc`. Nunca tem dono. |
+| Tokens do plano | FREE: 100 a cada 30 dias. Pago: ilimitado. |
+| Tokens ∞ | FREE sem contagem enquanto a key estiver ativa no PC. Continua com marca d'água e sem recursos PRO. |
+| Saldo definido | Soma N tokens ao saldo na primeira ativação (lote). Não conta como "a key grátis" do PC. |
+| Resgatar até | Depois da data, `key_vencida`. |
+| Bloquear | Reversível. Bloqueada não resgata, não ativa e não vale para o plano/tokens. |
+
+Tokens da conta pelo admin: **setar** (saldo exato), **somar**, **zerar**, **ilimitado** (vale mesmo sem key grátis) e **voltar a contar**. A virada do ciclo de 30 dias nunca baixa um saldo maior que 100; só completa até 100. "Zerar" vale para o ciclo atual: no próximo, o FREE com key volta a 100.
+
+Os planos são os da tabela `products` (FREE, PRO, STUDIO, ENTERPRISE). "Plano customizado" = escolher o plano e as regras de tokens/uso da key; criar um plano novo de verdade exige mudar o código de planos (não é pelo painel).
 
 ## Bot do Discord (`/key`)
 

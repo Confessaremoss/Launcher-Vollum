@@ -1,5 +1,5 @@
 import type { EntitlementRow } from '@vellum/contracts'
-import type { AuthPort, ConnectLimits, ConnectRecord, ConsumeResult, DeviceRecord, NewConnect, NewSession, NewSessionTokens, SessionRecord, SiteUser, StorePort, ActivateResult, LicenseRecord } from '../src/ports.ts'
+import type { AuthPort, ConnectLimits, ConnectRecord, ConsumeResult, DeviceRecord, NewConnect, NewSession, NewSessionTokens, SessionRecord, SiteUser, StorePort, ActivateResult, LicenseRecord, RedeemResult } from '../src/ports.ts'
 
 type FakeUser = { id: string; email: string; mfa: boolean }
 
@@ -180,7 +180,9 @@ export class FakeStore implements StorePort {
     return b - cost
   }
   ledgerKeys = new Map<string, string>()
+  unlimitedWallets = new Set<string>()
   async spendTokensOnce(userId: string, action: string, cost: number, allowance: number, _days: number, key: string | null) {
+    if (this.unlimitedWallets.has(userId)) return { status: 'ok' as const, balance: this.wallets.get(userId) ?? allowance, unlimited: true }
     if (key) {
       const prev = this.ledgerKeys.get(`${userId}|${key}`)
       if (prev) return prev === action ? { status: 'replay' as const, balance: this.wallets.get(userId) } : { status: 'conflict' as const }
@@ -193,10 +195,10 @@ export class FakeStore implements StorePort {
   async listTokenLedger(userId: string, limit: number) {
     return this.ledger.filter((l) => l.userId === userId).slice(-limit).reverse().map((l) => ({ action: l.action, cost: l.cost, balanceAfter: 0, createdAt: new Date(this.now()).toISOString() }))
   }
-  async redeemKey(userId: string, keyHash: string) {
+  async redeemKey(userId: string, keyHash: string): Promise<RedeemResult> {
     const l = this.licenses.find((x) => x.keyHash === keyHash && x.userId === null && x.status === 'available')
-    if (!l) return false
+    if (!l) return 'invalid'
     l.userId = userId
-    return true
+    return 'ok'
   }
 }

@@ -17,23 +17,33 @@ export function costOf(t: Tokens | null, action: ExportAction): Cost {
 
 export type Gate = { ok: true } | { ok: false; code: 'recurso_pro' | 'sem_tokens' | 'key_free_necessaria'; have: number; need: number }
 
-/** Pode exportar? Plano pago sempre; FREE conforme custo e saldo. Sem dados ainda: deixa o servidor decidir. */
+/** Plano pago (PRO/STUDIO/ENTERPRISE). FREE com tokens ∞ continua FREE: marca d'água e sem recurso PRO. */
+export const isPaid = (t: Tokens | null) => !!t && t.plan !== 'free'
+
+/** Pode exportar? Plano pago sempre; FREE conforme custo e saldo (ou ∞). Sem dados ainda: deixa o servidor decidir. */
 export function gate(t: Tokens | null, action: ExportAction): Gate {
-  if (!t || t.unlimited) return { ok: true }
+  if (!t || isPaid(t)) return { ok: true }
   const c = costOf(t, action)
   const have = Math.max(0, t.balance ?? 0)
   if (c === 'pro') return { ok: false, code: 'recurso_pro', have, need: 0 }
+  if (t.unlimited) return { ok: true }
   if (t.needsKey && c > 0) return { ok: false, code: 'key_free_necessaria', have: 0, need: c }
   return c > have ? { ok: false, code: 'sem_tokens', have, need: c } : { ok: true }
 }
 
-/** Texto do custo dentro do botão. */
+/** Texto do custo dentro do botão: "25 TOKENS", "∞ PRO", "∞ TOKENS" (FREE ilimitado), "PRO", "TOKENS INSUFICIENTES (12/15)". */
 export function costLabel(t: Tokens | null, action: ExportAction): string {
   const c = costOf(t, action)
-  if (t?.unlimited) return c === 0 ? '' : '∞ PRO'
   if (c === 0) return ''
+  if (isPaid(t)) return '∞ PRO'
   if (c === 'pro') return 'PRO'
+  if (t?.unlimited) return '∞ TOKENS'
   const g = gate(t, action)
-  if (!g.ok && g.code === 'key_free_necessaria') return `${c} tokens · ative a key grátis`
-  return g.ok ? `${c} tokens` : `Tokens insuficientes (${g.have}/${g.need})`
+  if (!g.ok && g.code === 'key_free_necessaria') return `${c} TOKENS · ATIVE A KEY GRÁTIS`
+  return g.ok ? `${c} TOKENS` : `TOKENS INSUFICIENTES (${g.have}/${g.need})`
+}
+
+/** Texto do saldo no badge: "∞ TOKENS" ou "85 TOKENS". */
+export function balanceLabel(t: Tokens): string {
+  return t.unlimited ? '∞ TOKENS' : `${t.needsKey ? 0 : Math.max(0, t.balance ?? 0)} TOKENS`
 }

@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { EntitlementRow } from '@vellum/contracts'
-import type { ActivateResult, AuthPort, ConnectRecord, ConsumeResult, DeviceRecord, LicenseRecord, SessionRecord, StorePort } from '@vellum/launcher-api'
+import type { ActivateResult, AuthPort, ConnectRecord, ConsumeResult, DeviceRecord, LicenseRecord, RedeemResult, SessionRecord, StorePort } from '@vellum/launcher-api'
 
 const noPersist = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 
@@ -252,10 +252,10 @@ export function supabaseStore(db: SupabaseClient): StorePort {
       const rows = check(
         await db
           .from('licenses')
-          .select('id, product_id, status, duration_days, device_id, activated_at, expires_at, key_hint')
+          .select('id, product_id, status, duration_days, device_id, activated_at, expires_at, key_hint, tokens_mode')
           .eq('user_id', userId)
           .order('created_at', { ascending: false }),
-      ) as Array<{ id: string; product_id: string; status: LicenseRecord['status']; duration_days: number | null; device_id: string | null; activated_at: string | null; expires_at: string | null; key_hint: string | null }>
+      ) as Array<{ id: string; product_id: string; status: LicenseRecord['status']; duration_days: number | null; device_id: string | null; activated_at: string | null; expires_at: string | null; key_hint: string | null; tokens_mode: LicenseRecord['tokensMode'] }>
       return rows.map(
         (l): LicenseRecord => ({
           id: l.id,
@@ -266,6 +266,7 @@ export function supabaseStore(db: SupabaseClient): StorePort {
           activatedAt: l.activated_at,
           expiresAt: l.expires_at,
           keyHint: l.key_hint,
+          tokensMode: l.tokens_mode ?? 'plan',
         }),
       )
     },
@@ -276,17 +277,15 @@ export function supabaseStore(db: SupabaseClient): StorePort {
       return check(await db.rpc('launcher_spend_tokens', { p_user: userId, p_action: action, p_cost: cost, p_allowance: allowance, p_period_days: periodDays })) as number
     },
     async spendTokensOnce(userId, action, cost, allowance, periodDays, key) {
-      return check(await db.rpc('launcher_spend_tokens_v2', { p_user: userId, p_action: action, p_cost: cost, p_allowance: allowance, p_period_days: periodDays, p_key: key })) as { status: 'ok' | 'replay' | 'insufficient' | 'conflict'; balance?: number }
+      return check(await db.rpc('launcher_spend_tokens_v2', { p_user: userId, p_action: action, p_cost: cost, p_allowance: allowance, p_period_days: periodDays, p_key: key })) as { status: 'ok' | 'replay' | 'insufficient' | 'conflict'; balance?: number; unlimited?: boolean }
     },
     async listTokenLedger(userId, limit) {
       const rows = check(await db.from('token_ledger').select('action, cost, balance_after, created_at').eq('user_id', userId).order('id', { ascending: false }).limit(limit)) as Array<{ action: string; cost: number; balance_after: number; created_at: string }>
       return rows.map((r) => ({ action: r.action, cost: r.cost, balanceAfter: r.balance_after, createdAt: r.created_at }))
     },
     async redeemKey(userId, keyHash) {
-      const r = check(
-        await db.from('licenses').update({ user_id: userId }).eq('key_hash', keyHash).is('user_id', null).eq('status', 'available').select('id'),
-      )
-      return (r?.length ?? 0) > 0
+      // Uso único ou vários usos, prazo e bloqueio: tudo decidido no banco (launcher_redeem_key).
+      return check(await db.rpc('launcher_redeem_key', { p_user: userId, p_hash: keyHash })) as RedeemResult
     },
   }
 }

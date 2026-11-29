@@ -19,7 +19,7 @@ type D = {
   id: string; name: string; fingerprint: string; tpm_backed: boolean; created_at: string; last_seen_at: string | null
   revoked_at: string | null; banned: boolean; ban_reason: string | null; accounts: number; licenses: number
 }
-type Tk = { balance: number | null; period_start: string | null; ledger: Array<{ action: string; cost: number; balance_after: number; created_at: string }> }
+type Tk = { balance: number | null; unlimited?: boolean; period_start: string | null; ledger: Array<{ action: string; cost: number; balance_after: number; created_at: string }> }
 
 const input = 'rounded-md border border-champagne/15 bg-black px-2 py-1.5 text-xs text-silver outline-none focus:border-wine'
 
@@ -59,6 +59,7 @@ export default async function AdminUsuarios({ searchParams }: { searchParams: Pr
             <div className="flex flex-wrap gap-2">
               <Link href={`/admin/usuarios?${new URLSearchParams({ ...(q ? { q } : {}), open: u.id })}`} className="rounded-lg border border-champagne/20 px-3 py-2 text-xs text-silver/80 hover:border-wine">{t('viewPcs')}</Link>
               <Link href={`/admin/licencas?user=${u.id}`} className="rounded-lg border border-champagne/20 px-3 py-2 text-xs text-silver/80 hover:border-wine">{t('viewLicenses')}</Link>
+              <Link href={`/admin/keys?${new URLSearchParams({ user: u.id, email: u.email })}`} className="rounded-lg border border-champagne/20 px-3 py-2 text-xs text-silver/80 hover:border-wine">{t('newKeyForUser')}</Link>
               {u.is_admin && (
                 <form action={revokeAdmin}>
                   <input type="hidden" name="user" value={u.id} />
@@ -75,19 +76,26 @@ export default async function AdminUsuarios({ searchParams }: { searchParams: Pr
               )}
             </div>
           </div>
+          <form action={setTokens} className="flex flex-wrap items-center gap-2 border-t border-champagne/10 pt-3">
+            <input type="hidden" name="user" value={u.id} />
+            <span className="text-xs uppercase tracking-wider text-silver/50">{t('tokens')}</span>
+            <select name="mode" defaultValue="set" className={input}>
+              <option value="set">{t('modeSet')}</option>
+              <option value="add">{t('modeAdd')}</option>
+              <option value="zero">{t('modeZero')}</option>
+              <option value="unlimited">{t('modeUnlimited')}</option>
+              <option value="limited">{t('modeLimited')}</option>
+            </select>
+            <input name="balance" type="number" min={0} max={1000000} placeholder={t('tokensBalance')} className={`${input} w-28 font-mono tabular-nums`} />
+            <input name="reason" placeholder={t('reason')} maxLength={200} className={input} />
+            <Button type="submit" variant="ghost">{t('apply')}</Button>
+          </form>
           {openId === u.id && (
             <div className="flex flex-col gap-3 border-t border-champagne/10 pt-3">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs uppercase tracking-wider text-silver/50">{t('tokens')}</p>
-                  <p className="font-mono text-lg tabular-nums text-silver">{tokens?.balance ?? '—'} <span className="text-xs text-silver/50">{tokens?.balance == null ? t('tokensNone') : ''}</span></p>
-                </div>
-                <form action={setTokens} className="flex gap-2">
-                  <input type="hidden" name="user" value={u.id} />
-                  <input name="balance" type="number" min={0} max={1000000} required placeholder={t('tokensBalance')} className={`${input} w-28 font-mono tabular-nums`} />
-                  <input name="reason" placeholder={t('reason')} maxLength={200} className={input} />
-                  <Button type="submit" variant="ghost">{t('setTokens')}</Button>
-                </form>
+              <div className="flex flex-col gap-1">
+                <p className="text-xs uppercase tracking-wider text-silver/50">{t('tokens')}</p>
+                <p className="font-mono text-lg tabular-nums text-silver">{tokens?.unlimited ? '∞' : (tokens?.balance ?? '—')} <span className="text-xs text-silver/50">{tokens?.balance == null && !tokens?.unlimited ? t('tokensNone') : ''}</span></p>
+                <p className="text-xs text-silver/50">{t('tokensHow')}</p>
               </div>
               {tokens?.ledger.length ? (
                 <ul className="flex flex-col gap-0.5 font-mono text-xs tabular-nums text-silver/60">

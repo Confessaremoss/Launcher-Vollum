@@ -254,7 +254,8 @@
       "revoked": "Revogada",
       "expired": "Vencida",
       "active": "Ativa",
-      "ready": "Pronta para ativar"
+      "ready": "Pronta para ativar",
+      "blocked": "Bloqueada"
     },
     "info": {
       "resgatada": "Key resgatada! Agora ative no launcher.",
@@ -264,7 +265,10 @@
       "key_invalida": "Key inválida ou já usada.",
       "banido": "Sua conta está suspensa.",
       "limite": "Você já tem 3 pedidos aguardando aprovação.",
-      "falha": "Não foi possível concluir. Tente de novo."
+      "falha": "Não foi possível concluir. Tente de novo.",
+      "key_vencida": "Esta key passou do prazo para resgatar.",
+      "key_esgotada": "Esta key já atingiu o limite de usos.",
+      "key_ja_resgatada": "Você já resgatou esta key."
     }
   },
   "admin": {
@@ -295,7 +299,10 @@
       "pending": "Pendentes",
       "available": "Liberadas",
       "rejected": "Recusadas",
-      "revoked": "Revogadas"
+      "revoked": "Revogadas",
+      "active": "Ativas",
+      "blocked": "Bloqueadas",
+      "expired": "Vencidas"
     },
     "noLicenses": "Nada por aqui.",
     "requested": "Pedido pelo site",
@@ -358,6 +365,38 @@
     "when": "Quando",
     "who": "Quem",
     "what": "Ação",
-    "target": "Alvo"
+    "target": "Alvo",
+    "deniedTitle": "Acesso negado (403)",
+    "deniedBody": "A conta {email} não é administradora. Entre com a conta admin ou peça para um admin liberar você em Admins.",
+    "deniedError": "Não foi possível confirmar seu acesso de admin. Saia e entre de novo.",
+    "usesMode": "Uso",
+    "usesSingle": "Uso único (1 resgate)",
+    "usesMulti": "Vários usos",
+    "maxUses": "Máx. de usos (0 = ilimitado)",
+    "tokensMode": "Tokens",
+    "tokensPlan": "Do plano (FREE: 100 a cada 30 dias)",
+    "tokensUnlimited": "Ilimitados (∞)",
+    "tokensAmount": "Saldo definido",
+    "tokensAmountLabel": "Quantidade de tokens",
+    "redeemBy": "Resgatar até (opcional)",
+    "keysAdvancedHint": "Key de vários usos: cada conta resgata uma vez e vale uma vez por PC. \"Saldo definido\" soma os tokens na primeira ativação. Tokens só contam no FREE; PRO já é ilimitado.",
+    "state": "Estado",
+    "uses": "Usos",
+    "block": "Bloquear",
+    "unblock": "Desbloquear",
+    "saveKey": "Salvar key",
+    "fromTemplate": "resgatada de key de vários usos",
+    "discordKey": "Discord",
+    "tokensUnlimitedBadge": "∞ TOKENS",
+    "modeSet": "Setar saldo",
+    "modeAdd": "Somar",
+    "modeZero": "Zerar",
+    "modeUnlimited": "Ilimitado (∞)",
+    "modeLimited": "Voltar a contar",
+    "apply": "Aplicar",
+    "ownerTokens": "Tokens do dono",
+    "tokensHow": "FREE com key grátis: 100 tokens a cada 30 dias (o ciclo nunca baixa um saldo maior). PRO/STUDIO/ENTERPRISE: ilimitado. Ajuste aqui vale para a conta inteira.",
+    "keyForUser": "Key para {email}: já sai com dono (aparece em Licenças dele para ativar no PC).",
+    "newKeyForUser": "Nova key / upgrade"
   }
 }

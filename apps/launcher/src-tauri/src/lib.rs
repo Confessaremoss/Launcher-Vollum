@@ -370,7 +370,9 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
     }
     // 1) Confere plano e saldo ANTES de gerar qualquer coisa (o custo vem do servidor).
     let pre = state.session_call("GET", "/v1/tokens", None).await?;
-    let paid = pre.get("unlimited").and_then(Value::as_bool).unwrap_or(false);
+    // Pago = sem marca d'água (PRO/STUDIO/ENTERPRISE). FREE com tokens ∞ não conta saldo, mas segue FREE.
+    let paid = !pre.get("watermark").and_then(Value::as_bool).unwrap_or(true);
+    let unlimited = paid || pre.get("unlimited").and_then(Value::as_bool).unwrap_or(false);
     let shield = header("x-shield") == "1" && action != "raw" && action != "project";
     if !paid {
         if shield {
@@ -382,7 +384,7 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
         }
         let need = cost.and_then(Value::as_i64).unwrap_or(0);
         let have = pre.get("balance").and_then(Value::as_i64).unwrap_or(0);
-        if need > have {
+        if !unlimited && need > have {
             return Err(ApiError { status: 402, code: "sem_tokens".into(), detail: Some(format!("{have}/{need}")) });
         }
     }
@@ -443,7 +445,7 @@ async fn token_history(app: tauri::State<'_, App>) -> CmdResult<Value> {
 /// Recurso só de plano pago: confere na API (fail-closed: sem sessão ou erro = recusa).
 async fn require_paid(app: &App) -> CmdResult<()> {
     let t = app.session_call("GET", "/v1/tokens", None).await?;
-    if t.get("unlimited").and_then(Value::as_bool).unwrap_or(false) {
+    if t.get("watermark").and_then(Value::as_bool) == Some(false) {
         Ok(())
     } else {
         Err(ApiError { status: 403, code: "recurso_pro".into(), detail: None })
