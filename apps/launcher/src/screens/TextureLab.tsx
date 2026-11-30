@@ -4,6 +4,8 @@ import { api, canExport } from '../api'
 import { Colors, Num, Section, Slider, SmallButton } from '../animator/controls'
 import { Stage } from '../animator/engine'
 import { zip } from '../animator/export/zip'
+import { modelName } from '../animator/export/resource'
+import { suggestTexName, validTexName, ytdProblem } from '../animator/export/textureNames'
 import { effectImages, effectModels, modelStore, projectStore } from '../animator/store'
 import { newMaterialOverride, type MaterialOverride } from '../animator/types'
 import { errorMessage } from '../messages'
@@ -35,6 +37,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
   const [materials, setMaterials] = useState<string[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [ytdName, setYtdName] = useState<string | null>(null)
 
   useEffect(() => {
     if (!host.current) return
@@ -84,6 +87,9 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
   }, [active])
 
   const overrides = project.materials ?? []
+  const ytdFile = ytdName ?? modelName(project.weapon.code)
+  const texName = (ov: MaterialOverride) => ov.textureName ?? suggestTexName(ov.material)
+  const field = 'h-7 w-full min-w-0 rounded-[2px] border bg-ink-800 px-2 font-mono text-[11px] tabular-nums text-sand outline-none focus:border-sand'
   const current = selected ? overrides.find((o) => o.material === selected) : undefined
   const o = current ?? (selected ? newMaterialOverride(selected) : null)
   const set = (patch: Partial<MaterialOverride>) => {
@@ -103,23 +109,29 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
     if (!(await canExport('texture'))) return
     setMsg(null)
     try {
+      // .ytd com nome escolhido: cada textura com o nome que o shader do .ydr procura (BC3, mipmaps, potência de 2).
+      const ytd = ytdFile
+      const edited = overrides.filter((ov) => ov.map)
+      const names = edited.map(texName)
+      const problem = ytdProblem(ytd, names)
+      if (problem) { setMsg(problem); return }
       const files: Array<{ path: string; data: Uint8Array | string }> = []
-      for (const ov of overrides) {
-        if (!ov.map) continue
+      const textures: Array<{ name: string; png: Uint8Array }> = []
+      for (const [i, ov] of edited.entries()) {
         const img = new Image()
-        img.src = ov.map
+        img.src = ov.map!
         await img.decode()
         const canvas = Stage.processImage(img, ov)
         const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'))
-        if (blob) files.push({ path: `${ov.material.replace(/[^a-z0-9_-]/gi, '_')}.png`, data: new Uint8Array(await blob.arrayBuffer()) })
+        if (!blob) { setMsg(`Não foi possível gerar a textura de ${ov.material}.`); return }
+        const png = new Uint8Array(await blob.arrayBuffer())
+        textures.push({ name: names[i]!, png })
+        files.push({ path: `png/${names[i]}.png`, data: png })
       }
-      if (!files.length) {
-        setMsg('Nenhuma textura nova para exportar. Troque a textura de algum material primeiro.')
-        return
-      }
+      files.unshift({ path: `${ytd}.ytd`, data: await api.buildYtd(textures) })
       files.push({ path: 'materiais.json', data: JSON.stringify(overrides.map(({ map: _m, ...rest }) => rest), null, 2) })
-      const path = await api.saveExport('vellum_texturas.zip', zip(files), 'texture')
-      setMsg(`Texturas salvas em ${path}`)
+      const path = await api.saveExport(`${ytd}.zip`, zip(files), 'texture')
+      setMsg(`${ytd}.ytd (${textures.length} textura(s): ${names.join(', ')}) salvo em ${path}. Para trocar na arma, o nome da textura tem que ser o mesmo da textura original do material.`)
     } catch (e) {
       setMsg(errorMessage(e))
     }
@@ -150,6 +162,11 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
                 </button>
               )
             })}
+          </Section>
+          <Section title="Arquivo .ytd" hint="Nome do .ytd gerado ao salvar. Com o nome do modelo da arma, o weaponarchetypes já aponta para ele.">
+            <input aria-label="Nome do .ytd" value={ytdFile} maxLength={63} spellCheck={false}
+              onChange={(e) => setYtdName(e.target.value.toLowerCase())}
+              className={`${field} ${validTexName(ytdFile) ? 'border-sand/20' : 'border-wine-hover'}`} />
           </Section>
         </aside>
         <div className="relative min-w-0 flex-1">
@@ -186,6 +203,13 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
                   </label>
                   {o.map ? <SmallButton onClick={() => set({ map: null })}>Voltar à original</SmallButton> : null}
                 </div>
+                {o.map ? (
+                  <label className="flex flex-col gap-1 text-[10px] font-medium uppercase tracking-[0.12em] text-sand/75">
+                    Nome da textura no .ytd
+                    <input value={texName(o)} maxLength={63} spellCheck={false} onChange={(e) => set({ textureName: e.target.value.toLowerCase() })}
+                      className={`${field} normal-case tracking-normal ${validTexName(texName(o)) ? 'border-sand/20' : 'border-wine-hover'}`} />
+                  </label>
+                ) : null}
               </Section>
               <Section title="Ajustes da imagem">
                 <Slider label="Brilho" min={0} max={2} value={o.brightness} onChange={(v) => set({ brightness: v })} />
