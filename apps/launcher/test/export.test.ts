@@ -108,3 +108,15 @@ test('objeto 3D .ydr do efeito vai para o stream, archetype e client.lua', async
   assert.match(lua, /model = `[a-z0-9_]+_fx1`/)
   assert.match(String(files.find((f) => f.path.endsWith('weaponarchetypes.meta'))!.data), /_fx1<\/modelName>/)
 })
+
+test('efeitos: rastro com limite de pontos e objetos 3D apagados ao largar/parar', async () => {
+  const { clientLua } = await import('../src/animator/export/resource.ts')
+  const p = newProject()
+  p.effects = [newEffect('trail'), newEffect('pictures')]
+  const out = clientLua(p, new Map([[p.effects[1]!.id, 'w_vl_teste_fx1']]))
+  assert.match(out, /local TRAIL_MAX = 40/)
+  assert.match(out, /#list > TRAIL_MAX/)
+  assert.match(out, /for ped in pairs\(state\) do if not active\[ped\] then clearState\(ped\) end end/)
+  assert.match(out, /AddEventHandler\('onResourceStop'[\s\S]*clearState\(ped\)/)
+  assert.match(out, /IsModelValid\(e\.model\)/)
+})

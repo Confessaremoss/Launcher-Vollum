@@ -7,7 +7,7 @@ import { CostTag } from '../../app/plan'
 import { Icon } from '../../app/icons'
 import { zip } from '../../animator/export/zip'
 import { UserError, errorMessage } from '../../messages'
-import { configs, collectionOf, fxmanifest, labelsLua, overlayName, overlaysXml, shopTattooMeta, validResource, zoneProblem, ZONES, type Gender, type TattooShopEntry, type Zone } from './pack'
+import { configs, collectionOf, fxmanifest, labelsLua, overlayName, overlaysXml, readme, shopTattooMeta, validResource, zoneProblem, ZONES, type Gender, type TattooShopEntry, type Zone } from './pack'
 import { TattooViewer, type Hit, type View } from './viewer'
 
 type Tattoo = {
@@ -167,15 +167,16 @@ export function TattooModule() {
       }
       files.push({ path: `${resource}/${collectionOf(resource)}.xml`, data: enc.encode(overlaysXml(entries, collectionOf(resource))) })
       files.push({ path: `${resource}/shop_tattoo.meta`, data: enc.encode(shopTattooMeta(entries, collectionOf(resource))) })
-      files.push({ path: `${resource}/labels.lua`, data: enc.encode(labelsLua(entries)) })
+      files.push({ path: `${resource}/labels.lua`, data: enc.encode(labelsLua(entries, collectionOf(resource), resource)) })
       files.push({ path: `${resource}/fxmanifest.lua`, data: enc.encode(fxmanifest(resource)) })
+      files.push({ path: `${resource}/LEIA-ME.txt`, data: enc.encode(readme(resource, entries)) })
       for (const c of configs(resource, entries)) files.push({ path: `${resource}/${c.path}`, data: enc.encode(c.text) })
       setMsg(`Tattoo pack salvo em ${await api.saveExport(`${resource}.zip`, zip(files), 'tattoo')}`)
     } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(false) }
   }
 
   const inZip = validResource(resource)
-    ? [`stream/ (${list.filter((t) => t.hit).length} .ytd DXT5)`, `${collectionOf(resource)}.xml`, 'shop_tattoo.meta', 'labels.lua', 'fxmanifest.lua', 'config_qb.lua', 'config_esx.lua', 'config_rcore.lua', 'config_illenium.lua', 'config_addon.lua', 'config_tattoos.lua']
+    ? [`stream/ (${list.filter((t) => t.hit).length} .ytd DXT5)`, `${collectionOf(resource)}.xml`, 'shop_tattoo.meta', 'labels.lua', 'fxmanifest.lua', 'LEIA-ME.txt', 'config_qb.lua', 'config_esx.lua', 'config_rcore.lua', 'config_illenium.lua', 'config_addon.lua', 'config_tattoos.lua']
     : []
 
   return (

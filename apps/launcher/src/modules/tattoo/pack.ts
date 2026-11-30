@@ -108,10 +108,68 @@ ${items}
 `
 }
 
-/** Nome de cada tatuagem no jogo (o textLabel do shop_tattoo.meta). */
-export function labelsLua(list: TattooEntry[]): string {
-  return `-- Gerado pelo VELLUM: nome das tatuagens nos menus que usam o textLabel do jogo.
+/**
+ * Client do pacote: nome de cada tatuagem (o textLabel do shop_tattoo.meta) e o comando de teste
+ * /<resource>_tattoo, que aplica direto pelo hash (sem depender do menu da loja) e diz o que impede.
+ */
+export function labelsLua(list: TattooEntry[], collection = '', resource = 'vellum'): string {
+  return `-- Gerado pelo VELLUM: nome das tatuagens e comando de teste.
 ${list.map((t) => `AddTextEntry(${lua(t.name)}, ${lua(t.label)})`).join('\n')}
+
+local COLLECTION = ${lua(collection)}
+local LIST = {
+${list.map((t) => `  { overlay = ${lua(t.name)}, label = ${lua(t.label)}, zone = ${lua(t.zone)}, gender = ${lua(t.gender)} },`).join('\n')}
+}
+
+-- /${resource}_tattoo         lista as tatuagens do pacote
+-- /${resource}_tattoo 1       aplica a tatuagem 1 no seu personagem
+-- /${resource}_tattoo limpar  tira todas as tatuagens (o menu da loja reaplica as salvas)
+RegisterCommand(${lua(`${resource}_tattoo`)}, function(_, args)
+  local ped = PlayerPedId()
+  local model = GetEntityModel(ped)
+  local male, female = model == \`mp_m_freemode_01\`, model == \`mp_f_freemode_01\`
+  local arg = args[1]
+  if not arg then
+    for i, t in ipairs(LIST) do print(('[%s] %d: %s (%s, %s)'):format(COLLECTION, i, t.label, t.zone, t.gender)) end
+    return
+  end
+  if arg == 'limpar' then ClearPedDecorations(ped) return end
+  local t = LIST[tonumber(arg) or 0]
+  if not t then print('[VELLUM] número inválido; use o comando sem número para listar') return end
+  if not male and not female then print('[VELLUM] tatuagem só aparece nos peds mp_m_freemode_01 / mp_f_freemode_01') return end
+  if (t.gender == 'male') ~= male then print(('[VELLUM] %s é %s; seu ped é %s'):format(t.label, t.gender, male and 'male' or 'female')) return end
+  AddPedDecorationFromHashes(ped, GetHashKey(COLLECTION), GetHashKey(t.overlay))
+  print(('[VELLUM] aplicada: %s (%s / %s)'):format(t.label, COLLECTION, t.overlay))
+end, false)
+`
+}
+
+/** Passo a passo de instalação e teste (o motivo mais comum de "não aparece" é a pasta ou o menu). */
+export function readme(resource: string, list: TattooEntry[]): string {
+  const col = collectionOf(resource)
+  return `VELLUM · pacote de tatuagens "${resource}" (${list.length} tatuagem(ns), collection ${col})
+
+INSTALAR
+1. Extraia o .zip. A pasta "${resource}" tem que ficar com o fxmanifest.lua DIRETO dentro:
+     resources/[ADDON]/${resource}/fxmanifest.lua        (certo)
+     resources/[ADDON]/${resource}/${resource}/fxmanifest.lua   (errado: o FiveM não acha o resource)
+2. No server.cfg: ensure ${resource}   (ou ensure [ADDON], que carrega tudo da pasta)
+3. Reinicie o servidor e entre de novo (a coleção de tatuagens só registra quando o jogo carrega o resource).
+
+TESTAR SEM O MENU
+- No F8: ${resource}_tattoo           (lista)
+- No F8: ${resource}_tattoo 1         (aplica a primeira)
+Apareceu pelo comando e não aparece na loja? O pacote está certo: falta pôr a lista no script da loja.
+Tatuagem só aparece em ped freemode (mp_m_freemode_01 / mp_f_freemode_01) e do mesmo gênero dela.
+
+LOJA / MENU
+Cada resource do FiveM tem o próprio Config: os arquivos config_*.lua deste pacote NÃO são carregados
+sozinhos. Copie o conteúdo do arquivo do seu script para dentro dele:
+- illenium-appearance / fivem-appearance: config_illenium.lua → shared/tattoos.lua (dentro de Config.Tattoos)
+- qb-tattooshop: config_qb.lua → config.lua
+- esx_tattooshop: config_esx.lua → config.lua
+- rcore_tattoos: config_rcore.lua
+- Outro script: config_addon.lua / config_tattoos.lua (collection + overlay de cada uma)
 `
 }
 
@@ -157,7 +215,7 @@ function byZone(list: TattooEntry[], row: (t: TattooEntry) => string): string {
 
 export function configs(resource: string, list: TattooEntry[]): Array<{ path: string; text: string }> {
   const col = collectionOf(resource)
-  const head = (what: string) => `-- Gerado pelo VELLUM para ${what}.\n-- Collection: ${col} (registrada pelo resource ${resource}). Confira o formato na versão do seu script.\n`
+  const head = (what: string) => `-- Gerado pelo VELLUM para ${what}.\n-- ESTE ARQUIVO NÃO É CARREGADO SOZINHO: cada resource tem o próprio Config. Copie o conteúdo para o arquivo de config do ${what}.\n-- Collection: ${col} (registrada pelo resource ${resource}). Confira o formato na versão do seu script.\n`
   const hashMF = (t: TattooEntry) => `hashMale = ${lua(t.gender === 'male' ? t.name : '')}, hashFemale = ${lua(t.gender === 'female' ? t.name : '')}`
   return [
     { path: 'config_qb.lua', text: `${head('qb-tattoos')}Config = Config or {}\nConfig.TattooList = Config.TattooList or {}\nConfig.TattooList[${lua(col)}] = {\n${byZone(list, (t) => `{ name = ${lua(t.name)}, label = ${lua(t.label)}, zone = ${lua(t.zone)}, collection = ${lua(col)}, ${hashMF(t)}, price = ${t.price} }`)}\n}\n` },

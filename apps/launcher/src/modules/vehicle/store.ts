@@ -13,6 +13,8 @@ export type Vehicle = {
   hi: VehicleFile | null
   ytd: VehicleFile | null
   metas: VehicleFile[]
+  /** Os outros .yft/.ytd do pacote (mods, outros carros, +hi.ytd): vão para o stream/ sem alteração. */
+  extras: VehicleFile[]
   glb: ArrayBuffer
   parts: VehiclePart[]
   textures: TexInfo[]
@@ -90,7 +92,9 @@ export async function loadVehicle(files: File[], onStep: (s: LoadStep) => void):
   if (!yfts.length) throw new Error(`Nenhum .yft encontrado em ${all.length} arquivo(s). Envie o .yft do veículo, a pasta do resource ou o .zip do addon.`)
   // Modelo principal: nome.yft (o _hi / +hi é a versão de alta definição do mesmo carro).
   const isHi = (n: string) => /(_hi|\+hi)\.(yft|ytd)$/i.test(n)
-  const yft = yfts.find((f) => !isHi(f.name)) ?? yfts[0]!
+  // Preferência: o .yft que o vehicles.meta declara (num pacote com mods, o primeiro .yft pode ser uma peça).
+  const declared = new Set(all.filter((f) => ext(f.name) === 'meta').flatMap((f) => [...new TextDecoder().decode(f.data).matchAll(/<modelName>\s*([^<\s]+)\s*<\/modelName>/gi)].map((m) => m[1]!.toLowerCase())))
+  const yft = yfts.find((f) => !isHi(f.name) && declared.has(f.name.replace(/\.yft$/i, '').toLowerCase())) ?? yfts.find((f) => !isHi(f.name)) ?? yfts[0]!
   const name = yft.name.replace(/(_hi|\+hi)?\.yft$/i, '')
   onStep('ytd')
   const ytds = all.filter((f) => ext(f.name) === 'ytd' && !/^vehshare/i.test(f.name))
@@ -104,7 +108,14 @@ export async function loadVehicle(files: File[], onStep: (s: LoadStep) => void):
   const parts = glbParts(glb)
   if (!parts.length) throw new Error('O .yft não tem malha legível no LOD principal.')
   const hi = yfts.find((f) => f !== yft && isHi(f.name)) ?? null
-  const v: Vehicle = { name, yft, hi, ytd, metas, glb, parts, textures, size: all.reduce((s, f) => s + f.data.byteLength, 0) }
+  const used = new Set([yft, hi, ytd].filter(Boolean).map((f) => f!.name.toLowerCase()))
+  const extras: VehicleFile[] = []
+  for (const f of all) {
+    const n = f.name.toLowerCase()
+    // vehshare*.ytd é do jogo (compartilhado por todos os carros): nunca vai no pacote.
+    if ((ext(n) === 'yft' || ext(n) === 'ytd') && !/^vehshare/.test(n) && !used.has(n)) { used.add(n); extras.push(f) }
+  }
+  const v: Vehicle = { name, yft, hi, ytd, metas, extras, glb, parts, textures, size: all.reduce((s, f) => s + f.data.byteLength, 0) }
   vehicleStore.set(v)
   return v
 }

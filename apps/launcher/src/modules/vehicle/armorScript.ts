@@ -164,19 +164,34 @@ end)
   return [{ path: 'client/vellum_armor.lua', text: client }, { path: 'server/vellum_armor_sv.lua', text: server }]
 }
 
-/** fxmanifest do pacote: stream automático, metas registrados e scripts de blindagem se houver. */
-export function fxmanifest(metas: string[], withArmor: boolean): string {
-  const kind: Record<string, string> = {
-    'handling.meta': 'HANDLING_FILE', 'vehicles.meta': 'VEHICLE_METADATA_FILE', 'carcols.meta': 'CARCOLS_FILE',
-    'carvariations.meta': 'VEHICLE_VARIATION_FILE', 'vehiclelayouts.meta': 'VEHICLE_LAYOUTS_FILE',
-  }
-  const lines = metas.map((m) => kind[m.toLowerCase()] ? `data_file '${kind[m.toLowerCase()]}' 'data/${m}'` : null).filter(Boolean)
+/** Tipo do data_file pelo conteúdo do .meta (a raiz do XML), com o nome do arquivo como reserva. */
+const META_ROOT: Array<[RegExp, string]> = [
+  [/<CHandlingDataMgr[\s>]/, 'HANDLING_FILE'],
+  [/<CVehicleModelInfo__InitDataList[\s>]/, 'VEHICLE_METADATA_FILE'],
+  [/<CVehicleModelInfoVarGlobal[\s>]/, 'CARCOLS_FILE'],
+  [/<CVehicleModelInfoVariation[\s>]/, 'VEHICLE_VARIATION_FILE'],
+  [/<CVehicleMetadataMgr[\s>]/, 'VEHICLE_LAYOUTS_FILE'],
+]
+const META_NAME: Record<string, string> = {
+  'handling.meta': 'HANDLING_FILE', 'vehicles.meta': 'VEHICLE_METADATA_FILE', 'carcols.meta': 'CARCOLS_FILE',
+  'carvariations.meta': 'VEHICLE_VARIATION_FILE', 'vehiclelayouts.meta': 'VEHICLE_LAYOUTS_FILE',
+}
+export function metaKind(name: string, text: string): string | null {
+  for (const [re, kind] of META_ROOT) if (re.test(text)) return kind
+  return META_NAME[name.toLowerCase()] ?? null
+}
+
+/** fxmanifest do pacote: stream automático, metas registrados (pelo conteúdo) e scripts de blindagem se houver. */
+export function fxmanifest(metas: Array<{ name: string; kind: string | null }>, withArmor: boolean): string {
+  // Ordem do FiveM: layouts antes dos veículos, handling antes de vehicles.meta.
+  const order = ['VEHICLE_LAYOUTS_FILE', 'HANDLING_FILE', 'VEHICLE_METADATA_FILE', 'CARCOLS_FILE', 'VEHICLE_VARIATION_FILE']
+  const lines = metas.filter((m) => m.kind).sort((a, b) => order.indexOf(a.kind!) - order.indexOf(b.kind!)).map((m) => `data_file '${m.kind}' 'data/${m.name}'`)
   return `-- Gerado pelo VELLUM
 fx_version 'cerulean'
 game 'gta5'
 
 files {
-${metas.map((m) => `  'data/${m}',`).join('\n')}
+${metas.map((m) => `  'data/${m.name}',`).join('\n')}
 }
 
 ${lines.join('\n')}

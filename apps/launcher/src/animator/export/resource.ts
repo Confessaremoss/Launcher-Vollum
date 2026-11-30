@@ -417,6 +417,20 @@ local function sprite(e, pos, size, alpha, rot)
 end
 
 local state = {} -- por ped: partículas, traçantes e rastro
+local TRAIL_MAX = 40
+local PARTICLE_MAX = 200
+
+-- Objetos 3D dos efeitos: apagados quando o ped some, larga a arma ou o resource para.
+-- Objeto vivo com o modelo de um resource parado/reiniciado derruba o jogo.
+local function clearState(ped)
+  local st = state[ped]
+  if st and st.objects then
+    for _, list in pairs(st.objects) do
+      for _, obj in ipairs(list) do if DoesEntityExist(obj) then DeleteEntity(obj) end end
+    end
+  end
+  state[ped] = nil
+end
 
 local function tick(ped, weapon, dt, t)
   local s = state[ped] or { particles = {}, tracers = {}, trail = {} }
@@ -429,7 +443,7 @@ local function tick(ped, weapon, dt, t)
     if e.kind == 'pictures' and e.movement == 'circle' and e.model then
       s.objects = s.objects or {}
       local list = s.objects[e.id]
-      if not list then
+      if not list and IsModelValid(e.model) then
         list = {}
         RequestModel(e.model)
         local timeout = GetGameTimer() + 3000
@@ -444,7 +458,7 @@ local function tick(ped, weapon, dt, t)
         end
         s.objects[e.id] = list
       end
-      for i, obj in ipairs(list) do
+      for i, obj in ipairs(list or {}) do
         local ang = math.rad(e.circleSpeed * t) + (i - 1) / e.count * math.pi * 2
         local pos = origin + vec3(0.0, 0.0, math.cos(ang) * e.distance) + fwd * (math.sin(ang) * e.distance)
         SetEntityCoordsNoOffset(obj, pos.x, pos.y, pos.z, false, false, false)
@@ -462,7 +476,7 @@ local function tick(ped, weapon, dt, t)
         sprite(e, pos, e.size, a, e.spin * t + i * 40)
       end
     elseif e.kind == 'pictures' and shooting then
-      for _ = 1, e.count do
+      for _ = 1, math.min(e.count, PARTICLE_MAX - #s.particles) do
         local v = right * (e.spread * 2) + vec3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * e.spread
         s.particles[#s.particles + 1] = { e = e, pos = origin, vel = v, age = 0.0 }
       end
@@ -471,8 +485,11 @@ local function tick(ped, weapon, dt, t)
       s.tracers[#s.tracers + 1] = { e = e, from = muzzle(weapon), dir = right, dist = 0.0, color = c }
     elseif e.kind == 'trail' then
       local list = s.trail[e.id] or {}
-      list[#list + 1] = { p = origin, t = t }
-      while #list > 0 and t - list[1].t > e.length do table.remove(list, 1) end
+      -- Ponto novo no máximo a cada 1/30 s e no máximo TRAIL_MAX pontos: sem isso, em FPS alto o rastro vira
+      -- centenas de DrawPoly por quadro (4 por trecho, por jogador) e estoura o desenho do jogo.
+      local lastPoint = list[#list]
+      if not lastPoint or t - lastPoint.t >= 1.0 / 30.0 then list[#list + 1] = { p = origin, t = t } end
+      while #list > 0 and (t - list[1].t > e.length or #list > TRAIL_MAX) do table.remove(list, 1) end
       -- Fita com a grossura escolhida (dois triângulos por trecho, visível dos dois lados).
       local cam = GetFinalRenderedCamCoord()
       for i = 2, #list do
@@ -531,26 +548,25 @@ CreateThread(function()
     local me = PlayerPedId()
     local myPos = GetEntityCoords(me)
     local any = false
+    local active = {}
     for _, player in ipairs(GetActivePlayers()) do
       local ped = GetPlayerPed(player)
-      if GetSelectedPedWeapon(ped) == WEAPON and #(GetEntityCoords(ped) - myPos) < 60.0 then
-        local weapon = GetCurrentPedWeaponEntityIndex(ped)
-        if weapon ~= 0 then
-          any = true
-          tick(ped, weapon, dt, t)
-        end
-      else
-        local st = state[ped]
-        if st and st.objects then
-          for _, list in pairs(st.objects) do
-            for _, obj in ipairs(list) do if DoesEntityExist(obj) then DeleteEntity(obj) end end
-          end
-        end
-        state[ped] = nil
+      local weapon = (DoesEntityExist(ped) and GetSelectedPedWeapon(ped) == WEAPON and #(GetEntityCoords(ped) - myPos) < 60.0) and GetCurrentPedWeaponEntityIndex(ped) or 0
+      if weapon ~= 0 and DoesEntityExist(weapon) then
+        any = true
+        active[ped] = true
+        tick(ped, weapon, dt, t)
       end
     end
+    -- Ped que largou a arma, saiu de perto ou saiu do servidor (não aparece mais na lista).
+    for ped in pairs(state) do if not active[ped] then clearState(ped) end end
     Wait(any and 0 or 500)
   end
+end)
+
+AddEventHandler('onResourceStop', function(name)
+  if name ~= GetCurrentResourceName() then return end
+  for ped in pairs(state) do clearState(ped) end
 end)
 ${timelineLua(p)}`
 }
@@ -593,7 +609,7 @@ end
 local props = {} -- por ped: objetos dos anexos
 
 local function clearProps(ped)
-  for _, obj in ipairs(props[ped] or {}) do
+  for _, obj in pairs(props[ped] or {}) do
     if DoesEntityExist(obj) then DeleteEntity(obj) end
   end
   props[ped] = nil
@@ -602,14 +618,16 @@ end
 local function spawnProps(ped, weapon)
   local list = {}
   for i, tr in ipairs(TRACKS) do
-    RequestModel(tr.model)
-    local timeout = GetGameTimer() + 3000
-    while not HasModelLoaded(tr.model) and GetGameTimer() < timeout do Wait(0) end
-    if HasModelLoaded(tr.model) then
-      local obj = CreateObject(tr.model, GetEntityCoords(weapon), false, false, false)
-      SetEntityCollision(obj, false, false)
-      list[i] = obj
-      SetModelAsNoLongerNeeded(tr.model)
+    if IsModelValid(tr.model) then
+      RequestModel(tr.model)
+      local timeout = GetGameTimer() + 3000
+      while not HasModelLoaded(tr.model) and GetGameTimer() < timeout do Wait(0) end
+      if HasModelLoaded(tr.model) then
+        local obj = CreateObject(tr.model, GetEntityCoords(weapon), false, false, false)
+        SetEntityCollision(obj, false, false)
+        list[i] = obj
+        SetModelAsNoLongerNeeded(tr.model)
+      end
     end
   end
   props[ped] = list
@@ -624,11 +642,13 @@ CreateThread(function()
     local elapsed = (GetGameTimer() - start) / 1000.0
     local f = elapsed * TIMELINE.fps
     if TIMELINE.loop then f = f % TIMELINE.frames elseif f > TIMELINE.frames then f = TIMELINE.frames end
+    local active = {}
     for _, player in ipairs(GetActivePlayers()) do
       local ped = GetPlayerPed(player)
-      local weapon = GetSelectedPedWeapon(ped) == WEAPON and GetCurrentPedWeaponEntityIndex(ped) or 0
-      if weapon ~= 0 and #(GetEntityCoords(ped) - myPos) < 60.0 then
+      local weapon = (DoesEntityExist(ped) and GetSelectedPedWeapon(ped) == WEAPON) and GetCurrentPedWeaponEntityIndex(ped) or 0
+      if weapon ~= 0 and DoesEntityExist(weapon) and #(GetEntityCoords(ped) - myPos) < 60.0 then
         any = true
+        active[ped] = true
         if not props[ped] then spawnProps(ped, weapon) end
         for i, tr in ipairs(TRACKS) do
           local obj = props[ped][i]
@@ -638,10 +658,10 @@ CreateThread(function()
             AttachEntityToEntity(obj, weapon, bone ~= -1 and bone or 0, pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, false, false, false, false, 2, true)
           end
         end
-      elseif props[ped] then
-        clearProps(ped)
       end
     end
+    -- Ped que largou a arma, saiu de perto ou saiu do servidor.
+    for ped in pairs(props) do if not active[ped] then clearProps(ped) end end
     Wait(any and 0 or 500)
   end
 end)
