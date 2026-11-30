@@ -2,7 +2,7 @@
 // data/ (metas + handling editado), fxmanifest e scripts de blindagem finita.
 import { api } from '../../api'
 import { zip } from '../../animator/export/zip'
-import { armorFiles, fxmanifest } from './armorScript'
+import { armorFiles, fxmanifest, windowIndex } from './armorScript'
 import type { HandlingState } from './handling'
 import type { Edits, Vehicle } from './store'
 
@@ -35,7 +35,14 @@ export async function editedYtd(v: Vehicle, replaced: Map<string, Uint8Array>): 
 export const needsPro = (v: Vehicle, edits: Edits) => edits.armor.some((a) => materialFor(a.level) === 123) || (!!v.hi && edits.marked.length > 0)
 
 /** editHi = false (plano FREE): o _hi.yft vai sem edição. */
+/** Vidros com nível finito sem contador no jogo (o 123 sem script quebraria nunca = full). */
+export function armorWithoutCounter(edits: Edits): string[] {
+  return edits.armor.filter((a) => a.level !== 0 && a.level !== 16 && a.level !== FULL_ARMOR && windowIndex(a.bone) === undefined).map((a) => a.bone || `filho ${a.child}`)
+}
+
 export async function buildPack(v: Vehicle, edits: Edits, handling: HandlingState | null, replaced: Map<string, Uint8Array>, editHi = true): Promise<Uint8Array> {
+  const orphan = armorWithoutCounter(edits)
+  if (orphan.length) throw new Error(`Blindagem finita sem contador no jogo para: ${orphan.join(', ')}. Use 16 tiros ou Full nesses vidros.`)
   const args = { remove: edits.marked, glass: edits.armor.map((a) => ({ child: a.child, material: materialFor(a.level) })) }
   const edited = args.remove.length > 0 || args.glass.length > 0
   const yft = edited ? await api.cw.vehicleEdit(v.yft.data, args) : v.yft.data
