@@ -38,3 +38,19 @@ test('tatuagem: zona tem que cair na parte certa do corpo', () => {
   assert.match(zoneProblem('ZONE_LEFT_LEG', 'feet') ?? '', /pé/)
   assert.ok(zoneProblem('ZONE_TORSO', null))
 })
+
+test('tatuagem: client tem comando de teste que aplica pelo hash e confere ped/gênero', () => {
+  const lua = labelsLua([t()], 'vtat_overlays', 'vtat')
+  assert.match(lua, /RegisterCommand\('vtat_tattoo'/)
+  assert.match(lua, /local COLLECTION = 'vtat_overlays'/)
+  assert.match(lua, /AddPedDecorationFromHashes\(ped, GetHashKey\(COLLECTION\), GetHashKey\(t\.overlay\)\)/)
+  assert.match(lua, /`mp_m_freemode_01`/)
+})
+
+test('tatuagem: LEIA-ME explica pasta [ADDON], ensure e que config_*.lua não carrega sozinho', async () => {
+  const { readme } = await import('../src/modules/tattoo/pack.ts')
+  const r = readme('vtat', [t()])
+  assert.match(r, /resources\/\[ADDON\]\/vtat\/fxmanifest\.lua/)
+  assert.match(r, /ensure vtat/)
+  assert.match(r, /NÃO são carregados/)
+})

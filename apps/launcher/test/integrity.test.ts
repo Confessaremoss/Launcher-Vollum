@@ -63,3 +63,27 @@ test('caminhos e XML inválidos', () => {
   assert.deepEqual(validateExport('print.zip', zip([{ path: 'print.png', data: enc('png') }]), 'raw').errors, [])
   assert.deepEqual(validateExport('peca_obj.zip', zip([{ path: 'peca.obj', data: enc('v 0 0 0') }]), 'cloth').errors, [])
 })
+
+test('tatuagem: overlay sem .ytd do txdHash ou sem nameHash da coleção bloqueia', () => {
+  const tat = { name: 'vt_tat_000_m', label: 'X', zone: 'ZONE_TORSO' as const, gender: 'male' as const, uv: { x: 0.5, y: 0.5 }, scale: { x: 0.1, y: 0.1 }, rotation: 0, price: 1 }
+  const base = [
+    { path: `vt/${collectionOf('vt')}.xml`, data: overlaysXml([tat], collectionOf('vt')) },
+    { path: 'vt/shop_tattoo.meta', data: shopTattooMeta([tat], collectionOf('vt')) },
+    { path: 'vt/labels.lua', data: labelsLua([tat]) },
+    { path: 'vt/fxmanifest.lua', data: tattooManifest('vt') },
+  ]
+  assert.deepEqual(validateExport('t.zip', zip([...base, { path: 'vt/stream/vt_tat_000_m.ytd', data: rsc() }]), 'tattoo').errors, [])
+  const semYtd = validateExport('t.zip', zip([...base, { path: 'vt/stream/outro.ytd', data: rsc() }]), 'tattoo')
+  assert.ok(semYtd.errors.some((e) => /falta stream\/vt_tat_000_m\.ytd/.test(e)))
+  const semHash = base.map((f) => f.path.endsWith('.xml') ? { ...f, data: (f.data as string).replace(/<nameHash>vt_overlays<\/nameHash>/, '') } : f)
+  assert.ok(validateExport('t.zip', zip([...semHash, { path: 'vt/stream/vt_tat_000_m.ytd', data: rsc() }]), 'tattoo').errors.some((e) => /nameHash> da coleção/.test(e)))
+})
+
+test('carro: vehicles.meta sem modelName igual ao .yft bloqueia (não spawna)', async () => {
+  const { fxmanifest } = await import('../src/modules/vehicle/armorScript.ts')
+  const fx = fxmanifest([{ name: 'vehicles_carro.meta', kind: 'VEHICLE_METADATA_FILE' }], false)
+  const meta = '<CVehicleModelInfo__InitDataList><InitDatas><Item><modelName>meucarro</modelName></Item></InitDatas></CVehicleModelInfo__InitDataList>'
+  const pack = (yft: string) => zip([{ path: 'c/fxmanifest.lua', data: fx }, { path: 'c/data/vehicles_carro.meta', data: meta }, { path: `c/stream/${yft}`, data: rsc() }])
+  assert.deepEqual(validateExport('c.zip', pack('meucarro.yft'), 'vehicle').errors, [])
+  assert.ok(validateExport('c.zip', pack('outro.yft'), 'vehicle').errors.some((e) => /não spawna/.test(e)))
+})

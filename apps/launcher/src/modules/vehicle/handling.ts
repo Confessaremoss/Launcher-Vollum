@@ -1,3 +1,4 @@
+import { metaKind } from './armorScript'
 import type { Vehicle } from './store'
 
 // handling.meta: leitura, edição campo a campo (preserva o resto do XML) e presets.
@@ -159,8 +160,10 @@ export type HandlingState = { xml: string; original: string; name: string; fromP
 
 /** handling.meta do pacote ou modelo novo com o handlingName real do carro. */
 export function initialHandling(v: Vehicle): HandlingState {
-  const meta = v.metas.find((m) => m.name.toLowerCase() === 'handling.meta')
-  const vehicles = v.metas.find((m) => m.name.toLowerCase() === 'vehicles.meta')
+  // Pelo conteúdo: pacotes chamam os metas de vários jeitos (vehicles_carro.meta, handling_carro.meta...).
+  const of = (kind: string) => v.metas.find((m) => metaKind(m.name, new TextDecoder().decode(m.data)) === kind)
+  const meta = of('HANDLING_FILE')
+  const vehicles = of('VEHICLE_METADATA_FILE')
   const name = handlingNameOf(vehicles ? new TextDecoder().decode(vehicles.data) : null, v.name)
   const xml = meta ? new TextDecoder().decode(meta.data) : template(name)
   return { xml, original: xml, name, fromPack: !!meta }

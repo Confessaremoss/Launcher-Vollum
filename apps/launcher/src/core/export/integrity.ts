@@ -113,8 +113,24 @@ export function validateExport(fileName: string, bytes: Uint8Array, kind: Export
     if (kind === 'tattoo') {
       if (!has(/\.ytd$/i)) errors.push('tatuagem sem .ytd em stream/')
       if (!/PED_OVERLAY_FILE/.test(text)) errors.push('fxmanifest sem PED_OVERLAY_FILE')
+      // Cada overlay aponta para um .ytd (txdHash) com a textura de mesmo nome; sem ele a tatuagem não desenha.
+      const overlay = /data_file\s+'PED_OVERLAY_FILE'\s+'([^']+)'/.exec(text)?.[1]
+      const xmlBytes = overlay ? entries.get(`${root}${overlay}`) : undefined
+      if (xmlBytes) {
+        const x = new TextDecoder().decode(xmlBytes)
+        if (!/<\/presets>\s*<nameHash>[^<]+<\/nameHash>/.test(x)) errors.push(`${overlay}: sem o <nameHash> da coleção (o jogo não acha a coleção)`)
+        const ytds = new Set(stream.filter((p) => /\.ytd$/i.test(p)).map((p) => p.split('/').pop()!.toLowerCase()))
+        for (const m of x.matchAll(/<txdHash>([^<]+)<\/txdHash>/g)) if (!ytds.has(`${m[1]!.trim().toLowerCase()}.ytd`)) errors.push(`overlay ${m[1]}: falta stream/${m[1]}.ytd`)
+      }
     }
-    if ((kind === 'vehicle' || kind === 'vehicle_pro') && !has(/\.yft$/i)) errors.push('veículo sem .yft em stream/')
+    if (kind === 'vehicle' || kind === 'vehicle_pro') {
+      if (!has(/\.yft$/i)) errors.push('veículo sem .yft em stream/')
+      // Spawn pelo nome: um vehicles.meta registrado tem que declarar um <modelName> com .yft no stream/.
+      const metas = [...text.matchAll(/data_file\s+'VEHICLE_METADATA_FILE'\s+'([^']+)'/g)].map((m) => entries.get(`${root}${m[1]}`)).filter(Boolean) as Uint8Array[]
+      const names = metas.flatMap((b) => [...new TextDecoder().decode(b).matchAll(/<modelName>\s*([^<\s]+)\s*<\/modelName>/gi)].map((m) => m[1]!.toLowerCase()))
+      const yfts = stream.filter((p) => /\.yft$/i.test(p)).map((p) => p.split('/').pop()!.replace(/\.yft$/i, '').toLowerCase())
+      if (metas.length && !names.some((n) => yfts.includes(n))) errors.push(`vehicles.meta declara ${names.join(', ') || 'nenhum modelo'}, mas não há .yft com esse nome em stream/ (o carro não spawna)`)
+    }
   }
   return { errors, warnings }
 }

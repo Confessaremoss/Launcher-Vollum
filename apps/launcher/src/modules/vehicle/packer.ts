@@ -2,10 +2,11 @@
 // data/ (metas + handling editado), fxmanifest e scripts de blindagem finita.
 import { api } from '../../api'
 import { zip } from '../../animator/export/zip'
-import { armorFiles, fxmanifest, windowIndex } from './armorScript'
+import { armorFiles, fxmanifest, metaKind, windowIndex } from './armorScript'
 import type { HandlingState } from './handling'
 import type { Edits, Vehicle } from './store'
 import { UserError } from '../../messages'
+import { spawnProblem } from './spawn'
 
 export const FULL_ARMOR = 999
 export const materialFor = (level: number) => (level === 0 ? 120 : level === 16 ? 122 : 123)
@@ -54,14 +55,36 @@ export async function buildPack(v: Vehicle, edits: Edits, handling: HandlingStat
   if (v.hi) files.push({ path: `${root}/stream/${v.hi.name}`, data: edited && editHi ? await api.cw.vehicleEdit(v.yft.data, args, v.hi.data) : v.hi.data })
   const ytd = await editedYtd(v, replaced)
   if (v.ytd && ytd) files.push({ path: `${root}/stream/${v.ytd.name}`, data: ytd })
-  const metas = v.metas.filter((m) => m.name.toLowerCase() !== 'handling.meta')
-  for (const m of metas) files.push({ path: `${root}/data/${m.name}`, data: m.data })
-  const names = metas.map((m) => m.name)
-  if (handling) { files.push({ path: `${root}/data/handling.meta`, data: enc.encode(handling.xml) }); names.push('handling.meta') }
+  // Outros .yft/.ytd do pacote (mods, +hi.ytd, outros carros) vão sem alteração: sem eles o modelo não carrega.
+  for (const f of v.extras ?? []) files.push({ path: `${root}/stream/${f.name}`, data: f.data })
+  // Metas registrados pelo conteúdo; nomes repetidos (pastas achatadas) ganham sufixo em vez de sobrescrever.
+  const dec = new TextDecoder()
+  const taken = new Set<string>()
+  const unique = (name: string) => {
+    let n = name
+    for (let i = 2; taken.has(n.toLowerCase()); i++) n = name.replace(/\.meta$/i, `_${i}.meta`)
+    taken.add(n.toLowerCase())
+    return n
+  }
+  const metas: Array<{ name: string; kind: string | null }> = []
+  for (const m of v.metas) {
+    const kind = metaKind(m.name, dec.decode(m.data))
+    if (handling && kind === 'HANDLING_FILE' && handling.fromPack && dec.decode(m.data) === handling.original) continue
+    const name = unique(m.name)
+    files.push({ path: `${root}/data/${name}`, data: m.data })
+    metas.push({ name, kind })
+  }
+  if (handling) {
+    const name = unique('handling.meta')
+    files.push({ path: `${root}/data/${name}`, data: enc.encode(handling.xml) })
+    metas.push({ name, kind: 'HANDLING_FILE' })
+  }
+  const problem = spawnProblem(v, metas.map((m) => ({ kind: m.kind, text: m.kind === 'VEHICLE_METADATA_FILE' ? dec.decode(files.find((f) => f.path === `${root}/data/${m.name}`)!.data) : '' })))
+  if (problem) throw new UserError(problem)
   const hits: Record<string, number> = {}
   for (const a of edits.armor) if (a.level !== 0 && a.level !== 16 && a.level !== FULL_ARMOR) hits[a.bone] = a.level
   const scripts = Object.keys(hits).length ? armorFiles(v.name, hits) : []
   for (const f of scripts) files.push({ path: `${root}/${f.path}`, data: enc.encode(f.text) })
-  files.push({ path: `${root}/fxmanifest.lua`, data: enc.encode(fxmanifest(names, scripts.length > 0)) })
+  files.push({ path: `${root}/fxmanifest.lua`, data: enc.encode(fxmanifest(metas, scripts.length > 0)) })
   return zip(files)
 }
