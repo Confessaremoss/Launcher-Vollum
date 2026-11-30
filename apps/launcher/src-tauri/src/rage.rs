@@ -319,7 +319,7 @@ fn append_bytes(
     Ok(index)
 }
 
-/// Constrói um .ytd a partir de PNGs (DDS BC3 com mipmaps).
+/// Constrói um .ytd a partir de PNGs (DDS BC3 com mipmaps, lados em potência de dois).
 pub fn build_ytd_from_pngs(textures: &[(&str, &[u8])]) -> Result<Vec<u8>, RageError> {
     if textures.is_empty() || textures.len() > 32 {
         return Err(RageError::Size);
@@ -336,8 +336,9 @@ pub fn build_ytd_from_pngs(textures: &[(&str, &[u8])]) -> Result<Vec<u8>, RageEr
         if w == 0 || h == 0 || w > 4096 || h > 4096 {
             return Err(RageError::Size);
         }
-        let tw = (w + 3) & !3;
-        let th = (h + 3) & !3;
+        // Potência de dois (o GTA espera isso em tatuagens/roupas; sem ela a textura some ou fica sem mips).
+        let tw = w.next_power_of_two().min(4096);
+        let th = h.next_power_of_two().min(4096);
         let rgba_bytes: Vec<u8> = if tw == w && th == h {
             rgba.into_raw()
         } else {

@@ -7,7 +7,7 @@ import { CostTag } from '../../app/plan'
 import { Icon } from '../../app/icons'
 import { zip } from '../../animator/export/zip'
 import { errorMessage } from '../../messages'
-import { configs, collectionOf, fxmanifest, overlayName, overlaysXml, validResource, ZONES, type Gender, type TattooEntry, type Zone } from './pack'
+import { configs, collectionOf, fxmanifest, labelsLua, overlayName, overlaysXml, shopTattooMeta, validResource, zoneProblem, ZONES, type Gender, type TattooShopEntry, type Zone } from './pack'
 import { TattooViewer, type Hit, type View } from './viewer'
 
 type Tattoo = {
@@ -136,7 +136,7 @@ export function TattooModule() {
     setBusy(true)
     setMsg(null)
     try {
-      const entries: TattooEntry[] = []
+      const entries: TattooShopEntry[] = []
       const files: Array<{ path: string; data: Uint8Array }> = []
       const enc = new TextEncoder()
       let n = 0
@@ -149,10 +149,13 @@ export function TattooModule() {
           v.loadBody(text, 0xd6c7b2)
         }
         for (const t of mine) {
-          const uv = v.uvOf({ ...t, hit: t.hit! }, t.h / t.w)
+          const at = { ...t, hit: t.hit! }
+          const problem = zoneProblem(t.zone, v.partOf(at))
+          if (problem) throw new Error(`${t.label}: ${problem}.`)
+          const uv = v.uvOf(at, t.h / t.w)
           if (!uv) throw new Error(`${t.label}: não foi possível medir o UV nesse ponto; clique de novo no corpo.`)
           const name = overlayName(resource, n++, g)
-          entries.push({ name, label: t.label, zone: t.zone, gender: g, uv: uv.uv, scale: uv.scale, rotation: t.angle, price: t.price })
+          entries.push({ name, label: t.label, zone: t.zone, gender: g, uv: uv.uv, scale: uv.scale, rotation: t.angle, price: t.price, back: v.isBack(at) })
           // .ytd com uma textura DXT5 (alfa preservado) de mesmo nome do overlay.
           files.push({ path: `${resource}/stream/${name}.ytd`, data: await api.buildYtd([{ name, png: t.png }]) })
         }
@@ -162,7 +165,9 @@ export function TattooModule() {
         v.loadBody(text, 0xd6c7b2)
         setList((l) => [...l])
       }
-      files.push({ path: `${resource}/${collectionOf(resource)}.xml`, data: enc.encode(overlaysXml(entries)) })
+      files.push({ path: `${resource}/${collectionOf(resource)}.xml`, data: enc.encode(overlaysXml(entries, collectionOf(resource))) })
+      files.push({ path: `${resource}/shop_tattoo.meta`, data: enc.encode(shopTattooMeta(entries, collectionOf(resource))) })
+      files.push({ path: `${resource}/labels.lua`, data: enc.encode(labelsLua(entries)) })
       files.push({ path: `${resource}/fxmanifest.lua`, data: enc.encode(fxmanifest(resource)) })
       for (const c of configs(resource, entries)) files.push({ path: `${resource}/${c.path}`, data: enc.encode(c.text) })
       setMsg(`Tattoo pack salvo em ${await api.saveExport(`${resource}.zip`, zip(files), 'tattoo')}`)
@@ -170,7 +175,7 @@ export function TattooModule() {
   }
 
   const inZip = validResource(resource)
-    ? [`stream/ (${list.filter((t) => t.hit).length} .ytd DXT5)`, `${collectionOf(resource)}.xml`, 'fxmanifest.lua', 'config_qb.lua', 'config_esx.lua', 'config_rcore.lua', 'config_illenium.lua', 'config_addon.lua', 'config_tattoos.lua']
+    ? [`stream/ (${list.filter((t) => t.hit).length} .ytd DXT5)`, `${collectionOf(resource)}.xml`, 'shop_tattoo.meta', 'labels.lua', 'fxmanifest.lua', 'config_qb.lua', 'config_esx.lua', 'config_rcore.lua', 'config_illenium.lua', 'config_addon.lua', 'config_tattoos.lua']
     : []
 
   return (
