@@ -65,6 +65,8 @@ export function buildClothResource(pieces: readonly ClothPiece[], collection: st
   const hasProps = pieces.some((p) => isProp(p.slot))
   for (const p of pieces) {
     const n = numbers.get(p.id) ?? 0
+    // Sem .ytd o .ymt declara a textura e o jogo mostra a peça sem textura: não gera pacote quebrado.
+    if (!p.textures.length) throw new Error(`${p.name}: sem textura (.ytd)`)
     files.push({ path: `${root}/stream/${addonStreamName(p.gender, collection, p.slot, n)}`, data: p.ydd.data })
     p.textures.forEach((_, i) => files.push({ path: `${root}/stream/${addonStreamName(p.gender, collection, p.slot, n, i)}`, data: texture(p, i) }))
   }

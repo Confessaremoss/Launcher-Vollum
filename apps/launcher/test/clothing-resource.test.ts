@@ -35,3 +35,7 @@ test('com .ymt o pack leva o arquivo no stream e o LEIA-ME não reclama', () => 
   assert.ok(files.some((f) => f.path === 'loja/stream/mp_m_freemode_01_loja.ymt'))
   assert.doesNotMatch(String(files.find((f) => f.path.endsWith('LEIA-ME.txt'))!.data), /falta o arquivo/)
 })
+
+test('peça sem .ytd não gera pacote (sairia sem textura no jogo)', () => {
+  assert.throws(() => buildClothResource([piece('nua', 'mp_m_freemode_01', 'jbib', 0)], 'loja', () => new Uint8Array([2])), /nua: sem textura/)
+})
