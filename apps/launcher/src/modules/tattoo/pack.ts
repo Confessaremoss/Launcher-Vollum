@@ -1,5 +1,5 @@
-// Pacote de tatuagens para FiveM: um .ytd (DXT5 com alfa) por overlay, PedDecorationCollection,
-// fxmanifest com PED_OVERLAY_FILE e configs para os scripts de tatuagem mais usados.
+// Pacote de tatuagens para FiveM: um .ytd (DXT5 com alfa) por overlay, PedDecorationCollection (com o
+// nameHash da coleção), shop_tattoo.meta (TATTOO_SHOP_DLC_FILE), nomes (AddTextEntry), fxmanifest e configs.
 
 export type Zone = 'ZONE_TORSO' | 'ZONE_HEAD' | 'ZONE_LEFT_ARM' | 'ZONE_RIGHT_ARM' | 'ZONE_LEFT_LEG' | 'ZONE_RIGHT_LEG'
 export const ZONES: Array<[Zone, string]> = [
@@ -39,7 +39,7 @@ export const overlayName = (resource: string, i: number, g: Gender) => `${resour
 
 const f = (n: number) => n.toFixed(6)
 
-export function overlaysXml(list: TattooEntry[]): string {
+export function overlaysXml(list: TattooEntry[], collection: string): string {
   const items = list.map((t) => `    <Item>
       <uvPos x="${f(t.uv.x)}" y="${f(t.uv.y)}" />
       <scale x="${f(t.scale.x)}" y="${f(t.scale.y)}" />
@@ -64,7 +64,54 @@ export function overlaysXml(list: TattooEntry[]): string {
   <presets>
 ${items}
   </presets>
+  <nameHash>${collection}</nameHash>
 </PedDecorationCollection>
+`
+}
+
+/** Zona do shop (PDZ_*), lado (eFacing) e grupo de troca (updateGroup, lista do jogo) por zona. */
+const SHOP_ZONE: Record<Zone, { pdz: string; facing: string; group: string }> = {
+  ZONE_TORSO: { pdz: 'PDZ_TORSO', facing: 'TATTOO_CHEST', group: 'CHEST_FULL' },
+  ZONE_HEAD: { pdz: 'PDZ_HEAD', facing: 'TATTOO_FRONT', group: 'FACE' },
+  ZONE_LEFT_ARM: { pdz: 'PDZ_LEFT_ARM', facing: 'TATTOO_LEFT', group: 'ARM_LEFT_FULL_SLEEVE' },
+  ZONE_RIGHT_ARM: { pdz: 'PDZ_RIGHT_ARM', facing: 'TATTOO_RIGHT', group: 'ARM_RIGHT_FULL_SLEEVE' },
+  ZONE_LEFT_LEG: { pdz: 'PDZ_LEFT_LEG', facing: 'TATTOO_LEFT', group: 'LEG_LEFT_FULL_SLEEVE' },
+  ZONE_RIGHT_LEG: { pdz: 'PDZ_RIGHT_LEG', facing: 'TATTOO_RIGHT', group: 'LEG_RIGHT_FULL_SLEEVE' },
+}
+/** Torso nas costas: lado e grupo das costas. */
+export type TattooShopEntry = TattooEntry & { back?: boolean }
+
+/** shop_tattoo.meta: é o que lojas e menus que leem os dados de tatuagem do jogo listam (um item por gênero). */
+export function shopTattooMeta(list: TattooShopEntry[], collection: string): string {
+  const items = list.map((t, i) => {
+    const z = SHOP_ZONE[t.zone]
+    const back = t.zone === 'ZONE_TORSO' && t.back
+    return `    <Item>
+      <id value="${i}" />
+      <cost value="${Math.max(0, Math.round(t.price))}" />
+      <textLabel>${t.name}</textLabel>
+      <collection>${collection}</collection>
+      <preset>${t.name}</preset>
+      <zone>${z.pdz}</zone>
+      <eFacing>${back ? 'TATTOO_BACK' : z.facing}</eFacing>
+      <updateGroup>${back ? 'BACK_FULL' : z.group}</updateGroup>
+      <eFaction>${t.gender === 'male' ? 'TATTOO_MP_FM' : 'TATTOO_MP_FM_F'}</eFaction>
+      <lockHash />
+    </Item>`
+  }).join('\n')
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<TattooShopItemArray>
+  <TattooShopItems>
+${items}
+  </TattooShopItems>
+</TattooShopItemArray>
+`
+}
+
+/** Nome de cada tatuagem no jogo (o textLabel do shop_tattoo.meta). */
+export function labelsLua(list: TattooEntry[]): string {
+  return `-- Gerado pelo VELLUM: nome das tatuagens nos menus que usam o textLabel do jogo.
+${list.map((t) => `AddTextEntry(${lua(t.name)}, ${lua(t.label)})`).join('\n')}
 `
 }
 
@@ -75,10 +122,27 @@ game 'gta5'
 
 files {
   '${collectionOf(resource)}.xml',
+  'shop_tattoo.meta',
 }
 
 data_file 'PED_OVERLAY_FILE' '${collectionOf(resource)}.xml'
+data_file 'TATTOO_SHOP_DLC_FILE' 'shop_tattoo.meta'
+
+client_script 'labels.lua'
 `
+}
+
+/** Textura do corpo onde a zona é desenhada: cabeça → head, torso e braços → uppr, pernas → lowr. */
+export const ZONE_PART: Record<Zone, 'head' | 'uppr' | 'lowr'> = {
+  ZONE_HEAD: 'head', ZONE_TORSO: 'uppr', ZONE_LEFT_ARM: 'uppr', ZONE_RIGHT_ARM: 'uppr', ZONE_LEFT_LEG: 'lowr', ZONE_RIGHT_LEG: 'lowr',
+}
+
+/** Confere zona × parte do corpo clicada. A tatuagem com UV de outra parte não aparece no jogo. */
+export function zoneProblem(zone: Zone, part: string | null): string | null {
+  if (!part) return 'não deu para saber em que parte do corpo ela está; clique de novo no corpo'
+  if (part === 'feet') return 'está no pé, e o GTA não tem zona de tatuagem para os pés'
+  if (part !== ZONE_PART[zone]) return `está na parte "${part}" do corpo, mas a zona ${zone} desenha na parte "${ZONE_PART[zone]}"; mude a zona ou o lugar`
+  return null
 }
 
 const lua = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`

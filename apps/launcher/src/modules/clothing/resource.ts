@@ -3,6 +3,7 @@
 import type { ZipEntry } from '../../animator/export/zip'
 import { COMPONENTS, addonStreamName, isProp, type Gender } from './names.ts'
 import { drawableNumbers, type ClothPiece } from './store.ts'
+import { UserError } from '../../messages.ts'
 
 export function shopMeta(gender: Gender, collection: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -65,6 +66,8 @@ export function buildClothResource(pieces: readonly ClothPiece[], collection: st
   const hasProps = pieces.some((p) => isProp(p.slot))
   for (const p of pieces) {
     const n = numbers.get(p.id) ?? 0
+    // Sem .ytd o .ymt declara a textura e o jogo mostra a peça sem textura: não gera pacote quebrado.
+    if (!p.textures.length) throw new UserError(`${p.name}: sem textura (.ytd)`)
     files.push({ path: `${root}/stream/${addonStreamName(p.gender, collection, p.slot, n)}`, data: p.ydd.data })
     p.textures.forEach((_, i) => files.push({ path: `${root}/stream/${addonStreamName(p.gender, collection, p.slot, n, i)}`, data: texture(p, i) }))
   }

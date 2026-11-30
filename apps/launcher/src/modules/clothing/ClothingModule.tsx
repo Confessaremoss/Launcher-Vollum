@@ -173,7 +173,8 @@ export function ClothingModule() {
     if (!t) return new Uint8Array()
     if (!t.png) return t.data
     const info = await ytdTextures(t.data)
-    return api.buildYtd([{ name: info[0]?.name ?? t.name.replace(/\.ytd$/i, ''), png: t.png }])
+    // Nome da textura difusa original (o shader da peça procura por ele), não a primeira da lista (pode ser a normal).
+    return api.buildYtd([{ name: info[diffuseIndex(info)]?.name ?? t.name.replace(/\.ytd$/i, ''), png: t.png }])
   }
 
   const exportAddon = async () => {
@@ -181,18 +182,42 @@ export function ClothingModule() {
     if (!collectionOk) return setMsg('Nome do pack inválido: só letras minúsculas e números, começando por letra.')
     if (!project.pieces.length) return setMsg('Adicione pelo menos uma peça.')
     try {
+      // Cada peça precisa de pelo menos uma .ytd: sem ela o .ymt declara a textura e o jogo mostra a peça sem textura.
+      const pieces: ClothPiece[] = []
+      const problems: string[] = []
+      for (const p of project.pieces) {
+        const empty = p.textures.filter((t) => !t.data.length && !t.png).length
+        if (empty) { problems.push(`${p.name}: ${empty} textura(s) vazia(s)`); continue }
+        let textures = p.textures
+        if (!textures.length) {
+          // Textura embutida no .ydd (comum em roupa do Blender): vira a .ytd da variação "a".
+          const list = await ytdTextures(p.ydd.data).catch(() => [] as TexInfo[])
+          const i = diffuseIndex(list)
+          const png = list.length ? await texturePng(p.ydd.data, i, list) : null
+          if (png) textures = [{ id: newId(), name: `${list[i]!.name}.ytd`, data: await api.buildYtd([{ name: list[i]!.name, png }]) }]
+        }
+        if (!textures.length) { problems.push(`${p.name}: sem textura (.ytd) — vincule a .ytd da peça`); continue }
+        pieces.push({ ...p, textures })
+      }
+      if (problems.length) return setMsg(`Exportação bloqueada: ${problems.join('; ')}.`)
       const ready = new Map<string, Uint8Array>()
-      for (const p of project.pieces) for (let i = 0; i < p.textures.length; i++) ready.set(`${p.id}:${i}`, await textureBytes(p, i))
+      for (const p of pieces) for (let i = 0; i < p.textures.length; i++) {
+        const bytes = await textureBytes(p, i)
+        if (!bytes.length) return setMsg(`Exportação bloqueada: ${p.name}: a textura ${i + 1} ficou vazia.`)
+        ready.set(`${p.id}:${i}`, bytes)
+      }
       const ymts = new Map<Gender, Uint8Array>()
       const ymtErrors: string[] = []
       for (const [g] of GENDERS) {
-        const spec = ymtSpec(project.pieces, g)
+        const spec = ymtSpec(pieces, g)
         if (!spec.length) continue
         try { ymts.set(g, await api.cw.ymt(project.collection, spec)) } catch (e) { ymtErrors.push(errorMessage(e)) }
       }
-      const files = buildClothResource(project.pieces, project.collection, (p, i) => ready.get(`${p.id}:${i}`) ?? new Uint8Array(), ymts)
+      // Sem o .ymt o FiveM não registra as peças: não exporta pacote quebrado.
+      if (ymtErrors.length) return setMsg(`Exportação bloqueada: o .ymt da coleção falhou (${ymtErrors[0]}).`)
+      const files = buildClothResource(pieces, project.collection, (p, i) => ready.get(`${p.id}:${i}`) ?? new Uint8Array(), ymts)
       const where = await api.saveExport(`${project.collection}.zip`, zip(files), 'cloth')
-      setMsg(ymtErrors.length ? `Add-on salvo em ${where}, mas o .ymt falhou: ${ymtErrors[0]}` : `Add-on salvo em ${where} (fxmanifest, .meta, .ymt e stream/).`)
+      setMsg(`Add-on salvo em ${where} (fxmanifest, .meta, .ymt e stream/).`)
     } catch (e) { setMsg(errorMessage(e)) }
   }
 

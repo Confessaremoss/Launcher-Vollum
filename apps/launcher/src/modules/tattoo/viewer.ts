@@ -84,6 +84,8 @@ export class TattooViewer {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals()
+      // Nome das partes do corpo (head/uppr/lowr/feet) antes de trocar o material: grupo do OBJ ou material.
+      m.userData.parts = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => x?.name ?? '')
       m.material = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.8, metalness: 0, side: THREE.DoubleSide })
       this.meshes.push(m)
     })
@@ -139,7 +141,24 @@ export class TattooViewer {
     const target = helper.position.clone().addScaledVector(right, p.x).addScaledVector(up, p.y)
     const rc = new THREE.Raycaster(target.clone().addScaledVector(n, 0.15), n.clone().negate(), 0, 0.4)
     const hit = rc.intersectObject(mesh, false)[0]
-    return { mesh, helper, right, up, n, point: hit?.point ?? target, uv: hit?.uv ?? null }
+    return { mesh, helper, right, up, n, point: hit?.point ?? target, uv: hit?.uv ?? null, materialIndex: hit?.face?.materialIndex ?? 0, found: !!hit }
+  }
+
+  /** Parte do corpo do GTA onde a tatuagem cai (head, uppr, lowr, feet) pelo nome do grupo/material do OBJ. */
+  partOf(p: Placement): string | null {
+    const fr = this.frame(p)
+    if (!fr.found) return null
+    const names: string[] = [(fr.mesh.userData.parts as string[] | undefined)?.[fr.materialIndex] ?? '', fr.mesh.name]
+    for (const n of names) {
+      const m = /^(head|uppr|lowr|feet)_/i.exec(n)
+      if (m) return m[1]!.toLowerCase()
+    }
+    return null
+  }
+
+  /** Costas: a normal da pele aponta para trás do corpo. */
+  isBack(p: Placement): boolean {
+    return this.frame(p).n.z * this.front < -0.3
   }
 
   /** Decal da tatuagem (atualiza se já existe). */

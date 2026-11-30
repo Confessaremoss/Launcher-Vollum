@@ -21,33 +21,62 @@ export function windowIndex(bone: string): number | undefined {
   return undefined
 }
 
+/** Limite exato por índice de vidro (o mesmo índice nos dois scripts). Vidro sem índice fica fora (e é bloqueado antes). */
+export function armorLimits(hits: Record<string, number>): Array<{ index: number; bone: string; hits: number }> {
+  const out = new Map<number, { index: number; bone: string; hits: number }>()
+  for (const [bone, n] of Object.entries(hits)) {
+    const index = windowIndex(bone)
+    if (index === undefined || !Number.isFinite(n) || n < 1) continue
+    out.set(index, { index, bone, hits: Math.round(n) })
+  }
+  return [...out.values()].sort((a, b) => a.index - b.index)
+}
+
 export function armorFiles(model: string, hits: Record<string, number>): Array<{ path: string; text: string }> {
-  const entries = Object.entries(hits).filter(([bone]) => windowIndex(bone) !== undefined)
-  const config = entries.map(([bone, n]) => `    [${windowIndex(bone)}] = { bone = '${bone}', hits = ${Math.round(n)} },`).join('\n')
+  const entries = armorLimits(hits)
+  const config = entries.map((e) => `    [${e.index}] = { bone = '${e.bone}', hits = ${e.hits} },`).join('\n')
   const client = `-- Gerado pelo VELLUM: blindagem finita por vidro (${model}).
 -- Quem atira conta o impacto (posição exata do tiro) e o servidor guarda o total por veículo.
+-- O vidro 123 segura a bala sem dano no carro, então o evento de dano nem sempre vem: conta pelo próprio tiro.
 local MODEL = \`${model}\`
 local WINDOWS = {
 ${config}
 }
 
-AddEventHandler('gameEventTriggered', function(name, args)
-  if name ~= 'CEventNetworkEntityDamage' then return end
-  local victim, attacker = args[1], args[2]
-  local ped = PlayerPedId()
-  if attacker ~= ped or not DoesEntityExist(victim) or not IsEntityAVehicle(victim) then return end
-  if GetEntityModel(victim) ~= MODEL then return end
-  local hit, impact = GetPedLastWeaponImpactCoord(ped)
-  if not hit then return end
-  local best, bestDist = nil, 1.2
-  for index, w in pairs(WINDOWS) do
-    local bone = GetEntityBoneIndexByName(victim, w.bone)
-    if bone ~= -1 then
-      local d = #(GetWorldPositionOfEntityBone(victim, bone) - impact)
-      if d < bestDist then best, bestDist = index, d end
+local function nearestWindow(impact)
+  local best, bestDist, bestVeh = nil, 1.2, nil
+  for _, veh in ipairs(GetGamePool('CVehicle')) do
+    if GetEntityModel(veh) == MODEL and #(GetEntityCoords(veh) - impact) < 8.0 then
+      for index, w in pairs(WINDOWS) do
+        local bone = GetEntityBoneIndexByName(veh, w.bone)
+        if bone ~= -1 then
+          local d = #(GetWorldPositionOfEntityBone(veh, bone) - impact)
+          if d < bestDist then best, bestDist, bestVeh = index, d, veh end
+        end
+      end
     end
   end
-  if best then TriggerServerEvent('vellum_armor:hit', VehToNet(victim), best) end
+  return bestVeh, best
+end
+
+CreateThread(function()
+  local last = vector3(0.0, 0.0, 0.0)
+  while true do
+    local ped = PlayerPedId()
+    if IsPedArmed(ped, 4) then
+      Wait(0)
+      if IsPedShooting(ped) then
+        local hit, impact = GetPedLastWeaponImpactCoord(ped)
+        if hit and #(impact - last) > 0.001 then
+          last = impact
+          local veh, index = nearestWindow(impact)
+          if veh and NetworkGetEntityIsNetworked(veh) then TriggerServerEvent('vellum_armor:hit', VehToNet(veh), index) end
+        end
+      end
+    else
+      Wait(250)
+    end
+  end
 end)
 
 RegisterNetEvent('vellum_armor:smash', function(netId, index)
@@ -60,12 +89,14 @@ end)
 -- taxa por jogador e (por padrão) se houve um weaponDamageEvent real do mesmo jogador nesse carro.
 local MODEL = \`${model}\`
 local LIMITS = {
-${entries.map(([bone, n]) => `  [${WINDOW_INDEX[bone]}] = ${Math.round(n)}, -- ${bone}`).join('\n')}
+${entries.map((e) => `  [${e.index}] = ${e.hits}, -- ${e.bone}`).join('\n')}
 }
 local CONFIG = {
   maxDistance = 150.0,   -- metros entre o atirador e o carro
   maxPerSecond = 12,     -- avisos por jogador por segundo
-  requireDamageEvent = true, -- exige weaponDamageEvent do mesmo jogador no mesmo carro (anti-executor)
+  -- true exige weaponDamageEvent do mesmo jogador no mesmo carro (anti-executor). Fica false: o vidro 123
+  -- segura a bala sem dano e o jogo pode não mandar esse evento, aí o vidro nunca quebraria (vira full).
+  requireDamageEvent = false,
   proofWindowMs = 1500,
   log = true,
 }

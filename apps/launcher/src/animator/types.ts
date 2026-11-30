@@ -161,6 +161,8 @@ export type MaterialOverride = {
   material: string
   /** Textura nova (data URL) ou null para manter a do modelo. */
   map: string | null
+  /** Nome da textura dentro do .ytd gerado (o shader procura por ele). Padrão: nome do material. */
+  textureName?: string
   tint: string
   brightness: number
   contrast: number

@@ -194,14 +194,17 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const applyArmor = () => {
     if (pendingLevel === null || !glassSel.size) return
     if (materialFor(pendingLevel) === 123 && !pro) { window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' })); return }
+    // Nível finito (17–128 tiros) só vale em vidro com contador no jogo; sem ele o 123 viraria full.
+    const finite = pendingLevel !== 0 && pendingLevel !== 16 && pendingLevel !== FULL
+    const noCounter = finite ? glassRows.filter((g) => glassSel.has(g.child) && windowIndex(g.bone) === undefined) : []
+    const skip = new Set(noCounter.map((g) => g.child))
+    const applied = [...glassSel].filter((c) => !skip.has(c))
     setArmor((a) => {
       const next = new Map(a)
-      for (const c of glassSel) { if (pendingLevel === 0) next.delete(c); else next.set(c, pendingLevel) }
+      for (const c of applied) { if (pendingLevel === 0) next.delete(c); else next.set(c, pendingLevel) }
       return next
     })
-    const bones = glassRows.filter((g) => glassSel.has(g.child)).map((g) => g.bone)
-    const noCounter = pendingLevel !== 0 && pendingLevel !== 16 && pendingLevel !== FULL ? bones.filter((b) => windowIndex(b) === undefined) : []
-    setMsg(`Blindagem aplicada: ${levelLabel(pendingLevel)} em ${glassSel.size} vidro(s). Vai no pacote ao exportar.${noCounter.length ? ` Sem contador de tiros no jogo para: ${noCounter.join(', ')} (ficam à prova de bala).` : ''}`)
+    setMsg(`Blindagem aplicada: ${levelLabel(pendingLevel)} em ${applied.length} vidro(s). Vai no pacote ao exportar.${noCounter.length ? ` Não aplicada em ${noCounter.map((g) => g.bone).join(', ')}: o jogo não tem contador de tiros nesse vidro (use 16 ou Full).` : ''}`)
   }
   const finiteWithoutCounter = [...armor].filter(([child, level]) => level !== 0 && level !== 16 && level !== FULL && windowIndex(glassRows.find((g) => g.child === child)?.bone ?? '') === undefined)
 

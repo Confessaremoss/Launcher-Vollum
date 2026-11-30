@@ -16,6 +16,8 @@ export type License = {
 export type ConnectStart = { userCode: string; expiresIn: number; interval: number; opened: boolean; verificationUri: string }
 /** Ação de exportação: o custo em tokens (plano FREE) é decidido na API. */
 import { gate, type ExportAction, type Tokens } from './lib/licensing/tokens'
+import { validateExport } from './core/export/integrity'
+import { UserError } from './messages'
 export type { ExportAction, Tokens } from './lib/licensing/tokens'
 export type TokenEntry = { action: string; cost: number; balanceAfter: number; createdAt: string }
 
@@ -56,8 +58,7 @@ export type SitePage = '/painel' | '/painel/seguranca' | '/painel/dispositivos' 
 /** Única ponte com o núcleo Rust. A interface nunca vê token, chave nem senha (a senha nem passa pelo Launcher). */
 export type CatalogFileRef = { name: string; path: string }
 /** Estrutura do .yft (sidecar): geometrias por LOD e filhos da física (colisões). */
-export type VehicleBone = { index: number; name: string; parent: number; pos: [number, number, number] }
-export type VehicleInfo = { lods: Array<{ drawable: number; lod: string; models: number; geometries: number }>; physics: Array<{ child: number; bone: string; bound: string; materials: number[] }>; bones?: VehicleBone[] }
+export type VehicleInfo = { lods: Array<{ drawable: number; lod: string; models: number; geometries: number }>; physics: Array<{ child: number; bone: string; bound: string; materials: number[] }> }
 export type CatalogEntry = { gender: string; slot: string; drawable: number; pack: string; source: 'gta' | 'dump'; ydd: CatalogFileRef; ytds: CatalogFileRef[] }
 export type CwTexture = { name: string; width: number; height: number; format: string; levels: number; png: string | null; dds: string | null }
 export type CatalogPage = { total: number; items: CatalogEntry[]; counts: Record<string, number> }
@@ -84,9 +85,14 @@ export const api = {
    * ação no servidor e, no plano FREE, aplica a marca d'água antes de gravar.
    */
   saveExport: async (fileName: string, bytes: Uint8Array, action: ExportAction) => {
+    // Validação de integridade obrigatória: nada é gravado nem cobrado com pacote quebrado.
+    const check = validateExport(fileName, bytes, action)
+    if (check.errors.length) throw new UserError(`Exportação bloqueada: ${check.errors.slice(0, 6).join('; ')}${check.errors.length > 6 ? ` (+${check.errors.length - 6})` : ''}.`)
+    // Avisos não bloqueiam: vão junto do caminho salvo, que todas as telas mostram.
+    const warn = check.warnings.length ? ` · Atenção: ${check.warnings.join('; ')}` : ''
     const headers: Record<string, string> = { 'x-file-name': fileName, 'x-action': action }
     if (shieldOn && action !== 'raw' && action !== 'project') headers['x-shield'] = '1'
-    try { return await invoke<string>('save_export', bytes, { headers }) } catch (e) {
+    try { return `${await invoke<string>('save_export', bytes, { headers })}${warn}` } catch (e) {
       const code = (e as { code?: unknown } | null)?.code
       if (code === 'sem_tokens' || code === 'recurso_pro') window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: code }))
       throw e
@@ -153,7 +159,7 @@ export const api = {
     },
     vehicleInfo: (yft: Uint8Array) => invoke<VehicleInfo>('cw_vehicle_info', yft),
     /** Com `hi`, edita o _hi.yft usando o .yft principal como referência (mesmas remoções e vidros). */
-    vehicleEdit: async (yft: Uint8Array, args: { remove: string[]; glass: Array<{ child: number; material: number }>; bones?: Array<{ name: string; dx: number; dy: number; dz: number; rx: number; ry: number; rz: number }> }, hi?: Uint8Array) => {
+    vehicleEdit: async (yft: Uint8Array, args: { remove: string[]; glass: Array<{ child: number; material: number }>}, hi?: Uint8Array) => {
       if (!hi) return new Uint8Array(await invoke<ArrayBuffer>('cw_vehicle_edit', yft, { headers: { 'x-args': JSON.stringify(args) } }))
       const body = new Uint8Array(4 + yft.length + hi.length)
       new DataView(body.buffer).setUint32(0, yft.length, true)
