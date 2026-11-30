@@ -138,10 +138,10 @@ pub fn vehicle_info(cache: &Path, bytes: &[u8]) -> Result<Value, ApiError> {
 
 /// Grava o .yft editado (remoções e materiais de vidro) e devolve os bytes. Com `reference`
 /// (o .yft principal), `bytes` é o _hi.yft: as mesmas edições casam por osso/shader/centro.
-pub fn vehicle_edit(cache: &Path, bytes: &[u8], reference: Option<&[u8]>, remove: Value, glass: Value, bones: Value) -> Result<Vec<u8>, ApiError> {
+pub fn vehicle_edit(cache: &Path, bytes: &[u8], reference: Option<&[u8]>, remove: Value, glass: Value) -> Result<Vec<u8>, ApiError> {
     let src = stash(cache, bytes, "yft")?;
     let out = cache.join("vedit").join(format!("{}.yft", digest(bytes)));
-    let mut req = json!({ "cmd": "vedit", "file": src, "out": out, "remove": remove, "glass": glass, "bones": bones });
+    let mut req = json!({ "cmd": "vedit", "file": src, "out": out, "remove": remove, "glass": glass });
     if let Some(r) = reference {
         req["ref"] = json!(stash(cache, r, "yft")?);
     }

@@ -56,8 +56,7 @@ export type SitePage = '/painel' | '/painel/seguranca' | '/painel/dispositivos' 
 /** Única ponte com o núcleo Rust. A interface nunca vê token, chave nem senha (a senha nem passa pelo Launcher). */
 export type CatalogFileRef = { name: string; path: string }
 /** Estrutura do .yft (sidecar): geometrias por LOD e filhos da física (colisões). */
-export type VehicleBone = { index: number; name: string; parent: number; pos: [number, number, number] }
-export type VehicleInfo = { lods: Array<{ drawable: number; lod: string; models: number; geometries: number }>; physics: Array<{ child: number; bone: string; bound: string; materials: number[] }>; bones?: VehicleBone[] }
+export type VehicleInfo = { lods: Array<{ drawable: number; lod: string; models: number; geometries: number }>; physics: Array<{ child: number; bone: string; bound: string; materials: number[] }> }
 export type CatalogEntry = { gender: string; slot: string; drawable: number; pack: string; source: 'gta' | 'dump'; ydd: CatalogFileRef; ytds: CatalogFileRef[] }
 export type CwTexture = { name: string; width: number; height: number; format: string; levels: number; png: string | null; dds: string | null }
 export type CatalogPage = { total: number; items: CatalogEntry[]; counts: Record<string, number> }
@@ -153,7 +152,7 @@ export const api = {
     },
     vehicleInfo: (yft: Uint8Array) => invoke<VehicleInfo>('cw_vehicle_info', yft),
     /** Com `hi`, edita o _hi.yft usando o .yft principal como referência (mesmas remoções e vidros). */
-    vehicleEdit: async (yft: Uint8Array, args: { remove: string[]; glass: Array<{ child: number; material: number }>; bones?: Array<{ name: string; dx: number; dy: number; dz: number; rx: number; ry: number; rz: number }> }, hi?: Uint8Array) => {
+    vehicleEdit: async (yft: Uint8Array, args: { remove: string[]; glass: Array<{ child: number; material: number }>}, hi?: Uint8Array) => {
       if (!hi) return new Uint8Array(await invoke<ArrayBuffer>('cw_vehicle_edit', yft, { headers: { 'x-args': JSON.stringify(args) } }))
       const body = new Uint8Array(4 + yft.length + hi.length)
       new DataView(body.buffer).setUint32(0, yft.length, true)

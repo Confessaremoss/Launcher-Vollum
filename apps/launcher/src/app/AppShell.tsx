@@ -12,7 +12,6 @@ import { TextureLab } from '../screens/TextureLab'
 import { AssetExplorerModule } from '../modules/asset-explorer/AssetExplorerModule'
 import { ClothingModule } from '../modules/clothing/ClothingModule'
 import { VehicleEditor } from '../modules/vehicle/VehicleEditor'
-import { SirenEditor } from '../modules/vehicle/sirens/SirenEditor'
 import { TextureStudio } from '../modules/vehicle/TextureStudio'
 import { HandlingLab } from '../modules/handling/HandlingLab'
 import { TattooModule } from '../modules/tattoo/TattooModule'
@@ -207,7 +206,6 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
             {route === 'clothing' ? <ClothingModule /> : null}
             {route === 'asset-explorer' ? <AssetExplorerModule /> : null}
             {route === 'vehicle' ? <VehicleEditor onOpen={setRoute} /> : null}
-            {route === 'sirens' ? <SirenEditor /> : null}
             {route === 'livery' ? <TextureStudio onOpen={setRoute} /> : null}
             {route === 'handling' ? <HandlingLab /> : null}
             {route === 'tattoo' ? <TattooModule /> : null}
