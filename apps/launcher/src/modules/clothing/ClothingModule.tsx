@@ -213,9 +213,11 @@ export function ClothingModule() {
         if (!spec.length) continue
         try { ymts.set(g, await api.cw.ymt(project.collection, spec)) } catch (e) { ymtErrors.push(errorMessage(e)) }
       }
+      // Sem o .ymt o FiveM não registra as peças: não exporta pacote quebrado.
+      if (ymtErrors.length) return setMsg(`Exportação bloqueada: o .ymt da coleção falhou (${ymtErrors[0]}).`)
       const files = buildClothResource(pieces, project.collection, (p, i) => ready.get(`${p.id}:${i}`) ?? new Uint8Array(), ymts)
       const where = await api.saveExport(`${project.collection}.zip`, zip(files), 'cloth')
-      setMsg(ymtErrors.length ? `Add-on salvo em ${where}, mas o .ymt falhou: ${ymtErrors[0]}` : `Add-on salvo em ${where} (fxmanifest, .meta, .ymt e stream/).`)
+      setMsg(`Add-on salvo em ${where} (fxmanifest, .meta, .ymt e stream/).`)
     } catch (e) { setMsg(errorMessage(e)) }
   }
 

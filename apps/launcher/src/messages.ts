@@ -69,7 +69,11 @@ export function isLauncherError(e: unknown): e is LauncherError {
   return typeof e === 'object' && e !== null && typeof (e as LauncherError).code === 'string'
 }
 
+/** Erro com texto pronto para o usuário (validação local da exportação, dados do pacote). */
+export class UserError extends Error {}
+
 export function errorMessage(e: unknown): string {
+  if (e instanceof UserError && e.message) return e.message
   if (isLauncherError(e) && MESSAGES[e.code]) {
     const detail = (e as { detail?: unknown }).detail
     return typeof detail === 'string' && detail ? `${MESSAGES[e.code]} (${detail})` : MESSAGES[e.code]!

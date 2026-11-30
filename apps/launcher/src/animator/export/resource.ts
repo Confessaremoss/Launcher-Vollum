@@ -254,19 +254,40 @@ export function archetypesMeta(p: Project, fxModels: string[] = []): string {
 `
 }
 
-// Conjuntos de animação do jogo por tipo de arma (o que define a pose de segurar e a recarga).
-const ANIMS: Record<Base['kind'], { weapon: string; motion: string; cover: string }> = {
-  pistol: { weapon: 'weapons@pistol@pistol', motion: 'weapons@pistol@', cover: 'Cover_Wpn_Pistol' },
-  smg: { weapon: 'weapons@submg@', motion: 'weapons@rifle@', cover: 'Cover_Wpn_Rifle' },
-  rifle: { weapon: 'weapons@rifle@hi', motion: 'weapons@rifle@', cover: 'Cover_Wpn_Rifle' },
-  shotgun: { weapon: 'weapons@rifle@lo@pump', motion: 'weapons@rifle@', cover: 'Cover_Wpn_Rifle' },
-  sniper: { weapon: 'weapons@rifle@lo@sniper_heavy', motion: 'weapons@rifle@', cover: 'Cover_Wpn_Rifle' },
+// Animações por tipo de arma, no formato do weaponanimations.meta atual do jogo (com WeaponSwapData).
+// Valores copiados das entradas Default do próprio jogo: 1 mão = WEAPON_APPISTOL, 2 mãos = WEAPON_CARBINERIFLE.
+// O formato antigo (SwapWeaponClipSetHash + sem WeaponSwapData) deixa a troca de arma sem dados de swap:
+// o jogo (b3xxx) fecha ao puxar a arma. Campos vazios ficam vazios como no original.
+type AnimSet = Record<string, string>
+const ANIM_1H: AnimSet = {
+  CoverMovementClipSetHash: '', CoverMovementExtraClipSetHash: '', CoverAlternateMovementClipSetHash: 'cover@move@ai@base@1h',
+  CoverWeaponClipSetHash: 'Cover_Wpn_APPistol', MotionClipSetHash: 'weapons@pistol@ap_pistol', MotionFilterHash: 'BothArms_filter',
+  WeaponClipSetHash: 'weapons@pistol@ap_pistol', MeleeClipSetHash: 'melee@pistol@streamed_core',
 }
+const ANIM_2H: AnimSet = {
+  CoverMovementClipSetHash: 'cover@move@base@2h', CoverMovementExtraClipSetHash: 'cover@move@extra@2h', CoverAlternateMovementClipSetHash: 'cover@move@ai@base@2h',
+  CoverWeaponClipSetHash: 'Cover_Wpn_RifleLo', MotionClipSetHash: 'weapons@rifle@lo@carbine', MotionFilterHash: 'BothArms_filter',
+  WeaponClipSetHash: 'weapons@rifle@lo@carbine', WeaponClipSetStreamedHash: 'weapons@rifle@lo@carbine_str', WeaponClipSetHashStealth: 'weapons@rifle@lo@carbine@stealth',
+  FiringVariationsStandingClipSetHash: 'combat_fire_variations_rifle', AimTurnStandingClipSetHash: 'combat_aim_turns_rifle',
+  MeleeClipSetHash: 'melee@rifle@streamed_core', ShellShockedClipSetHash: 'reaction@shellshock@2h', JumpUpperbodyClipSetHash: 'MOVE_JUMP@WEAPONS@RIFLE',
+  FallUpperbodyClipSetHash: 'MOVE_FALL@WEAPONS@RIFLE', FromStrafeTransitionUpperBodyClipSetHash: 'weapons@rifle@', AimGrenadeThrowNormalClipsetHash: 'Wpn_Thrown_Grenade_Aiming_Rifle',
+}
+const CLIP_FIELDS = [
+  'CoverMovementClipSetHash', 'CoverMovementExtraClipSetHash', 'CoverAlternateMovementClipSetHash', 'CoverWeaponClipSetHash', 'MotionClipSetHash',
+  'MotionFilterHash', 'MotionCrouchClipSetHash', 'MotionStrafingClipSetHash', 'MotionStrafingStealthClipSetHash', 'MotionStrafingUpperBodyClipSetHash',
+  'WeaponClipSetHash', 'WeaponClipSetStreamedHash', 'WeaponClipSetHashInjured', 'WeaponClipSetHashStealth', 'WeaponClipSetHashHiCover',
+  'AlternativeClipSetWhenBlocked', 'ScopeWeaponClipSet', 'AlternateAimingStandingClipSetHash', 'AlternateAimingCrouchingClipSetHash',
+  'FiringVariationsStandingClipSetHash', 'FiringVariationsCrouchingClipSetHash', 'AimTurnStandingClipSetHash', 'AimTurnCrouchingClipSetHash',
+  'MeleeClipSetHash', 'MeleeVariationClipSetHash', 'MeleeTauntClipSetHash', 'MeleeSupportTauntClipSetHash', 'MeleeStealthClipSetHash',
+  'ShellShockedClipSetHash', 'JumpUpperbodyClipSetHash', 'FallUpperbodyClipSetHash', 'FromStrafeTransitionUpperBodyClipSetHash',
+  'SwapWeaponFilterHash', 'SwapWeaponInLowCoverFilterHash',
+] as const
 
 export function animationsMeta(p: Project): string {
   const code = weaponCode(p.weapon.code)
   const base = BASES[p.weapon.basedOn] ?? BASES['Carbine Rifle']!
-  const a = ANIMS[base.kind]
+  const a = base.kind === 'pistol' ? ANIM_1H : ANIM_2H
+  const tag = (f: string) => (a[f] ? `<${f}>${a[f]}</${f}>` : `<${f} />`)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <CWeaponAnimationsSets>
   <WeaponAnimationsSets>
@@ -274,37 +295,15 @@ export function animationsMeta(p: Project): string {
       <Fallback />
       <WeaponAnimations>
         <Item key="${code}">
-          <CoverWeaponClipSetHash>${a.cover}</CoverWeaponClipSetHash>
-          <MotionClipSetHash>${a.motion}</MotionClipSetHash>
-          <MotionFilterHash>${base.kind === 'pistol' ? 'BothArms_filter' : 'BothArms_filter'}</MotionFilterHash>
-          <WeaponClipSetHash>${a.weapon}</WeaponClipSetHash>
-          <WeaponClipSetStreamedHash />
-          <WeaponClipSetHashInjured />
-          <WeaponClipSetHashForClone />
-          <AlternativeClipSetWhenBlocked />
-          <ScopeWeaponClipSet />
-          <AlternateAimingStandingClipSetHash />
-          <AlternateAimingCrouchingClipSetHash />
-          <FiringVariationsStandingClipSetHash />
-          <FiringVariationsCrouchingClipSetHash />
-          <AimTurnStandingClipSetHash />
-          <AimTurnCrouchingClipSetHash />
-          <MeleeClipSetHash>melee@${base.kind === 'pistol' ? 'pistol' : 'rifle'}@streamed_core</MeleeClipSetHash>
-          <MeleeVariationClipSetHash />
-          <MeleeTauntClipSetHash />
-          <MeleeSupportTauntClipSetHash />
-          <MeleeStealthClipSetHash />
-          <ShellShockedClipSetHash />
-          <JumpUpperbodyClipSetHash />
-          <FallUpperbodyClipSetHash />
-          <FromStrafeTransitionUpperBodyClipSetHash />
-          <SwapWeaponClipSetHash>weapons@${base.kind === 'pistol' ? 'pistol' : 'rifle'}@</SwapWeaponClipSetHash>
-          <SwapWeaponInLowCoverClipSetHash />
+${CLIP_FIELDS.map((f) => `          ${tag(f)}`).join('\n')}
           <AnimFireRateModifier value="1.000000" />
           <AnimBlindFireRateModifier value="1.000000" />
           <AnimWantingToShootFireRateModifier value="-1.000000" />
           <UseFromStrafeUpperBodyAimNetwork value="true" />
-          <AimingDownTheBarrelAnimInfo />
+          <AimingDownTheBarrel value="true" />
+          <WeaponSwapData ref="SWAP_DEFAULT" />
+          ${tag('AimGrenadeThrowNormalClipsetHash')}
+          <AimGrenadeThrowAlternateClipsetHash />
         </Item>
       </WeaponAnimations>
     </Item>

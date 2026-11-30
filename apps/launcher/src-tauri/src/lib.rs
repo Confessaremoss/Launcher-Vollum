@@ -51,6 +51,37 @@ struct State {
     pending_connect: Option<PendingConnect>,
 }
 
+/// Confere o pacote antes de gravar/cobrar. Só olha entradas sem compressão (é o que o launcher gera).
+fn integrity_problem(bytes: &[u8]) -> Option<String> {
+    if !export_mark::is_zip(bytes) {
+        return None;
+    }
+    let Some(entries) = export_mark::read_zip(bytes) else {
+        return Some("zip corrompido".into());
+    };
+    if entries.is_empty() {
+        return Some("zip sem arquivos".into());
+    }
+    for e in &entries {
+        let n = &e.name;
+        if n.starts_with('/') || n.contains('\\') || n.contains(':') || n.split('/').any(|p| p == ".." || p == ".") {
+            return Some(format!("{n}: caminho inválido"));
+        }
+        if e.method != 0 || n.ends_with('/') {
+            continue;
+        }
+        let lower = n.to_ascii_lowercase();
+        let game = [".ydr", ".ydd", ".yft", ".ytd", ".ymt"].iter().any(|x| lower.ends_with(x));
+        if game && e.data.is_empty() {
+            return Some(format!("{n}: arquivo vazio"));
+        }
+        if game && !e.data.starts_with(b"RSC7") {
+            return Some(format!("{n}: corrompido (não é RSC7)"));
+        }
+    }
+    None
+}
+
 /// Ações de exportação conhecidas pela API (o custo em tokens é decidido no servidor).
 const EXPORT_ACTIONS: &[&str] = &["cloth", "texture", "handling", "tattoo", "vehicle", "vehicle_pro", "weapon", "project", "raw"];
 
@@ -385,6 +416,12 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
     let lower = name.to_ascii_lowercase();
     if name.len() < 5 || ![".zip", ".ytd", ".png"].iter().any(|e| lower.ends_with(e)) {
         name = "vellum_export.zip".into();
+    }
+    // Integridade (fail-closed, mesmo se a interface for burlada): caminho seguro, arquivo do jogo não vazio e RSC7.
+    if action != "raw" && action != "project" {
+        if let Some(problem) = integrity_problem(bytes) {
+            return Err(ApiError { status: 0, code: "export_invalido".into(), detail: Some(problem) });
+        }
     }
     // Uma exportação por vez: cliques rápidos não disparam débitos paralelos.
     let _one = state.export_lock.lock().await;

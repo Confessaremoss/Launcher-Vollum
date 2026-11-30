@@ -16,6 +16,8 @@ export type License = {
 export type ConnectStart = { userCode: string; expiresIn: number; interval: number; opened: boolean; verificationUri: string }
 /** Ação de exportação: o custo em tokens (plano FREE) é decidido na API. */
 import { gate, type ExportAction, type Tokens } from './lib/licensing/tokens'
+import { validateExport } from './core/export/integrity'
+import { UserError } from './messages'
 export type { ExportAction, Tokens } from './lib/licensing/tokens'
 export type TokenEntry = { action: string; cost: number; balanceAfter: number; createdAt: string }
 
@@ -83,9 +85,14 @@ export const api = {
    * ação no servidor e, no plano FREE, aplica a marca d'água antes de gravar.
    */
   saveExport: async (fileName: string, bytes: Uint8Array, action: ExportAction) => {
+    // Validação de integridade obrigatória: nada é gravado nem cobrado com pacote quebrado.
+    const check = validateExport(fileName, bytes, action)
+    if (check.errors.length) throw new UserError(`Exportação bloqueada: ${check.errors.slice(0, 6).join('; ')}${check.errors.length > 6 ? ` (+${check.errors.length - 6})` : ''}.`)
+    // Avisos não bloqueiam: vão junto do caminho salvo, que todas as telas mostram.
+    const warn = check.warnings.length ? ` · Atenção: ${check.warnings.join('; ')}` : ''
     const headers: Record<string, string> = { 'x-file-name': fileName, 'x-action': action }
     if (shieldOn && action !== 'raw' && action !== 'project') headers['x-shield'] = '1'
-    try { return await invoke<string>('save_export', bytes, { headers }) } catch (e) {
+    try { return `${await invoke<string>('save_export', bytes, { headers })}${warn}` } catch (e) {
       const code = (e as { code?: unknown } | null)?.code
       if (code === 'sem_tokens' || code === 'recurso_pro') window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: code }))
       throw e

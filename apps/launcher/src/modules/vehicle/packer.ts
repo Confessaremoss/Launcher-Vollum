@@ -5,6 +5,7 @@ import { zip } from '../../animator/export/zip'
 import { armorFiles, fxmanifest, windowIndex } from './armorScript'
 import type { HandlingState } from './handling'
 import type { Edits, Vehicle } from './store'
+import { UserError } from '../../messages'
 
 export const FULL_ARMOR = 999
 export const materialFor = (level: number) => (level === 0 ? 120 : level === 16 ? 122 : 123)
@@ -42,7 +43,7 @@ export function armorWithoutCounter(edits: Edits): string[] {
 
 export async function buildPack(v: Vehicle, edits: Edits, handling: HandlingState | null, replaced: Map<string, Uint8Array>, editHi = true): Promise<Uint8Array> {
   const orphan = armorWithoutCounter(edits)
-  if (orphan.length) throw new Error(`Blindagem finita sem contador no jogo para: ${orphan.join(', ')}. Use 16 tiros ou Full nesses vidros.`)
+  if (orphan.length) throw new UserError(`Blindagem finita sem contador no jogo para: ${orphan.join(', ')}. Use 16 tiros ou Full nesses vidros.`)
   const args = { remove: edits.marked, glass: edits.armor.map((a) => ({ child: a.child, material: materialFor(a.level) })) }
   const edited = args.remove.length > 0 || args.glass.length > 0
   const yft = edited ? await api.cw.vehicleEdit(v.yft.data, args) : v.yft.data

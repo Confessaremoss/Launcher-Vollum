@@ -6,7 +6,7 @@ import { btn, segGroup, segItem } from '../../app/buttons'
 import { CostTag } from '../../app/plan'
 import { Icon } from '../../app/icons'
 import { zip } from '../../animator/export/zip'
-import { errorMessage } from '../../messages'
+import { UserError, errorMessage } from '../../messages'
 import { configs, collectionOf, fxmanifest, labelsLua, overlayName, overlaysXml, shopTattooMeta, validResource, zoneProblem, ZONES, type Gender, type TattooShopEntry, type Zone } from './pack'
 import { TattooViewer, type Hit, type View } from './viewer'
 
@@ -151,9 +151,9 @@ export function TattooModule() {
         for (const t of mine) {
           const at = { ...t, hit: t.hit! }
           const problem = zoneProblem(t.zone, v.partOf(at))
-          if (problem) throw new Error(`${t.label}: ${problem}.`)
+          if (problem) throw new UserError(`${t.label}: ${problem}.`)
           const uv = v.uvOf(at, t.h / t.w)
-          if (!uv) throw new Error(`${t.label}: não foi possível medir o UV nesse ponto; clique de novo no corpo.`)
+          if (!uv) throw new UserError(`${t.label}: não foi possível medir o UV nesse ponto; clique de novo no corpo.`)
           const name = overlayName(resource, n++, g)
           entries.push({ name, label: t.label, zone: t.zone, gender: g, uv: uv.uv, scale: uv.scale, rotation: t.angle, price: t.price, back: v.isBack(at) })
           // .ytd com uma textura DXT5 (alfa preservado) de mesmo nome do overlay.
