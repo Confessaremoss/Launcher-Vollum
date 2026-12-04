@@ -40,7 +40,7 @@ export class VehicleViewer {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     host.appendChild(this.renderer.domElement)
     this.renderer.domElement.className = 'block h-full w-full'
-    this.scene.background = new THREE.Color(0x161616)
+    this.scene.background = new THREE.Color(0x18181b)
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2a2a, 1.6))
     const key = new THREE.DirectionalLight(0xffffff, 1.8)
     key.position.set(4, 6, 5)
@@ -161,7 +161,7 @@ export class VehicleViewer {
       m.transparent = this.mode === 'xray'
       m.opacity = this.mode === 'xray' ? 0.28 : 1
       m.depthWrite = this.mode !== 'xray'
-      m.emissive.set(name === this.selected || this.marked.has(name) ? 0x800020 : 0x000000)
+      m.emissive.set(name === this.selected || this.marked.has(name) ? 0xfafafa : 0x000000)
       m.emissiveIntensity = this.marked.has(name) && name !== this.selected ? 0.5 : 1
       m.needsUpdate = true
       mesh.visible = !this.hidden.has(name)
@@ -177,7 +177,7 @@ export class VehicleViewer {
   setHelpers(opts: { grid: boolean; bounds: boolean; pivots: boolean }) {
     this.grid.visible = opts.grid
     this.helpers.clear()
-    if (this.root && opts.bounds) this.helpers.add(new THREE.Box3Helper(new THREE.Box3().setFromObject(this.root), 0x800020))
+    if (this.root && opts.bounds) this.helpers.add(new THREE.Box3Helper(new THREE.Box3().setFromObject(this.root), 0xfafafa))
     if (opts.pivots) {
       for (const mesh of this.meshes.values()) {
         if (!mesh.visible) continue
@@ -209,7 +209,7 @@ export class VehicleViewer {
   setMarker(v: [number, number, number] | null) {
     if (!v) { this.marker?.removeFromParent(); this.marker = null; this.dirty = true; return }
     if (!this.marker) {
-      this.marker = new THREE.Mesh(new THREE.SphereGeometry(this.size * 0.012, 16, 12), new THREE.MeshBasicMaterial({ color: 0x800020, depthTest: false }))
+      this.marker = new THREE.Mesh(new THREE.SphereGeometry(this.size * 0.012, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfafafa, depthTest: false }))
       this.marker.renderOrder = 10
       this.scene.add(this.marker)
     }

@@ -92,6 +92,8 @@ export type LicenseRecord = {
 export type ActivateResult = 'ok' | 'not_found' | 'other_device' | 'expired' | 'banned' | 'free_used' | 'device_banned' | 'used_on_pc'
 
 export type KeyLoginInput = {
+  /** register = 1º acesso (key ainda sem vínculo); login = key já vinculada a este e-mail. Sem modo = Launcher antigo. */
+  mode?: 'register' | 'login'
   email: string
   keyHash: string
   devicePublicKey: string
@@ -102,7 +104,7 @@ export type KeyLoginInput = {
 }
 export type KeyLoginStatus =
   | 'ok' | 'new_account' | 'invalid' | 'limit' | 'account_has_keys' | 'other_device' | 'expired' | 'key_expired'
-  | 'used_up' | 'free_used' | 'used_on_pc' | 'banned' | 'device_banned'
+  | 'used_up' | 'free_used' | 'used_on_pc' | 'banned' | 'device_banned' | 'already_linked' | 'not_linked'
 
 export type RedeemResult = 'ok' | 'invalid' | 'expired' | 'used_up' | 'already' | 'banned'
 

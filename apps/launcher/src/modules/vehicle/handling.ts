@@ -1,4 +1,5 @@
-import { metaKind } from './armorScript'
+import { UserError } from '../../messages.ts'
+import { metaKind } from './armorScript.ts'
 import type { Vehicle } from './store'
 
 // handling.meta: leitura, edição campo a campo (preserva o resto do XML) e presets.
@@ -105,6 +106,19 @@ export function handlingNameOf(vehiclesMeta: string | null, model: string): stri
   return model.toUpperCase()
 }
 
+/** Número de .meta: ponto decimal, 6 casas (inteiro sem casas). Valor não finito bloqueia. */
+export function formatMetaNumber(value: number, int = false, field = 'valor'): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new UserError(`${field}: valor inválido (${String(value)}). O handling.meta não aceita NaN, Infinity ou vazio.`)
+  return int ? String(Math.round(value)) : value.toFixed(6)
+}
+
+/** Lê número de .meta. Aceita "1,5" (meta editado à mão no Windows pt-BR); vazio/NaN/Infinity = null. */
+export function parseMetaNumber(raw: string | null | undefined): number | null {
+  if (raw == null || !raw.trim()) return null
+  const n = Number(raw.trim().replace(/^(-?\d+),(\d+)$/, '$1.$2'))
+  return Number.isFinite(n) ? n : null
+}
+
 export class Handling {
   private doc: Document
   private item: Element
@@ -120,14 +134,15 @@ export class Handling {
   private el(key: string): Element | undefined {
     return Array.from(this.item.children).find((c) => c.tagName === key)
   }
+  /** Lê o número (aceita vírgula de meta editado à mão); vazio, NaN ou Infinity = null. */
   get(key: string): number | null {
-    const v = this.el(key)?.getAttribute('value')
-    return v == null ? null : Number(v)
+    return parseMetaNumber(this.el(key)?.getAttribute('value'))
   }
+  /** Grava sempre com ponto decimal e 6 casas (1.500000). NaN, Infinity: erro, nunca vai para o arquivo. */
   set(key: string, value: number, int = false) {
     let e = this.el(key)
     if (!e) { e = this.doc.createElement(key); this.item.appendChild(e) }
-    e.setAttribute('value', int ? String(Math.round(value)) : value.toFixed(6))
+    e.setAttribute('value', formatMetaNumber(value, int, key))
   }
   vec(key: string): [number, number, number] {
     const e = this.el(key)
@@ -136,7 +151,7 @@ export class Handling {
   setVec(key: string, v: [number, number, number]) {
     let e = this.el(key)
     if (!e) { e = this.doc.createElement(key); this.item.appendChild(e) }
-    e.setAttribute('x', v[0].toFixed(6)); e.setAttribute('y', v[1].toFixed(6)); e.setAttribute('z', v[2].toFixed(6))
+    e.setAttribute('x', formatMetaNumber(v[0], false, `${key}.x`)); e.setAttribute('y', formatMetaNumber(v[1], false, `${key}.y`)); e.setAttribute('z', formatMetaNumber(v[2], false, `${key}.z`))
   }
   /** Só o bloco do carro (para colar no handling.meta do servidor). */
   itemXml(): string { return new XMLSerializer().serializeToString(this.item) }

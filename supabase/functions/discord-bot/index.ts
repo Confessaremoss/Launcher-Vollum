@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     return reply([
       `Sua key grátis: \`${r.key}\``,
       'Ela só aparece agora: copie e guarde.',
-      'Abra o Launcher VELLUM e entre com **seu e-mail + esta key** (não precisa de senha). Ela libera 100 tokens a cada 30 dias.',
+      'Abra o Launcher VELLUM, aba **Registrar**, e use **seu e-mail + esta key** (não precisa de senha). Depois é só **Entrar** com os mesmos dois. Ela libera 100 tokens a cada 30 dias.',
       '⚠️ Na primeira entrada a key fica presa àquele PC para sempre (não dá para desvincular). Uma key grátis por PC e por conta.',
       DOWNLOAD_URL ? `Download: ${DOWNLOAD_URL}` : '',
     ].filter(Boolean).join('\n'))

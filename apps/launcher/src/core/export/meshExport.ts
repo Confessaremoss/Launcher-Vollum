@@ -44,8 +44,8 @@ export function drawUv(canvas: HTMLCanvasElement, tris: Float32Array[], opts: { 
   if (!ctx) return
   ctx.clearRect(0, 0, size, size)
   ctx.lineWidth = Math.max(1, size / 1024)
-  ctx.strokeStyle = opts.color ?? '#ECD3B5'
-  ctx.fillStyle = 'rgba(128, 0, 32, 0.55)'
+  ctx.strokeStyle = opts.color ?? '#FAFAFA'
+  ctx.fillStyle = 'rgba(39, 39, 42, 0.55)'
   const flip = opts.flipV ?? false
   let tri = 0
   for (const t of tris) {

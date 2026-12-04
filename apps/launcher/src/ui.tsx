@@ -67,10 +67,10 @@ export function Button({ variant = 'primary', size = 'md', className = '', ...pr
   return <button {...props} className={`${btn(variant === 'ghost' ? 'secondary' : variant, size)} ${className}`} />
 }
 
-/** Erro: borda #99002A + filete bordô de 2px, texto bege. */
+/** Erro: borda #A1A1AA + filete bordô de 2px, texto bege. */
 export function ErrorText({ children }: { children?: ReactNode }) {
   if (!children) return null
-  return <p role="alert" className="border border-wine-hover px-2 py-1 text-xs text-sand shadow-[inset_2px_0_0_#800020]">{children}</p>
+  return <p role="alert" className="border border-wine-hover px-2 py-1 text-xs text-sand shadow-[inset_2px_0_0_#FAFAFA]">{children}</p>
 }
 
 export function Badge({ children, tone = 'wine' }: { children: ReactNode; tone?: 'wine' | 'muted' | 'beige' }) {
@@ -100,7 +100,7 @@ export function Wordmark({ size = 'sm', sub }: { size?: 'sm' | 'lg'; sub?: strin
 export function StudioBackdrop() {
   return (
     <>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.15] [background-image:linear-gradient(#ECD3B5_1px,transparent_1px),linear-gradient(90deg,#ECD3B5_1px,transparent_1px)] [background-size:64px_64px]" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.05] [background-image:linear-gradient(#FAFAFA_1px,transparent_1px),linear-gradient(90deg,#FAFAFA_1px,transparent_1px)] [background-size:64px_64px]" />
     </>
   )
 }

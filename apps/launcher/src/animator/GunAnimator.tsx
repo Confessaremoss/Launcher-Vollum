@@ -316,7 +316,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
               <span className="inline-flex h-7 shrink-0 rounded-[2px] border border-sand/20 bg-ink-800 text-[11px]" role="group" aria-label="Gizmo do anexo">
                 {([['translate', 'G', 'Mover (G)'], ['rotate', 'R', 'Girar (R)'], ['scale', 'S', 'Escalar (S)']] as const).map(([m, l, tip]) => (
                   <button key={m} type="button" onClick={() => setGizmoMode(m)} aria-pressed={gizmoMode === m} title={tip}
-                    className={`h-7 whitespace-nowrap px-2.5 font-mono ${gizmoMode === m ? 'bg-wine/[0.18] text-sand shadow-[inset_0_-1px_0_#800020]' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
+                    className={`h-7 whitespace-nowrap px-2.5 font-mono ${gizmoMode === m ? 'bg-wine/[0.18] text-sand shadow-[inset_0_-1px_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
                 ))}
               </span>
             ) : null}
@@ -331,7 +331,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
                   aria-pressed={renderMode === render}
                   disabled={!info}
                   onClick={() => changeRenderMode(render)}
-                  className={`whitespace-nowrap px-2.5 text-xs transition-colors disabled:opacity-40 ${renderMode === render ? 'bg-wine/[0.18] text-sand shadow-[inset_0_-1px_0_#800020]' : 'text-sand/55 hover:text-sand'}`}
+                  className={`whitespace-nowrap px-2.5 text-xs transition-colors disabled:opacity-40 ${renderMode === render ? 'bg-wine/[0.18] text-sand shadow-[inset_0_-1px_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}
                 >
                   {label}
                 </button>
@@ -404,7 +404,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
           <nav className="flex h-8 shrink-0 overflow-x-auto border-b border-sand/10 [scrollbar-width:none]">
             {(focus === 'weapon' ? WEAPON_TABS : ANIMATOR_TABS).map(([t, l]) => (
               <button key={t} type="button" onClick={() => setTab(t)} aria-selected={tab === t} role="tab"
-                className={`shrink-0 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${tab === t ? 'text-sand shadow-[inset_0_-1px_0_#800020]' : 'text-sand/55 hover:text-sand'}`}>
+                className={`shrink-0 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${tab === t ? 'text-sand shadow-[inset_0_-1px_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}>
                 {l}
               </button>
             ))}
@@ -624,7 +624,7 @@ function EffectsPanel({ project, parts, open, setOpen, add, remove, setEffect, p
       {project.effects.map((e) => (
         <div key={e.id} className="border-b border-sand/10">
           <button type="button" onClick={() => setOpen(open === e.id ? null : e.id)} className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-sand/5">
-            <span className="flex items-center gap-2 text-sm text-sand">{e.kind === 'pictures' ? <img src={pictureThumb(e.picture)} alt="" className="size-5" /> : <span className="text-wine brightness-150">{e.kind === 'trail' ? '〰' : '➶'}</span>}{e.name}</span>
+            <span className="flex items-center gap-2 text-sm text-sand">{e.kind === 'pictures' ? <img src={pictureThumb(e.picture)} alt="" className="size-5" /> : <span className="text-sand">{e.kind === 'trail' ? '〰' : '➶'}</span>}{e.name}</span>
             <span className="font-mono text-xs text-sand/35">{open === e.id ? '−' : '+'}</span>
           </button>
           {open === e.id ? (
@@ -762,7 +762,7 @@ function GlowPanel({ selected, part, onAdd, setPart }: {
 }) {
   if (!selected) return <Section title="Brilho"><p className="text-sm text-sand/55">Selecione uma peça para fazer ela brilhar.</p></Section>
   if (!part) return <Section title="Brilho"><p className="text-sm text-sand">{selected}</p><SmallButton tone="primary" onClick={() => onAdd(selected)}>+ Usar esta peça</SmallButton></Section>
-  const glow = part.glow ?? { color: '#800020', intensity: 0 }
+  const glow = part.glow ?? { color: '#FAFAFA', intensity: 0 }
   return (
     <Section title={`Brilho · ${part.mesh}`} hint="Faz a peça emitir luz (emissivo).">
       <Colors value={[glow.color]} onChange={(c) => setPart(part.mesh, (p) => ({ ...p, glow: { ...glow, color: c[0] ?? glow.color } }))} />

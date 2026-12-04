@@ -6,7 +6,7 @@
   body {
     margin: 0;
     background: var(--color-black);
-    color: rgb(236 211 181 / 0.75);
+    color: #A1A1AA;
     font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
     user-select: none;
@@ -14,15 +14,23 @@
   input, code { user-select: text; }
 }
 
-/* ---- identidade visual (mesma do site) ---- */
+/* ---- identidade visual: Clean Dark (só preto, branco e cinza) ----
+   Os nomes antigos (sand/ink/wine) continuam como apelidos para não reescrever cada tela:
+   sand = texto principal #FAFAFA · ink = fundo #09090B · ink-900/800 = superfícies #121215/#18181B
+   wine = borda/seleção #27272A · wine-hover = texto secundário/aviso #A1A1AA. */
 @theme {
-  --color-sand: #ECD3B5;
-  --color-ink: #000000;  /* fundo base do app */
-  /* superfícies (60% preto) */
-  --color-ink-900: #070707; /* painéis laterais e inspetores */
-  --color-ink-800: #08080B; /* barras do viewport, inputs, poços */
-  --color-vp: #161616;      /* fundo do viewport 3D: peça escura não some no preto */
-  --color-wine-hover: #99002A;
+  --color-black: #09090B;
+  --color-champagne: #FAFAFA;
+  --color-silver: #A1A1AA;
+  --color-sand: #FAFAFA;
+  --color-ink: #09090B;
+  --color-ink-900: #121215;
+  --color-ink-800: #18181B;
+  --color-vp: #18181B;      /* fundo do viewport 3D: peça escura não some no preto */
+  --color-wine: #27272A;
+  --color-wine-hover: #A1A1AA;
+  --color-line: #27272A;
+  --color-mute: #A1A1AA;
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Inter', sans-serif;
   --font-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
   --ease-vellum: cubic-bezier(0.2, 0, 0, 1);
@@ -31,10 +39,10 @@
 }
 @layer base {
   body { font-family: var(--font-sans); }
-  ::selection { background: var(--color-wine); color: var(--color-sand); }
+  ::selection { background: #FAFAFA; color: #09090B; }
   :focus-visible { outline: 2px solid var(--color-sand); outline-offset: 2px; }
   ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-thumb { background: rgb(236 211 181 / 0.18); border-radius: 0; }
+  ::-webkit-scrollbar-thumb { background: rgb(250 250 250 / 0.18); border-radius: 0; }
   /* Números alinhados em contadores, quadros, resoluções e XYZ. */
   input[type='number'], .font-mono, kbd { font-variant-numeric: tabular-nums; }
   kbd { white-space: nowrap; }
@@ -42,7 +50,7 @@
   aside, nav { transition: width 200ms var(--ease-vellum); }
 }
 @utility grain {
-  background-image: radial-gradient(rgb(236 211 181 / 0.05) 1px, transparent 1px);
+  background-image: radial-gradient(rgb(250 250 250 / 0.05) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 @keyframes vl-glow { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.8; } }
@@ -62,10 +70,21 @@
 .vl-splash-glow { animation: vl-splash-glow 1.6s ease-out both; }
 .vl-splash { transition: opacity 0.35s ease; }
 .vl-splash-out { opacity: 0; pointer-events: none; }
+/* ---- movimento: entrada de tela, troca de aba, feedback ---- */
+@keyframes vl-tab-in { from { opacity: 0; transform: translateX(var(--vl-dx, 8px)); } to { opacity: 1; transform: none; } }
+@keyframes vl-pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes vl-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+@keyframes vl-progress { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.vl-tab-in { animation: vl-tab-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.vl-pop { animation: vl-pop 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.vl-shake { animation: vl-shake 0.32s ease-in-out; }
+.vl-progress { animation: vl-progress 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+button:not(:disabled):active { transform: scale(0.98); }
 @keyframes vl-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .vl-rise { animation: vl-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .vl-splash-logo, .vl-splash-letter, .vl-splash-line, .vl-splash-sub, .vl-splash-glow, .vl-rise { animation: none !important; opacity: 1 !important; }
+  .vl-splash-logo, .vl-splash-letter, .vl-splash-line, .vl-splash-sub, .vl-splash-glow, .vl-rise, .vl-tab-in, .vl-pop, .vl-shake, .vl-progress { animation: none !important; opacity: 1 !important; }
+  button:not(:disabled):active { transform: none; }
 }
 
 
@@ -74,8 +93,8 @@
 .vl-range::-webkit-slider-runnable-track {
   height: 12px;
   background:
-    linear-gradient(#800020, #800020) 0 50% / var(--p, 0%) 2px no-repeat,
-    linear-gradient(rgb(236 211 181 / 0.15), rgb(236 211 181 / 0.15)) 0 50% / 100% 1px no-repeat;
+    linear-gradient(#FAFAFA, #FAFAFA) 0 50% / var(--p, 0%) 2px no-repeat,
+    linear-gradient(rgb(250 250 250 / 0.15), rgb(250 250 250 / 0.15)) 0 50% / 100% 1px no-repeat;
 }
-.vl-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 6px; height: 12px; background: #ECD3B5; border: 0; border-radius: 0; }
-.vl-range:focus-visible { outline: 1px solid #ECD3B5; outline-offset: 1px; }
+.vl-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 6px; height: 12px; background: #FAFAFA; border: 0; border-radius: 0; }
+.vl-range:focus-visible { outline: 1px solid #FAFAFA; outline-offset: 1px; }

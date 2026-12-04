@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { zip } from '../src/animator/export/zip.ts'
 import { animationsMeta, buildResource, modelName } from '../src/animator/export/resource.ts'
 import { newProject } from '../src/animator/types.ts'
-import { pathProblem, validateExport, xmlProblem } from '../src/core/export/integrity.ts'
+import { metaNumberProblems, pathProblem, rscMemory, validateExport, xmlProblem } from '../src/core/export/integrity.ts'
 import { collectionOf, fxmanifest as tattooManifest, labelsLua, overlaysXml, shopTattooMeta } from '../src/modules/tattoo/pack.ts'
 
 const rsc = (n = 32) => { const b = new Uint8Array(n); b.set([0x52, 0x53, 0x43, 0x37]); return b }
@@ -82,8 +82,51 @@ test('tatuagem: overlay sem .ytd do txdHash ou sem nameHash da coleção bloquei
 test('carro: vehicles.meta sem modelName igual ao .yft bloqueia (não spawna)', async () => {
   const { fxmanifest } = await import('../src/modules/vehicle/armorScript.ts')
   const fx = fxmanifest([{ name: 'vehicles_carro.meta', kind: 'VEHICLE_METADATA_FILE' }], false)
-  const meta = '<CVehicleModelInfo__InitDataList><InitDatas><Item><modelName>meucarro</modelName></Item></InitDatas></CVehicleModelInfo__InitDataList>'
-  const pack = (yft: string) => zip([{ path: 'c/fxmanifest.lua', data: fx }, { path: 'c/data/vehicles_carro.meta', data: meta }, { path: `c/stream/${yft}`, data: rsc() }])
+  const meta = '<CVehicleModelInfo__InitDataList><InitDatas><Item><modelName>meucarro</modelName><txdName>meucarro</txdName><handlingId>MEUCARRO</handlingId><gameName>MEUCARRO</gameName></Item></InitDatas></CVehicleModelInfo__InitDataList>'
+  const pack = (yft: string) => zip([{ path: 'c/fxmanifest.lua', data: fx }, { path: 'c/data/vehicles_carro.meta', data: meta }, { path: `c/stream/${yft}`, data: rsc() }, { path: 'c/stream/meucarro.ytd', data: rsc() }])
   assert.deepEqual(validateExport('c.zip', pack('meucarro.yft'), 'vehicle').errors, [])
   assert.ok(validateExport('c.zip', pack('outro.yft'), 'vehicle').errors.some((e) => /não spawna/.test(e)))
+})
+
+test('metas: vírgula decimal, NaN, Infinity e vazio bloqueiam; enum e booleano passam', () => {
+  const bad = metaNumberProblems('<a><fMass value="1,5" /><fX value="NaN" /><fY value="" /><v x="1.0" y="Infinity" z="0" /><b value="true" /><e value="FLAG_X" /><ok value="1.500000" /></a>')
+  assert.deepEqual(bad, ['<fMass value="1,5">', '<fX value="NaN">', '<fY value="">', '<v y="Infinity">'])
+  const fx = "fx_version 'cerulean'\ngame 'gta5'\nfiles { 'data/handling.meta' }\ndata_file 'HANDLING_FILE' 'data/handling.meta'\n"
+  const r = validateExport('c.zip', zip([{ path: 'c/fxmanifest.lua', data: fx }, { path: 'c/data/handling.meta', data: '<CHandlingDataMgr><HandlingData><Item type="CHandlingData"><handlingName>X</handlingName><fMass value="1,5" /></Item></HandlingData></CHandlingDataMgr>' }, { path: 'c/stream/x.yft', data: rsc() }]), 'vehicle')
+  assert.ok(r.errors.some((e) => /número inválido <fMass value="1,5">/.test(e)))
+})
+
+test('stream: tamanho pelo cabeçalho RSC7; acima de 16 MiB avisa, acima de 64 MiB bloqueia', () => {
+  const big = (flags: number) => { const b = rsc(); new DataView(b.buffer).setUint32(12, flags, true); return b }
+  // ss = 15 (0x200 << 15 = 16 MiB) × (s0 + s2 = 1 + 4) = 80 MiB físicos.
+  assert.equal(rscMemory(big((1 << 27) | (1 << 25) | 15))!.physical, 80 * 1024 * 1024)
+  const pack = (b: Uint8Array) => zip([{ path: 'c/fxmanifest.lua', data: "fx_version 'cerulean'\ngame 'gta5'\n" }, { path: 'c/stream/x.yft', data: rsc() }, { path: 'c/stream/x.ytd', data: b }])
+  assert.ok(validateExport('c.zip', pack(big((1 << 27) | (1 << 25) | 15)), 'vehicle').errors.some((e) => /acima de 64 MiB/.test(e)))
+  const mid = validateExport('c.zip', pack(big((1 << 26) | 15)), 'vehicle') // 32 MiB
+  assert.ok(mid.warnings.some((w) => /oversized/.test(w)))
+  assert.ok(!mid.errors.some((e) => /MiB/.test(e)))
+})
+
+test('arma: <Model> sem .ydr, nome fora do padrão e meta sem data_file bloqueiam', () => {
+  const p = newProject()
+  const m = modelName(p.weapon.code)
+  const files = buildResource(p, [{ name: `${m}.ydr`, data: rsc() }, { name: `${m}.ytd`, data: rsc() }], new Map())
+  const swap = (path: string, f: (t: string) => string) => files.map((x) => x.path.endsWith(path) ? { ...x, data: f(typeof x.data === 'string' ? x.data : new TextDecoder().decode(x.data)) } : x)
+  const r1 = validateExport('a.zip', zip(swap('meta/weapons.meta', (t) => t.replace(`<Model>${m}</Model>`, '<Model>w_outro</Model>'))), 'weapon')
+  assert.ok(r1.errors.some((e) => /<Model>w_outro<\/Model> sem stream\/w_outro\.ydr/.test(e)))
+  const r2 = validateExport('a.zip', zip(swap('fxmanifest.lua', (t) => t.replace(/data_file 'WEAPONINFO_FILE'[^\n]*\n?/, ''))), 'weapon')
+  assert.ok(r2.errors.some((e) => /sem data_file 'WEAPONINFO_FILE'/.test(e)))
+  const r3 = validateExport('a.zip', zip(swap('meta/weapons.meta', (t) => t.replace(/<Name>WEAPON_[A-Z0-9_]+<\/Name>/, '<Name>WEAPON_arma-x</Name>'))), 'weapon')
+  assert.ok(r3.errors.some((e) => /nome "WEAPON_arma-x" inválido/.test(e)))
+})
+
+test('carro: txdName sem .ytd e handlingId fora do handling.meta bloqueiam', async () => {
+  const { fxmanifest } = await import('../src/modules/vehicle/armorScript.ts')
+  const fx = fxmanifest([{ name: 'handling.meta', kind: 'HANDLING_FILE' }, { name: 'vehicles.meta', kind: 'VEHICLE_METADATA_FILE' }], false)
+  const veh = (txd: string, hid: string) => `<CVehicleModelInfo__InitDataList><InitDatas><Item><modelName>car</modelName><txdName>${txd}</txdName><handlingId>${hid}</handlingId><gameName>CAR</gameName></Item></InitDatas></CVehicleModelInfo__InitDataList>`
+  const handling = '<CHandlingDataMgr><HandlingData><Item type="CHandlingData"><handlingName>CAR</handlingName><fMass value="1500.000000" /></Item></HandlingData></CHandlingDataMgr>'
+  const pack = (v: string) => zip([{ path: 'c/fxmanifest.lua', data: fx }, { path: 'c/data/handling.meta', data: handling }, { path: 'c/data/vehicles.meta', data: v }, { path: 'c/stream/car.yft', data: rsc() }, { path: 'c/stream/car_hi.yft', data: rsc() }, { path: 'c/stream/car.ytd', data: rsc() }])
+  assert.deepEqual(validateExport('c.zip', pack(veh('car', 'CAR')), 'vehicle').errors, [])
+  assert.ok(validateExport('c.zip', pack(veh('outra', 'CAR')), 'vehicle').errors.some((e) => /<txdName>outra<\/txdName> sem stream\/outra\.ytd/.test(e)))
+  assert.ok(validateExport('c.zip', pack(veh('car', 'NAOEXISTE')), 'vehicle').errors.some((e) => /<handlingId>NAOEXISTE<\/handlingId> não existe/.test(e)))
 })

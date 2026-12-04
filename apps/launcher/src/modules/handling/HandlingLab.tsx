@@ -19,7 +19,7 @@ const cls = (id: ClassId) => CLASSES.find((c) => c.id === id)!
 const CARD = 'rounded-[2px] border border-sand/10 bg-ink-900'
 const MONO_LABEL = 'font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55'
 const ord = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`
-const SAND = '#ECD3B5', WINE = '#800020', DIM = 'rgba(236,211,181,0.35)', FAINT = 'rgba(236,211,181,0.08)'
+const SAND = '#FAFAFA', WINE = '#FAFAFA', DIM = 'rgba(236,211,181,0.35)', FAINT = 'rgba(236,211,181,0.08)'
 
 function xmlFromParams(name: string, p: Params): string {
   const h = new Handling(template(name), name)
@@ -87,7 +87,7 @@ export function HandlingLab() {
     else if (s !== 'vehicle' && s !== 'file') load(xmlFromParams(`VELLUM_${s.toUpperCase()}`, cls(s).base), `VELLUM_${s.toUpperCase()}`, s)
   }
   const setValue = (f: Field, v: number) => {
-    if (!handling) return
+    if (!handling || !Number.isFinite(v)) return // campo vazio/inválido: não grava NaN no handling.meta
     handling.set(f.key, Math.min(f.max, Math.max(f.min, v)), f.int)
     setXml(handling.xml())
   }
@@ -405,8 +405,8 @@ function SpeedChart({ run, refRun, refLabel }: { run: Run; refRun: Run; refLabel
         <Axes xMax={1000} yMax={yMax} xUnit="m" yUnit="km/h" xTicks={[0, 250, 500, 750, 1000]} yTicks={ticksOf(yMax, 4)} />
         <polyline points={line(refRun)} fill="none" stroke="rgba(236,211,181,0.45)" strokeWidth="1.3" />
         <polyline points={line(run)} fill="none" stroke={SAND} strokeWidth="1.8" />
-        {refRun.shifts.filter((s) => s.x <= 1000).map((s, i) => <circle key={`r${i}`} cx={sx(s.x, 1000)} cy={sy(s.v * 3.6, yMax)} r="2" fill="#070707" stroke="rgba(236,211,181,0.45)" />)}
-        {run.shifts.filter((s) => s.x <= 1000).map((s, i) => <circle key={i} cx={sx(s.x, 1000)} cy={sy(s.v * 3.6, yMax)} r="2.4" fill="#070707" stroke={SAND} />)}
+        {refRun.shifts.filter((s) => s.x <= 1000).map((s, i) => <circle key={`r${i}`} cx={sx(s.x, 1000)} cy={sy(s.v * 3.6, yMax)} r="2" fill="#121215" stroke="rgba(236,211,181,0.45)" />)}
+        {run.shifts.filter((s) => s.x <= 1000).map((s, i) => <circle key={i} cx={sx(s.x, 1000)} cy={sy(s.v * 3.6, yMax)} r="2.4" fill="#121215" stroke={SAND} />)}
         <text x={W - PAD.r - 2} y={labB} textAnchor="end" fontSize="8" fill="rgba(236,211,181,0.6)" className="font-mono">{refLabel} {refRun.t1000?.toFixed(2) ?? '—'} s</text>
         <text x={W - PAD.r - 2} y={labA} textAnchor="end" fontSize="8" fontWeight="600" fill={SAND} className="font-mono">Your setup {run.t1000?.toFixed(2) ?? '—'} s</text>
       </svg>
@@ -461,7 +461,7 @@ function DragRace({ run }: { run: Run }) {
         <div className="pointer-events-none absolute inset-x-3 bottom-6 top-2">
           {[250, 500, 750].map((m) => <span key={m} className="absolute inset-y-0 w-px bg-sand/10" style={{ left: `${m / 10}%` }} />)}
           <span className="absolute inset-x-0 top-1/2 border-t border-dashed border-sand/10" />
-          <span className="absolute inset-y-0 right-0 w-1.5 bg-[repeating-linear-gradient(0deg,#ECD3B5_0_4px,#08080B_4px_8px)]" />
+          <span className="absolute inset-y-0 right-0 w-1.5 bg-[repeating-linear-gradient(0deg,#FAFAFA_0_4px,#18181B_4px_8px)]" />
         </div>
         {lane('Your setup', xA, SAND)}
         {lane(oppName, xB, 'rgba(236,211,181,0.45)')}

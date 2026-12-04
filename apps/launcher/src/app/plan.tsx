@@ -33,7 +33,7 @@ export function CostTag({ action }: { action: ExportAction }) {
   const label = costLabel(t, action)
   if (!label) return null
   const blocked = !gate(t, action).ok
-  return <span className={`ml-1 shrink-0 font-mono text-[10px] tabular-nums ${blocked ? 'text-sand underline decoration-wine decoration-2 underline-offset-2' : 'opacity-75'}`}>· {label}</span>
+  return <span className={`ml-1 shrink-0 font-mono text-[10px] tabular-nums ${blocked ? 'text-sand underline decoration-sand/40 decoration-2 underline-offset-2' : 'opacity-75'}`}>· {label}</span>
 }
 
 /** true quando o FREE não pode pagar a ação (o botão fica apagado, mas o clique abre o upgrade). */
@@ -48,9 +48,9 @@ export const isPro = isPaid
 export function Coin() {
   return (
     <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0" aria-hidden="true">
-      <circle cx="8" cy="8" r="7" fill="#800020" stroke="#ECD3B5" strokeWidth="1" />
-      <circle cx="8" cy="8" r="4.6" fill="none" stroke="#ECD3B5" strokeOpacity="0.35" strokeWidth="0.8" />
-      <path d="M5.6 5.2 8 11l2.4-5.8" fill="none" stroke="#ECD3B5" strokeWidth="1.3" strokeLinejoin="round" />
+      <circle cx="8" cy="8" r="7" fill="#FAFAFA" stroke="#FAFAFA" strokeWidth="1" />
+      <circle cx="8" cy="8" r="4.6" fill="none" stroke="#FAFAFA" strokeOpacity="0.35" strokeWidth="0.8" />
+      <path d="M5.6 5.2 8 11l2.4-5.8" fill="none" stroke="#FAFAFA" strokeWidth="1.3" strokeLinejoin="round" />
     </svg>
   )
 }

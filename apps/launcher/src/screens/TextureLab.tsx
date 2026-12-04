@@ -16,7 +16,7 @@ const PRESETS: Array<{ name: string; o: Partial<MaterialOverride> }> = [
   { name: 'Preto fosco', o: { roughness: 0.9, metalness: 0.2, tint: '#202020' } },
   { name: 'Cromado', o: { roughness: 0.05, metalness: 1, tint: '#ffffff' } },
   { name: 'Ouro', o: { roughness: 0.25, metalness: 1, tint: '#d4a017' } },
-  { name: 'Bordô VELLUM', o: { roughness: 0.4, metalness: 0.6, tint: '#800020' } },
+  { name: 'Bordô VELLUM', o: { roughness: 0.4, metalness: 0.6, tint: '#FAFAFA' } },
   { name: 'Neon', o: { emissive: '#ff2d55', emissiveIntensity: 2.5 } },
 ]
 
@@ -158,7 +158,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
               return (
                 <button key={m} type="button" onClick={() => setSelected(m)}
                   className={`flex items-center justify-between truncate rounded-[2px] px-2 py-1 text-left text-[11px] ${selected === m ? 'bg-wine/[0.18] text-sand' : 'text-sand/75 hover:bg-sand/5 hover:text-sand'}`}>
-                  <span className="truncate">{m}</span>{edited ? <span className="text-wine brightness-150">●</span> : null}
+                  <span className="truncate">{m}</span>{edited ? <span className="text-sand">●</span> : null}
                 </button>
               )
             })}

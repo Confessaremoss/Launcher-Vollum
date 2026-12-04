@@ -109,7 +109,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
       title={t.shortcut && !t.soon ? `${t.label} · Ctrl ${t.shortcut}` : t.label}
       aria-current={isActive(t.route) && !t.soon ? "page" : undefined}
       className={`group flex h-[30px] min-w-0 items-center gap-2 whitespace-nowrap text-left text-xs transition-colors ${indent ? 'pl-4 pr-2' : 'px-2.5'} ${
-        isActive(t.route) && !t.soon ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#800020]' : 'text-sand/55 hover:bg-sand/5 hover:text-sand'
+        isActive(t.route) && !t.soon ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FAFAFA]' : 'text-sand/55 hover:bg-sand/5 hover:text-sand'
       } disabled:cursor-default disabled:text-sand/35 disabled:hover:bg-transparent`}
     >
       <Icon name={routeIcon(t.route, t.label)} className="h-3.5 w-3.5" />
@@ -133,7 +133,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
                 {group.map((t) => (
                   <button key={`${t.route}:${t.label}`} type="button" disabled={t.soon} onClick={() => setRoute(t.route)}
                     title={t.soon ? `${t.label} (em breve)` : t.shortcut ? `${t.label} · Ctrl ${t.shortcut}` : t.label} aria-label={t.label}
-                    className={`grid h-[30px] w-11 shrink-0 place-items-center transition-colors ${isActive(t.route) && !t.soon ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#800020]' : 'text-sand/55 hover:text-sand'} disabled:text-sand/[0.15]`}>
+                    className={`grid h-[30px] w-11 shrink-0 place-items-center transition-colors ${isActive(t.route) && !t.soon ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'} disabled:text-sand/[0.15]`}>
                     <Icon name={routeIcon(t.route, t.label)} />
                   </button>
                 ))}

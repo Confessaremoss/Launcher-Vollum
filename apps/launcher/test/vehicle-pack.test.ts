@@ -21,3 +21,16 @@ test('carro: spawn exige modelName igual ao .yft quando há vehicles.meta', () =
   assert.match(spawnProblem({ name: 'outro' }, [{ kind: 'VEHICLE_METADATA_FILE', text: xml }]) ?? '', /não spawna/)
   assert.equal(spawnProblem({ name: 'adder' }, []), null)
 })
+
+test('handling: número sempre com ponto e 6 casas; NaN/Infinity bloqueiam; leitura aceita vírgula', async () => {
+  const { formatMetaNumber, parseMetaNumber } = await import('../src/modules/vehicle/handling.ts')
+  assert.equal(formatMetaNumber(1.5), '1.500000')
+  assert.equal(formatMetaNumber(0.3), '0.300000')
+  assert.equal(formatMetaNumber(2.6, true), '3')
+  assert.throws(() => formatMetaNumber(Number.NaN, false, 'fWeaponDamageMult'), /fWeaponDamageMult: valor inválido/)
+  assert.throws(() => formatMetaNumber(Number.POSITIVE_INFINITY), /valor inválido/)
+  assert.equal(parseMetaNumber('1,5'), 1.5)
+  assert.equal(parseMetaNumber('0.400000'), 0.4)
+  assert.equal(parseMetaNumber(''), null)
+  assert.equal(parseMetaNumber('NaN'), null)
+})

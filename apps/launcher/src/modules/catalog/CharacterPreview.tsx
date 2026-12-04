@@ -229,7 +229,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
         {noBody && onBody && worn.length ? (
           <p className="absolute left-3 top-3 max-w-sm rounded-[2px] border border-sand/20 bg-ink-800/85 px-3 py-2 text-[11px] text-sand/75">Manequim provisório. Carregue a Biblioteca original do GTA V para usar o corpo real.</p>
         ) : null}
-        {texError && worn.length ? <p className="absolute bottom-3 left-3 max-w-md border border-wine-hover bg-ink-900 px-3 py-1.5 text-[11px] text-sand shadow-[inset_2px_0_0_#800020]">Textura não aplicada: {texError}</p> : null}
+        {texError && worn.length ? <p className="absolute bottom-3 left-3 max-w-md border border-wine-hover bg-ink-900 px-3 py-1.5 text-[11px] text-sand shadow-[inset_2px_0_0_#FAFAFA]">Textura não aplicada: {texError}</p> : null}
         {overlay}
       </div>
       <p className="truncate border-t border-sand/10 px-3 py-1 text-[10px] text-sand/35">Arrastar gira · scroll zoom · botão do meio move · Shift + meio sobe/desce</p>

@@ -291,8 +291,10 @@ export function supabaseStore(db: SupabaseClient): StorePort {
       return rows.map((r) => ({ action: r.action, cost: r.cost, balanceAfter: r.balance_after, createdAt: r.created_at }))
     },
     async keyLogin(i) {
+      // Com modo: launcher_key_auth confere registrar/entrar no banco e chama o launcher_key_login.
       const r = check(
-        await db.rpc('launcher_key_login', {
+        await db.rpc(i.mode ? 'launcher_key_auth' : 'launcher_key_login', {
+          ...(i.mode ? { p_mode: i.mode } : {}),
           p_email: i.email,
           p_hash: i.keyHash,
           p_public_key: i.devicePublicKey,

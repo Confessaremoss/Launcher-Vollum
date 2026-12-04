@@ -241,7 +241,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
         <nav className="ml-auto flex h-full shrink-0" role="tablist">
           {TABS.map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={!vehicle} onClick={() => setTab(k)} title={l}
-              className={`whitespace-nowrap px-3 text-xs transition-colors disabled:text-sand/35 ${tab === k ? 'text-sand shadow-[inset_0_-1px_0_#800020]' : 'text-sand/55 hover:text-sand'}`}>
+              className={`whitespace-nowrap px-3 text-xs transition-colors disabled:text-sand/35 ${tab === k ? 'text-sand shadow-[inset_0_-1px_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}>
               {l}
             </button>
           ))}
@@ -274,7 +274,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                 </div>
                 {list.map((n) => (
                   <button key={n} type="button" onClick={() => pickRef.current(n)} onDoubleClick={() => viewer.current?.focus(n)}
-                    className={`flex h-[26px] w-full items-center gap-1.5 pl-6 pr-3 text-left font-mono text-[11px] ${selected === n ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#800020]' : marked.has(n) ? 'text-sand' : hidden.has(n) ? 'text-sand/35 line-through' : 'text-sand/55 hover:text-sand'}`}>
+                    className={`flex h-[26px] w-full items-center gap-1.5 pl-6 pr-3 text-left font-mono text-[11px] ${selected === n ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FAFAFA]' : marked.has(n) ? 'text-sand' : hidden.has(n) ? 'text-sand/35 line-through' : 'text-sand/55 hover:text-sand'}`}>
                     {marked.has(n) ? <span aria-label="marcada para remoção" className="size-1.5 shrink-0 bg-wine" /> : null}
                     <span className="min-w-0 flex-1 truncate" title={n}>{n.split('#')[1] ?? n}</span>
                     <span className="tabular-nums text-sand/35">{parts.find((p) => p.name === n)?.tris ?? 0}△</span>
@@ -423,8 +423,8 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                 <ul className="flex max-h-56 flex-col overflow-y-auto border border-sand/10">
                   {glassRows.map((g) => (
                     <li key={g.child}>
-                      <label className={`flex h-[30px] cursor-pointer items-center gap-2 px-2 ${glassSel.has(g.child) ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#800020]' : 'text-sand/75 hover:bg-sand/5'}`}>
-                        <input type="checkbox" checked={glassSel.has(g.child)} onChange={() => setGlassSel((s) => { const x = new Set(s); if (x.has(g.child)) x.delete(g.child); else x.add(g.child); return x })} className="accent-wine" />
+                      <label className={`flex h-[30px] cursor-pointer items-center gap-2 px-2 ${glassSel.has(g.child) ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FAFAFA]' : 'text-sand/75 hover:bg-sand/5'}`}>
+                        <input type="checkbox" checked={glassSel.has(g.child)} onChange={() => setGlassSel((s) => { const x = new Set(s); if (x.has(g.child)) x.delete(g.child); else x.add(g.child); return x })} className="accent-sand" />
                         <span className={`min-w-0 flex-1 truncate font-mono text-[11px] ${isGlassRow(g.bone) ? 'text-sand' : ''}`} title={`${g.bone} · ${g.bound}`}>{g.bone}</span>
                         <span className="shrink-0 font-mono text-[10px] tabular-nums text-sand/55">{armor.has(g.child) ? `→ ${levelLabel(armor.get(g.child)!)}` : g.materials.join(',') || '—'}</span>
                       </label>

@@ -49,6 +49,9 @@ struct State {
     access: Option<String>,
     session_key: Option<SessionKey>,
     pending_connect: Option<PendingConnect>,
+    /// "Lembrar sessão" desmarcado: o refresh token fica só na memória e some ao fechar o Launcher.
+    ephemeral: bool,
+    refresh_mem: Option<String>,
 }
 
 /// Confere o pacote antes de gravar/cobrar. Só olha entradas sem compressão (é o que o launcher gera).
@@ -140,8 +143,14 @@ impl App {
     async fn apply_tokens(&self, res: &Value, key: SessionKey) -> CmdResult<()> {
         let access = res.get("accessToken").and_then(Value::as_str).ok_or_else(|| ApiError::local("resposta_invalida"))?;
         let refresh = res.get("refreshToken").and_then(Value::as_str).ok_or_else(|| ApiError::local("resposta_invalida"))?;
-        store_refresh(refresh)?;
         let mut st = self.state.lock().await;
+        if st.ephemeral {
+            clear_refresh();
+            st.refresh_mem = Some(refresh.to_string());
+        } else {
+            store_refresh(refresh)?;
+            st.refresh_mem = None;
+        }
         st.access = Some(access.to_string());
         st.session_key = Some(key);
         self.generation.fetch_add(1, Ordering::SeqCst);
@@ -161,7 +170,11 @@ impl App {
                 return Ok(());
             }
         }
-        let refresh = refresh_entry()?.get_password().map_err(|_| ApiError::local("sem_sessao"))?;
+        let mem = self.state.lock().await.refresh_mem.clone();
+        let refresh = match mem {
+            Some(r) => r,
+            None => refresh_entry()?.get_password().map_err(|_| ApiError::local("sem_sessao"))?,
+        };
         let dev = device()?;
         let key = SessionKey::generate();
         let body = json!({
@@ -306,15 +319,21 @@ async fn connect_poll(app: tauri::State<'_, App>) -> CmdResult<String> {
 /// Entrar com E-mail + Key (sem senha). Assinado pela chave do dispositivo: a API prende a key a este PC
 /// e devolve a sessão. A key não fica guardada no PC; só o refresh token (no cofre do Windows).
 #[tauri::command]
-async fn key_login(app: tauri::State<'_, App>, email: String, key: String) -> CmdResult<()> {
+async fn key_login(app: tauri::State<'_, App>, email: String, key: String, mode: Option<String>, remember: Option<bool>) -> CmdResult<()> {
     let email = email.trim().to_lowercase();
     let key = key.trim().to_string();
     if email.len() < 3 || email.len() > 254 || !email.contains('@') || key.len() < 10 || key.len() > 40 {
         return Err(ApiError { status: 400, code: "email_ou_key_invalidos".into(), detail: None });
     }
+    // Registrar (1º acesso) ou Entrar: quem decide se a key pode é o banco; aqui só passa o modo.
+    let mode = match mode.as_deref() {
+        None => None,
+        Some(m @ ("register" | "login")) => Some(m.to_string()),
+        Some(_) => return Err(ApiError { status: 400, code: "modo_invalido".into(), detail: None }),
+    };
     let dev = device()?;
     let session = SessionKey::generate();
-    let body = json!({
+    let mut body = json!({
         "email": email,
         "key": key,
         "deviceName": device_name(),
@@ -322,8 +341,15 @@ async fn key_login(app: tauri::State<'_, App>, email: String, key: String) -> Cm
         "devicePublicKey": dev.public_b64u().map_err(|_| ApiError::local("chave_dispositivo"))?,
         "sessionPublicKey": session.public_b64u(),
     });
+    if let Some(m) = mode {
+        body["mode"] = Value::String(m);
+    }
     let res = app.api.call("POST", "/v1/key/login", Some(&body), Signer::Device(dev.as_ref())).await?;
-    app.state.lock().await.pending_connect = None;
+    {
+        let mut st = app.state.lock().await;
+        st.pending_connect = None;
+        st.ephemeral = !remember.unwrap_or(true);
+    }
     app.apply_tokens(&res, session).await
 }
 
