@@ -223,7 +223,7 @@ export function TattooModule() {
             <ul className="flex flex-col">
               {list.map((t) => (
                 <li key={t.id}>
-                  <button type="button" onClick={() => setSel(t.id)} className={`flex h-10 w-full items-center gap-2 px-1 text-left ${sel === t.id ? 'bg-wine/[0.18] shadow-[inset_2px_0_0_#800020]' : 'hover:bg-sand/5'}`}>
+                  <button type="button" onClick={() => setSel(t.id)} className={`flex h-10 w-full items-center gap-2 px-1 text-left ${sel === t.id ? 'bg-wine/[0.18] shadow-[inset_2px_0_0_#FAFAFA]' : 'hover:bg-sand/5'}`}>
                     <TattooThumb png={t.png} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sand" title={t.file}>{t.label}</span>
@@ -264,7 +264,7 @@ export function TattooModule() {
           <div className={sec}><span>Resource</span></div>
           <div className="flex flex-col gap-1 p-3">
             <input value={resource} onChange={(e) => setResource(e.target.value.toLowerCase())} placeholder="my_tattoos" aria-label="Nome do resource" aria-invalid={!!resource && !validResource(resource)}
-              className={`h-7 rounded-[2px] border bg-ink-800 px-2 font-mono text-sand outline-none placeholder:text-sand/35 ${resource && !validResource(resource) ? 'border-wine-hover shadow-[inset_2px_0_0_#800020]' : 'border-sand/20 focus:border-sand'}`} />
+              className={`h-7 rounded-[2px] border bg-ink-800 px-2 font-mono text-sand outline-none placeholder:text-sand/35 ${resource && !validResource(resource) ? 'border-wine-hover shadow-[inset_2px_0_0_#FAFAFA]' : 'border-sand/20 focus:border-sand'}`} />
             <p className="font-mono text-[10px] text-sand/35">{validResource(resource) ? `a collection será ${collectionOf(resource)}` : 'letras minúsculas, números e _'}</p>
           </div>
 

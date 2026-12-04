@@ -146,7 +146,7 @@ export function TimelinePanel({ project, update, stage, parts, selected, selecte
         <button type="button" onClick={() => setPlaying((p) => !p)} aria-pressed={playing} title="Play/Pause (Espaço)" className={`h-6 w-16 border px-2 ${playing ? 'border-wine bg-wine text-sand' : 'border-sand/10 hover:border-sand/[0.38]'}`}>
           {playing ? 'Pausar' : 'Play'}
         </button>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={tl.loop} onChange={(e) => setTl((t) => ({ ...t, loop: e.target.checked }))} className="size-3 accent-wine" />Loop</label>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={tl.loop} onChange={(e) => setTl((t) => ({ ...t, loop: e.target.checked }))} className="size-3 accent-sand" />Loop</label>
         <span className="mx-1 h-4 w-px bg-sand/15" />
         <label className="flex items-center gap-1">FPS
           <input type="number" min={1} max={120} value={tl.fps} onChange={(e) => setTl((t) => ({ ...t, fps: Math.max(1, Math.min(120, Number(e.target.value) || 30)) }))} className="h-6 w-12 rounded-[2px] border border-sand/20 bg-ink-800 px-1 font-mono text-sand" />

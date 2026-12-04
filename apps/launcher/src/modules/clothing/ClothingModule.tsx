@@ -339,7 +339,7 @@ export function ClothingModule() {
           <StepHeader n={1} right={<span className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">Galeria</span>}>Escolher peça</StepHeader>
           <div className="flex h-8 shrink-0 border-b border-sand/10" role="tablist">
             {([['project', 'Projeto'], ['library', 'Biblioteca GTA V']] as const).map(([k, l]) => (
-              <button key={k} type="button" role="tab" aria-selected={left === k} onClick={() => setLeft(k)} className={`shrink-0 whitespace-nowrap px-3 text-xs transition-colors ${left === k ? 'text-sand shadow-[inset_0_-1px_0_#800020]' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
+              <button key={k} type="button" role="tab" aria-selected={left === k} onClick={() => setLeft(k)} className={`shrink-0 whitespace-nowrap px-3 text-xs transition-colors ${left === k ? 'text-sand shadow-[inset_0_-1px_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
             ))}
           </div>
           {left === 'library' ? (
@@ -452,7 +452,7 @@ export function ClothingModule() {
             <label className="flex flex-col gap-1 text-sand/55">
               Nome do Pack (Prefixo)
               <input value={project.collection} onChange={(e) => update((p) => ({ ...p, collection: e.target.value }))} aria-invalid={!collectionOk}
-                className={`h-7 rounded-[2px] border bg-ink-800 px-2 font-mono text-xs text-sand outline-none ${collectionOk ? 'border-sand/20 focus:border-sand' : 'border-wine-hover shadow-[inset_2px_0_0_#800020]'}`} />
+                className={`h-7 rounded-[2px] border bg-ink-800 px-2 font-mono text-xs text-sand outline-none ${collectionOk ? 'border-sand/20 focus:border-sand' : 'border-wine-hover shadow-[inset_2px_0_0_#FAFAFA]'}`} />
               <span className={`text-[10px] ${collectionOk ? 'text-sand/35' : 'text-sand'}`}>só letras minúsculas e números, começando por letra</span>
             </label>
             <ShieldToggle />

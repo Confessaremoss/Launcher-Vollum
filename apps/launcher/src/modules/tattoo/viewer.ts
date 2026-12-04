@@ -31,7 +31,7 @@ export class TattooViewer {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.domElement.className = 'block h-full w-full'
     host.appendChild(this.renderer.domElement)
-    this.scene.background = new THREE.Color(0x161616)
+    this.scene.background = new THREE.Color(0x18181b)
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x303030, 1.4))
     const key = new THREE.DirectionalLight(0xffffff, 1.4)
     key.position.set(1.5, 2, 3)

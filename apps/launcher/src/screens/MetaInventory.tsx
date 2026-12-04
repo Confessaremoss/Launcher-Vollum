@@ -25,13 +25,13 @@ export function MetaInventory({ onAnimator }: { onAnimator: () => void }) {
           <Title>Meta & Inventory</Title>
           <p className="text-sm text-sand/55">Arquivos gerados da arma aberta no Gun Animator: <span className="font-mono text-sand">{weaponCode(project.weapon.code)}</span> · {project.weapon.displayName}</p>
         </div>
-        <button type="button" onClick={onAnimator} className="text-sm text-sand underline decoration-wine underline-offset-4">Editar no Gun Animator</button>
+        <button type="button" onClick={onAnimator} className="text-sm text-sand underline decoration-sand/40 underline-offset-4">Editar no Gun Animator</button>
       </div>
       <Card className="grid gap-0 p-0 md:grid-cols-[220px_1fr]">
         <nav className="flex flex-col border-b border-sand/10 p-2 md:border-b-0 md:border-r">
           {files.map(([n], i) => (
             <button key={n} type="button" onClick={() => { setActive(i); setCopied(false) }}
-              className={`h-[30px] truncate px-3 text-left font-mono text-xs ${i === active ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#800020]' : 'text-sand/55 hover:text-sand'}`}>
+              className={`h-[30px] truncate px-3 text-left font-mono text-xs ${i === active ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}>
               {n}
             </button>
           ))}

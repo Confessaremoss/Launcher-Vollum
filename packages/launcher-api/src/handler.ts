@@ -115,6 +115,7 @@ const ACTIVATE_ERRORS: Record<string, [number, string]> = {
   used_on_pc: [409, 'key_ja_usada_neste_pc'],
 }
 const KeyLoginBody = z.object({
+  mode: z.enum(['register', 'login']).optional(),
   email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
   key: z.string().min(10).max(40),
   deviceName,
@@ -134,6 +135,8 @@ const KEY_LOGIN_ERRORS: Record<string, [number, string]> = {
   used_on_pc: [409, 'key_ja_usada_neste_pc'],
   banned: [403, 'conta_banida'],
   device_banned: [403, 'dispositivo_banido'],
+  already_linked: [409, 'key_ja_vinculada'],
+  not_linked: [401, 'email_key_nao_vinculados'],
 }
 const REDEEM_ERRORS: Record<string, [number, string]> = {
   expired: [410, 'key_vencida'],
@@ -408,6 +411,7 @@ export async function createLauncherApi(deps: LauncherApiDeps): Promise<Launcher
       const accessToken = randomToken('vla_')
       const refreshToken = randomToken('vlr_')
       const input = {
+        mode: b.mode,
         email: b.email,
         keyHash: await hashToken(key),
         devicePublicKey: b.devicePublicKey,

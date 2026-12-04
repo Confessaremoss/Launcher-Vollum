@@ -517,6 +517,34 @@ test('E-mail + Key: conta nova é criada, key presa ao PC, sessão funciona; out
   assert.equal(ctx.store.sessions.filter((s) => !s.revoked).length, 1)
 })
 
+test('Registrar e Entrar: registrar não reusa key vinculada; entrar exige key já deste e-mail', async () => {
+  const ctx = await setup()
+  const key = 'VLM-ABCD-EFGH-JKLM-NPQR'
+  ctx.store.licenses.push({ id: crypto.randomUUID(), userId: null, keyHash: await sha256Hex('VLMABCDEFGHJKLMNPQR'), productId: 'pro', status: 'available', durationDays: null, deviceId: null, activatedAt: null, expiresAt: null, keyHint: 'NPQR' })
+  const dev = await newKey()
+  const sk = await newKey()
+  const call = (mode: string, email: string) =>
+    ctx.call('/v1/key/login', { device: dev, body: { mode, email, key, deviceName: 'PC', tpm: true, devicePublicKey: dev.pub, sessionPublicKey: sk.pub } })
+  // Entrar antes de registrar: key ainda sem vínculo.
+  let r = await call('login', 'dono@test.dev')
+  assert.deepEqual([r.status, r.json.error], [401, 'email_key_nao_vinculados'])
+  r = await call('register', 'dono@test.dev')
+  assert.equal(r.status, 200)
+  // Mesma key de novo no registrar (mesmo dono ou outro e-mail): já vinculada.
+  r = await call('register', 'outro@test.dev')
+  assert.deepEqual([r.status, r.json.error], [409, 'key_ja_vinculada'])
+  r = await call('register', 'dono@test.dev')
+  assert.deepEqual([r.status, r.json.error], [409, 'key_ja_vinculada'])
+  // Entrar com outro e-mail: recusado; com o dono: entra.
+  r = await call('login', 'outro@test.dev')
+  assert.deepEqual([r.status, r.json.error], [401, 'email_key_nao_vinculados'])
+  r = await call('login', 'dono@test.dev')
+  assert.equal(r.status, 200)
+  // Modo desconhecido: corpo inválido.
+  r = await call('qualquer', 'dono@test.dev')
+  assert.equal(r.status, 400)
+})
+
 test('E-mail + Key: sem assinatura do dispositivo não entra; PC banido também não', async () => {
   const ctx = await setup()
   const dev = await newKey()

@@ -67,7 +67,7 @@ export const api = {
   sessionRestore: () => invoke<boolean>('session_restore'),
   buildInfo: () => invoke<BuildInfo>('build_info'),
   /** Entrar com E-mail + Key: a key fica presa a este PC na primeira entrada. */
-  keyLogin: (email: string, key: string) => invoke<void>('key_login', { email, key }),
+  keyLogin: (email: string, key: string, mode?: 'register' | 'login', remember = true) => invoke<void>('key_login', { email, key, mode, remember }),
   connectStart: () => invoke<ConnectStart>('connect_start'),
   connectPoll: () => invoke<string>('connect_poll'),
   connectReopen: () => invoke<void>('connect_reopen'),

@@ -117,7 +117,7 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
         if (off) return
         g.drawImage(img, 0, 0, w, h)
       }
-      if (show !== 'tex') drawUv(g, uv, w, h, show === 'uv' ? '#ECD3B5' : 'rgba(236,211,181,0.85)', Math.max(1, w / 1024))
+      if (show !== 'tex') drawUv(g, uv, w, h, show === 'uv' ? '#FAFAFA' : 'rgba(236,211,181,0.85)', Math.max(1, w / 1024))
     })()
     return () => { off = true }
   }, [current, uv, show, replacedPng])
@@ -198,7 +198,7 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
             {textures.map((t) => (
               <li key={t.name}>
                 <button type="button" onClick={() => setSlot(t.name)}
-                  className={`flex min-h-[44px] w-full items-center gap-2 px-3 py-1.5 text-left ${slot === t.name ? 'bg-wine/[0.18] shadow-[inset_2px_0_0_#800020]' : 'hover:bg-sand/5'}`}>
+                  className={`flex min-h-[44px] w-full items-center gap-2 px-3 py-1.5 text-left ${slot === t.name ? 'bg-wine/[0.18] shadow-[inset_2px_0_0_#FAFAFA]' : 'hover:bg-sand/5'}`}>
                   <span className="relative h-8 w-8 shrink-0 overflow-hidden border border-sand/10 bg-vp">
                     {thumbs.get(t.name) ? <img src={thumbs.get(t.name)} alt="" className="h-full w-full object-cover" /> : null}
                   </span>

@@ -49,11 +49,11 @@ export function GtaSetup({ onDone }: { onDone: () => void }) {
           <div className="mt-4 flex items-center gap-3 border border-sand/20 bg-ink-800 px-2 py-1.5">
             <span className={`min-w-0 flex-1 truncate font-mono text-xs ${path ? 'text-sand' : 'text-sand/35'}`}>{path || 'Nenhuma pasta selecionada'}</span>
             <button type="button" onClick={() => void choose()} disabled={state === 'checking' || state === 'keys'}
-              className="h-9 shrink-0 rounded-[2px] border border-wine bg-wine px-4 text-xs font-medium text-sand hover:bg-wine-hover disabled:opacity-40">
+              className="h-9 shrink-0 rounded-[2px] border border-sand bg-sand px-4 text-xs font-medium text-ink hover:bg-sand/85 disabled:opacity-40">
               {state === 'checking' ? 'Conferindo…' : state === 'keys' ? 'Lendo o GTA5.exe…' : 'Selecionar pasta'}
             </button>
           </div>
-          {error ? <p role="alert" className="mt-2 border border-wine-hover px-2 py-1 text-xs text-sand shadow-[inset_2px_0_0_#800020]">{error}</p> : null}
+          {error ? <p role="alert" className="mt-2 border border-wine-hover px-2 py-1 text-xs text-sand shadow-[inset_2px_0_0_#FAFAFA]">{error}</p> : null}
         </div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-sand/10 pt-4 text-xs">
           <span className="text-sand/35">Dá para mudar depois na barra de status do Início.</span>

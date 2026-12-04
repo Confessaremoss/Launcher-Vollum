@@ -208,8 +208,10 @@ export class FakeStore implements StorePort {
   async keyLogin(i: KeyLoginInput): Promise<KeyLoginStatus> {
     if (this.deviceBans.has(i.devicePublicKey)) return 'device_banned'
     const l = this.licenses.find((x) => x.keyHash === i.keyHash)
-    if (!l || l.status !== 'available') return 'invalid'
     const u = this.auth?.byEmail(i.email)
+    if (i.mode === 'register' && l?.userId) return 'already_linked'
+    if (i.mode === 'login' && (!l || !u || l.userId !== u.id)) return 'not_linked'
+    if (!l || l.status !== 'available') return 'invalid'
     if (l.userId) { if (!u || u.id !== l.userId) return 'invalid' }
     else {
       if (!u) return 'new_account'

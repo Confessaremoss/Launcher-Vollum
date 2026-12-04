@@ -1,7 +1,7 @@
 // Controles compactos do painel do Gun Animator (estilo do site: preto, bordô e bege).
 import type { CSSProperties, ReactNode } from 'react'
 
-export const SWATCHES = ['#ffffff', '#ECD3B5', '#800020', '#ff2d2d', '#ff8a00', '#ffd400', '#3cff6b', '#00e5ff', '#2f6bff', '#a64dff', '#ff4fd8']
+export const SWATCHES = ['#ffffff', '#FAFAFA', '#FAFAFA', '#ff2d2d', '#ff8a00', '#ffd400', '#3cff6b', '#00e5ff', '#2f6bff', '#a64dff', '#ff4fd8']
 
 export function Section({ title, hint, children, right }: { title: string; hint?: string; children: ReactNode; right?: ReactNode }) {
   return (
@@ -104,7 +104,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
       {options.map(([v, l]) => (
         <button
           key={v} type="button" onClick={() => onChange(v)} aria-pressed={value === v}
-          className={`h-full min-w-7 whitespace-nowrap px-2.5 text-xs transition-colors duration-150 ${value === v ? 'bg-wine/[0.18] text-sand shadow-[inset_0_-1px_0_#800020]' : 'text-sand/55 hover:text-sand'}`}
+          className={`h-full min-w-7 whitespace-nowrap px-2.5 text-xs transition-colors duration-150 ${value === v ? 'bg-wine/[0.18] text-sand shadow-[inset_0_-1px_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}
         >
           {l}
         </button>

@@ -89,7 +89,7 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
             <div className="grid gap-2 sm:grid-cols-2">
               {TOOLS.map((t) => (
                 <button key={t.route} type="button" disabled={t.soon} onClick={() => onOpen(t.route)}
-                  className="group flex min-h-[104px] flex-col gap-1.5 rounded-none border border-sand/10 bg-ink-900 p-3.5 text-left transition-colors duration-150 hover:border-sand/30 hover:shadow-[inset_0_-1px_0_#800020] disabled:cursor-default disabled:opacity-40">
+                  className="group flex min-h-[104px] flex-col gap-1.5 rounded-none border border-sand/10 bg-ink-900 p-3.5 text-left transition-colors duration-150 hover:border-sand/30 hover:shadow-[inset_0_-1px_0_#FAFAFA] disabled:cursor-default disabled:opacity-40">
                   <span className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">
                     <Icon name={routeIcon(t.route)} className="h-3.5 w-3.5 text-sand/55" />
                     <span className="min-w-0 flex-1 truncate">{t.group}</span>
