@@ -30,8 +30,9 @@ begin
   select u.id into uid from auth.users u where lower(u.email) = lower(trim(p_email));
   select * into l from public.licenses where key_hash = p_hash;
   if found and uid is not null then
-    mine := case when l.max_uses = 1 then l.user_id = uid
-                 else exists (select 1 from public.licenses x where x.parent_id = l.id and x.user_id = uid) end;
+    -- coalesce: key sem dono dá NULL na comparação, e "not NULL" deixaria entrar sem registrar.
+    mine := coalesce(case when l.max_uses = 1 then l.user_id = uid
+                          else exists (select 1 from public.licenses x where x.parent_id = l.id and x.user_id = uid) end, false);
   end if;
 
   if p_mode = 'register' and found and ((l.max_uses = 1 and l.user_id is not null) or mine) then
