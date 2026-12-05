@@ -54,7 +54,7 @@ function DeviceRow({ device, onChange, onSessionLost }: { device: Device; onChan
         <span className="flex min-w-0 items-center gap-2">
           {editing ? (
             <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} aria-label="Nome do dispositivo" autoFocus
-              className="h-7 min-w-0 flex-1 rounded-[2px] border border-sand/20 bg-ink-800 px-2 font-mono text-xs text-sand outline-none focus:border-sand" />
+              className="h-7 min-w-0 flex-1 vl-cut-sm border border-sand/20 bg-ink-800 px-2 font-mono text-xs text-sand outline-none focus:border-sand" />
           ) : (
             <span className={`truncate font-mono ${device.revoked ? '' : 'text-sand'}`} title={device.name}>{device.name}</span>
           )}

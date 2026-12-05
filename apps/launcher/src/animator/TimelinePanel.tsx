@@ -149,15 +149,15 @@ export function TimelinePanel({ project, update, stage, parts, selected, selecte
         <label className="flex items-center gap-1"><input type="checkbox" checked={tl.loop} onChange={(e) => setTl((t) => ({ ...t, loop: e.target.checked }))} className="size-3 accent-sand" />Loop</label>
         <span className="mx-1 h-4 w-px bg-sand/15" />
         <label className="flex items-center gap-1">FPS
-          <input type="number" min={1} max={120} value={tl.fps} onChange={(e) => setTl((t) => ({ ...t, fps: Math.max(1, Math.min(120, Number(e.target.value) || 30)) }))} className="h-6 w-12 rounded-[2px] border border-sand/20 bg-ink-800 px-1 font-mono text-sand" />
+          <input type="number" min={1} max={120} value={tl.fps} onChange={(e) => setTl((t) => ({ ...t, fps: Math.max(1, Math.min(120, Number(e.target.value) || 30)) }))} className="h-6 w-12 vl-cut-sm border border-sand/20 bg-ink-800 px-1 font-mono text-sand" />
         </label>
         <label className="flex items-center gap-1">Quadros
-          <input type="number" min={1} max={3600} value={tl.frames} onChange={(e) => setTl((t) => ({ ...t, frames: Math.max(1, Math.min(3600, Number(e.target.value) || 90)) }))} className="h-6 w-14 rounded-[2px] border border-sand/20 bg-ink-800 px-1 font-mono text-sand" />
+          <input type="number" min={1} max={3600} value={tl.frames} onChange={(e) => setTl((t) => ({ ...t, frames: Math.max(1, Math.min(3600, Number(e.target.value) || 90)) }))} className="h-6 w-14 vl-cut-sm border border-sand/20 bg-ink-800 px-1 font-mono text-sand" />
         </label>
         <span className="font-mono text-sand">{String(at).padStart(4, '0')}</span>
         <span className="font-mono text-sand/35">{(frame / tl.fps).toFixed(2)}s</span>
         <span className="ml-auto flex items-center gap-1.5">
-          <select value={current} onChange={(e) => setTarget(e.target.value)} aria-label="Objeto da trilha" className="h-6 max-w-48 rounded-[2px] border border-sand/20 bg-ink-800 px-1 font-mono text-[11px] text-sand">
+          <select value={current} onChange={(e) => setTarget(e.target.value)} aria-label="Objeto da trilha" className="h-6 max-w-48 vl-cut-sm border border-sand/20 bg-ink-800 px-1 font-mono text-[11px] text-sand">
             {targets.length === 0 ? <option value="">abra uma arma</option> : null}
             {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>

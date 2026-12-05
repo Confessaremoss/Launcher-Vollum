@@ -184,7 +184,7 @@ export function TattooModule() {
       <header className="flex h-11 shrink-0 items-center gap-3 border-b border-sand/10 px-3">
         <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-sand">Criador de Tatuagens</span>
         <span className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">VELLUM ped decoration studio</span>
-        <span className="inline-flex h-4 shrink-0 items-center rounded-[2px] border border-wine px-1.5 font-mono text-[10px] text-sand">PED</span>
+        <span className="inline-flex h-4 shrink-0 items-center vl-cut-sm border border-wine px-1.5 font-mono text-[10px] text-sand">PED</span>
       </header>
       {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
       <div className="flex min-h-0 flex-1">
@@ -193,7 +193,7 @@ export function TattooModule() {
             <div className={`${segGroup} max-[1440px]:hidden`} role="group" aria-label="Zona">
               {ZONES.map(([z, l]) => <button key={z} type="button" aria-pressed={zone === z} onClick={() => { setZone(z); viewer.current?.view(ZONE_VIEW[z]) }} className={segItem(zone === z)}>{l}</button>)}
             </div>
-            <select value={zone} onChange={(e) => { const z = e.target.value as Zone; setZone(z); viewer.current?.view(ZONE_VIEW[z]) }} aria-label="Zona" className="h-7 shrink-0 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-sand min-[1441px]:hidden">
+            <select value={zone} onChange={(e) => { const z = e.target.value as Zone; setZone(z); viewer.current?.view(ZONE_VIEW[z]) }} aria-label="Zona" className="h-7 shrink-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-sand min-[1441px]:hidden">
               {ZONES.map(([z, l]) => <option key={z} value={z}>{l}</option>)}
             </select>
             <span className="min-w-0 flex-1" />
@@ -214,7 +214,7 @@ export function TattooModule() {
           <div className={sec}><span>Tattoo images</span><span className="tabular-nums">{list.length}/{MAX}</span></div>
           <div className="flex flex-col gap-2 p-3">
             <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void add(e.dataTransfer.files) }}
-              className="flex cursor-pointer flex-col items-center gap-1 rounded-[2px] border border-dashed border-sand/20 px-3 py-4 text-center text-sand/55 hover:border-sand/[0.38]">
+              className="flex cursor-pointer flex-col items-center gap-1 vl-cut-sm border border-dashed border-sand/20 px-3 py-4 text-center text-sand/55 hover:border-sand/[0.38]">
               <Icon name="upload" className="h-4 w-4" />
               <span>Solte ou escolha .png (transparente), .webp ou .jpg</span>
               <span className="font-mono text-[10px] text-sand/35">até {MAX_PX}px · vira potência de 2</span>
@@ -223,7 +223,7 @@ export function TattooModule() {
             <ul className="flex flex-col">
               {list.map((t) => (
                 <li key={t.id}>
-                  <button type="button" onClick={() => setSel(t.id)} className={`flex h-10 w-full items-center gap-2 px-1 text-left ${sel === t.id ? 'bg-wine/[0.18] shadow-[inset_2px_0_0_#FAFAFA]' : 'hover:bg-sand/5'}`}>
+                  <button type="button" onClick={() => setSel(t.id)} className={`flex h-10 w-full items-center gap-2 px-1 text-left ${sel === t.id ? 'bg-wine/[0.18] shadow-[inset_2px_0_0_#FFFFFF]' : 'hover:bg-sand/5'}`}>
                     <TattooThumb png={t.png} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sand" title={t.file}>{t.label}</span>
@@ -239,7 +239,7 @@ export function TattooModule() {
           {current ? (
             <div className="flex flex-col gap-1 p-3">
               <label className="grid h-7 grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">Nome</span>
-                <input value={current.label} onChange={(e) => set({ label: e.target.value })} className="h-7 min-w-0 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-sand outline-none focus:border-sand" /></label>
+                <input value={current.label} onChange={(e) => set({ label: e.target.value })} className="h-7 min-w-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-sand outline-none focus:border-sand" /></label>
               <Slider label="Posição X" value={current.x} min={-0.2} max={0.2} step={0.005} onChange={(x) => set({ x })} unit=" m" />
               <Slider label="Posição Y" value={current.y} min={-0.2} max={0.2} step={0.005} onChange={(y) => set({ y })} unit=" m" />
               <Slider label="Tamanho" value={current.size} min={0.03} max={0.6} step={0.005} onChange={(size) => set({ size })} unit=" m" />
@@ -251,11 +251,11 @@ export function TattooModule() {
                   <button type="button" aria-pressed={current.flipV} onClick={() => set({ flipV: !current.flipV })} className={segItem(current.flipV)}>V</button>
                 </div></div>
               <label className="grid h-7 grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">Zona</span>
-                <select value={current.zone} onChange={(e) => set({ zone: e.target.value as Zone })} className="h-7 min-w-0 rounded-[2px] border border-sand/20 bg-ink-800 px-2 font-mono text-[11px] text-sand">
+                <select value={current.zone} onChange={(e) => set({ zone: e.target.value as Zone })} className="h-7 min-w-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 font-mono text-[11px] text-sand">
                   {ZONES.map(([z]) => <option key={z} value={z}>{z}</option>)}
                 </select></label>
               <label className="grid h-7 grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">Preço (config)</span>
-                <input type="number" min={0} value={current.price} onChange={(e) => set({ price: Math.max(0, Number(e.target.value) || 0) })} className="h-7 min-w-0 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-right font-mono tabular-nums text-sand outline-none focus:border-sand" /></label>
+                <input type="number" min={0} value={current.price} onChange={(e) => set({ price: Math.max(0, Number(e.target.value) || 0) })} className="h-7 min-w-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-right font-mono tabular-nums text-sand outline-none focus:border-sand" /></label>
               <p className="text-[11px] text-sand/35">{current.hit ? `Gênero ${current.gender === 'male' ? 'masculino' : 'feminino'} · clique no corpo de novo para mover.` : 'Clique no corpo para posicionar.'}</p>
               <button type="button" className={btn()} onClick={() => { viewer.current?.remove(current.id); setList((l) => l.filter((t) => t.id !== current.id)); setSel(null) }}>Remover</button>
             </div>
@@ -264,7 +264,7 @@ export function TattooModule() {
           <div className={sec}><span>Resource</span></div>
           <div className="flex flex-col gap-1 p-3">
             <input value={resource} onChange={(e) => setResource(e.target.value.toLowerCase())} placeholder="my_tattoos" aria-label="Nome do resource" aria-invalid={!!resource && !validResource(resource)}
-              className={`h-7 rounded-[2px] border bg-ink-800 px-2 font-mono text-sand outline-none placeholder:text-sand/35 ${resource && !validResource(resource) ? 'border-wine-hover shadow-[inset_2px_0_0_#FAFAFA]' : 'border-sand/20 focus:border-sand'}`} />
+              className={`h-7 vl-cut-sm border bg-ink-800 px-2 font-mono text-sand outline-none placeholder:text-sand/35 ${resource && !validResource(resource) ? 'border-wine-hover shadow-[inset_2px_0_0_#FFFFFF]' : 'border-sand/20 focus:border-sand'}`} />
             <p className="font-mono text-[10px] text-sand/35">{validResource(resource) ? `a collection será ${collectionOf(resource)}` : 'letras minúsculas, números e _'}</p>
           </div>
 

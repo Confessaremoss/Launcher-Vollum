@@ -171,14 +171,14 @@ export function AssetExplorerModule() {
             footer={(
               <div className="flex flex-col gap-1.5 border-t border-sand/10 p-2">
                 <p className="flex h-6 items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">
-                  <span className="shrink-0">Personagem</span><span className="truncate normal-case tracking-normal text-sand/35"><kbd className="mr-1 inline-flex h-4 items-center rounded-[2px] border border-sand/20 px-1 font-mono text-[10px] text-sand/75">Ctrl</kbd>+ clique para combinar peças</span>
+                  <span className="shrink-0">Personagem</span><span className="truncate normal-case tracking-normal text-sand/35"><kbd className="mr-1 inline-flex h-4 items-center vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/75">Ctrl</kbd>+ clique para combinar peças</span>
                 </p>
                 {worn.length ? (
                   <ul className="flex flex-wrap gap-1">
                     {worn.map((w) => (
                       <li key={w.item.ydd.path}>
                         <button type="button" onClick={() => setWorn((x) => x.filter((y) => y !== w))} title="Tirar do personagem"
-                          className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-800 px-1.5 text-[11px] text-sand/75 hover:border-sand/[0.38] hover:text-sand">
+                          className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-800 px-1.5 text-[11px] text-sand/75 hover:border-sand/[0.38] hover:text-sand">
                           {SLOT_LABEL[w.item.slot as Slot]} <span className="font-mono tabular-nums">#{pad3(w.item.drawable)}</span> <span aria-hidden="true" className="text-sand/35">×</span>
                         </button>
                       </li>
@@ -215,14 +215,14 @@ export function AssetExplorerModule() {
                     <div className="flex flex-wrap gap-1">
                       {current.item.ytds.map((t, i) => (
                         <button key={t.path} type="button" title={t.name} aria-pressed={current.tex === i} onClick={() => void chooseVariation(i)}
-                          className={`h-7 w-7 shrink-0 rounded-[2px] border font-mono text-xs uppercase transition-colors ${current.tex === i ? 'border-wine bg-wine text-sand' : 'border-sand/20 text-sand/75 hover:border-sand/[0.38] hover:text-sand'}`}>
+                          className={`h-7 w-7 shrink-0 vl-cut-sm border font-mono text-xs uppercase transition-colors ${current.tex === i ? 'border-wine bg-wine text-sand' : 'border-sand/20 text-sand/75 hover:border-sand/[0.38] hover:text-sand'}`}>
                           {String.fromCharCode(65 + i)}
                         </button>
                       ))}
                     </div>
                   ) : <p className="text-sand/35">Sem .ytd para esta peça.</p>}
                   {texList[diffuseIndex(texList)] ? (
-                    <div className="flex min-w-0 items-center gap-2 rounded-[2px] border border-sand/10 bg-ink-800 p-2">
+                    <div className="flex min-w-0 items-center gap-2 vl-cut-sm border border-sand/10 bg-ink-800 p-2">
                       <span aria-hidden="true" className="h-7 w-7 shrink-0 border border-sand/10 bg-vp" />
                       <div className="flex min-w-0 flex-col">
                         <span className="text-[10px] text-sand/55">Textura ativa · {String.fromCharCode(65 + current.tex)}</span>

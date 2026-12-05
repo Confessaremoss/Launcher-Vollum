@@ -170,14 +170,14 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
           popover Estúdio; Print à direita. Até 1440px o rótulo do passo some. */}
       <div className="flex h-9 shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap border-b border-sand/10 bg-ink-800 px-2 text-xs text-sand/55">
         <span className="hidden shrink-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55 min-[1441px]:inline-flex">
-          <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[2px] bg-wine font-mono text-[10px] font-medium text-sand">2</span>Ver no personagem
+          <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center vl-cut-sm bg-wine font-mono text-[10px] font-medium text-sand">2</span>Ver no personagem
         </span>
         <div className={segGroup} role="group" aria-label="Modo">
           <button type="button" aria-pressed={onBody} onClick={() => setOnBody(true)} className={segItem(onBody)}>No Personagem</button>
           <button type="button" aria-pressed={!onBody} onClick={() => setOnBody(false)} className={segItem(!onBody)}>Peça Isolada</button>
         </div>
         <button type="button" role="switch" aria-checked={spin} onClick={() => setSpin((s) => !s)} title="Girar (Espaço)" className="inline-flex h-7 shrink-0 items-center gap-1.5 px-1 text-xs text-sand/75 hover:text-sand">
-          <span aria-hidden="true" className={`relative h-3 w-6 rounded-[2px] border ${spin ? 'border-wine bg-wine' : 'border-sand/20 bg-ink-900'}`}><span className={`absolute top-[1px] h-2 w-2 bg-sand transition-[left] duration-150 ${spin ? 'left-[13px]' : 'left-[1px]'}`} /></span>
+          <span aria-hidden="true" className={`relative h-3 w-6 vl-cut-sm border ${spin ? 'border-wine bg-wine' : 'border-sand/20 bg-ink-900'}`}><span className={`absolute top-[1px] h-2 w-2 bg-sand transition-[left] duration-150 ${spin ? 'left-[13px]' : 'left-[1px]'}`} /></span>
           Girar
         </button>
         <div className={segGroup} role="group" aria-label="Câmera">
@@ -197,10 +197,10 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
               <input type="range" min={0.3} max={2.5} step={0.05} value={light} onChange={(e) => setLight(Number(e.target.value))} aria-label="Iluminação" className="vl-range" style={{ '--p': `${((light - 0.3) / 2.2) * 100}%` } as unknown as CSSProperties} />
             </label>
             <label className="grid grid-cols-[72px_1fr] items-center gap-2" title="Cor do personagem (cabeça, tronco, braços, mãos, pernas e pés)">Cor
-              <input type="color" value={mannequin} onChange={(e) => setMannequin(e.target.value)} className="h-6 w-8 cursor-pointer rounded-[2px] border border-sand/20 bg-ink-800" />
+              <input type="color" value={mannequin} onChange={(e) => setMannequin(e.target.value)} className="h-6 w-8 cursor-pointer vl-cut-sm border border-sand/20 bg-ink-800" />
             </label>
             <label className="grid grid-cols-[72px_1fr] items-center gap-2" title="Cor de fundo">Fundo
-              <input type="color" value={bg} onChange={(e) => setBg(e.target.value)} className="h-6 w-8 cursor-pointer rounded-[2px] border border-sand/20 bg-ink-800" />
+              <input type="color" value={bg} onChange={(e) => setBg(e.target.value)} className="h-6 w-8 cursor-pointer vl-cut-sm border border-sand/20 bg-ink-800" />
             </label>
             <div className="grid grid-cols-[72px_1fr] items-center gap-2">Manequim
               <span className="flex min-w-0 items-center gap-1">
@@ -212,7 +212,7 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
               </span>
             </div>
             <label className="grid grid-cols-[72px_1fr] items-center gap-2" title="Torso/braços (uppr) do personagem">Braços
-              <select value={arms} onChange={(e) => setArms(e.target.value as Arms)} disabled={!onBody} className="h-7 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-xs text-sand disabled:opacity-40">
+              <select value={arms} onChange={(e) => setArms(e.target.value as Arms)} disabled={!onBody} className="h-7 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-xs text-sand disabled:opacity-40">
                 {(Object.keys(ARMS_LABEL) as Arms[]).map((a) => <option key={a} value={a}>{a === 'auto' && armsUsed ? `Auto (${ARMS_LABEL[armsUsed]})` : ARMS_LABEL[a]}</option>)}
               </select>
             </label>
@@ -225,11 +225,11 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
       <div className="relative flex min-h-0 flex-1">
         <div ref={host} className="relative min-w-0 flex-1 bg-vp" />
         {!worn.length ? <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-sand/35">Clique numa peça para vestir · Ctrl + clique para combinar</p> : null}
-        {loading ? <span className="absolute right-3 top-3 rounded-[2px] border border-sand/20 bg-ink-800/80 px-2 py-1 text-[11px] text-sand/75">carregando…</span> : null}
+        {loading ? <span className="absolute right-3 top-3 vl-cut-sm border border-sand/20 bg-ink-800/80 px-2 py-1 text-[11px] text-sand/75">carregando…</span> : null}
         {noBody && onBody && worn.length ? (
-          <p className="absolute left-3 top-3 max-w-sm rounded-[2px] border border-sand/20 bg-ink-800/85 px-3 py-2 text-[11px] text-sand/75">Manequim provisório. Carregue a Biblioteca original do GTA V para usar o corpo real.</p>
+          <p className="absolute left-3 top-3 max-w-sm vl-cut-sm border border-sand/20 bg-ink-800/85 px-3 py-2 text-[11px] text-sand/75">Manequim provisório. Carregue a Biblioteca original do GTA V para usar o corpo real.</p>
         ) : null}
-        {texError && worn.length ? <p className="absolute bottom-3 left-3 max-w-md border border-wine-hover bg-ink-900 px-3 py-1.5 text-[11px] text-sand shadow-[inset_2px_0_0_#FAFAFA]">Textura não aplicada: {texError}</p> : null}
+        {texError && worn.length ? <p className="absolute bottom-3 left-3 max-w-md border border-wine-hover bg-ink-900 px-3 py-1.5 text-[11px] text-sand shadow-[inset_2px_0_0_#FFFFFF]">Textura não aplicada: {texError}</p> : null}
         {overlay}
       </div>
       <p className="truncate border-t border-sand/10 px-3 py-1 text-[10px] text-sand/35">Arrastar gira · scroll zoom · botão do meio move · Shift + meio sobe/desce</p>

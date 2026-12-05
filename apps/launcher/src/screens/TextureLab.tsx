@@ -16,7 +16,7 @@ const PRESETS: Array<{ name: string; o: Partial<MaterialOverride> }> = [
   { name: 'Preto fosco', o: { roughness: 0.9, metalness: 0.2, tint: '#202020' } },
   { name: 'Cromado', o: { roughness: 0.05, metalness: 1, tint: '#ffffff' } },
   { name: 'Ouro', o: { roughness: 0.25, metalness: 1, tint: '#d4a017' } },
-  { name: 'Bordô VELLUM', o: { roughness: 0.4, metalness: 0.6, tint: '#FAFAFA' } },
+  { name: 'Bordô VELLUM', o: { roughness: 0.4, metalness: 0.6, tint: '#FFFFFF' } },
   { name: 'Neon', o: { emissive: '#ff2d55', emissiveIntensity: 2.5 } },
 ]
 
@@ -89,7 +89,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
   const overrides = project.materials ?? []
   const ytdFile = ytdName ?? modelName(project.weapon.code)
   const texName = (ov: MaterialOverride) => ov.textureName ?? suggestTexName(ov.material)
-  const field = 'h-7 w-full min-w-0 rounded-[2px] border bg-ink-800 px-2 font-mono text-[11px] tabular-nums text-sand outline-none focus:border-sand'
+  const field = 'h-7 w-full min-w-0 vl-cut-sm border bg-ink-800 px-2 font-mono text-[11px] tabular-nums text-sand outline-none focus:border-sand'
   const current = selected ? overrides.find((o) => o.material === selected) : undefined
   const o = current ?? (selected ? newMaterialOverride(selected) : null)
   const set = (patch: Partial<MaterialOverride>) => {
@@ -157,7 +157,7 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
               const edited = overrides.some((x) => x.material === m)
               return (
                 <button key={m} type="button" onClick={() => setSelected(m)}
-                  className={`flex items-center justify-between truncate rounded-[2px] px-2 py-1 text-left text-[11px] ${selected === m ? 'bg-wine/[0.18] text-sand' : 'text-sand/75 hover:bg-sand/5 hover:text-sand'}`}>
+                  className={`flex items-center justify-between truncate vl-cut-sm px-2 py-1 text-left text-[11px] ${selected === m ? 'bg-wine/[0.18] text-sand' : 'text-sand/75 hover:bg-sand/5 hover:text-sand'}`}>
                   <span className="truncate">{m}</span>{edited ? <span className="text-sand">●</span> : null}
                 </button>
               )
@@ -173,14 +173,14 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
           <div ref={host} className="absolute inset-0" />
           {!model ? (
             <div className="absolute inset-0 grid place-items-center">
-              <div className="flex flex-col items-center gap-2 rounded-[2px] border border-dashed border-sand/20 bg-ink-900 px-6 py-5 text-center">
+              <div className="flex flex-col items-center gap-2 vl-cut-sm border border-dashed border-sand/20 bg-ink-900 px-6 py-5 text-center">
                 <p className="text-base font-semibold text-sand">Nenhuma arma aberta</p>
                 <p className="max-w-xs text-sm text-sand/55">O Lab usa a mesma arma aberta no Gun Animator.</p>
                 <SmallButton tone="primary" onClick={onAnimator}>Ir para o Gun Animator</SmallButton>
               </div>
             </div>
           ) : null}
-          {msg ? <div role="status" className="absolute inset-x-3 bottom-3 rounded-[2px] border border-wine bg-ink-900 px-3 py-2 text-sm text-sand">{msg} <button type="button" className="ml-2 text-sand/55 underline" onClick={() => setMsg(null)}>fechar</button></div> : null}
+          {msg ? <div role="status" className="absolute inset-x-3 bottom-3 vl-cut-sm border border-wine bg-ink-900 px-3 py-2 text-sm text-sand">{msg} <button type="button" className="ml-2 text-sand/55 underline" onClick={() => setMsg(null)}>fechar</button></div> : null}
         </div>
         <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-ink-900">
           {o && selected ? (
@@ -191,9 +191,9 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
                 </div>
               </Section>
               <Section title="Textura" hint="PNG, JPG ou WEBP. Para .dds, converta antes (o navegador não lê .dds).">
-                {o.map ? <img src={o.map} alt="" className="h-28 w-full rounded-[2px] border border-sand/10 object-contain" /> : <p className="text-xs text-sand/35">Usando a textura original do modelo.</p>}
+                {o.map ? <img src={o.map} alt="" className="h-28 w-full vl-cut-sm border border-sand/10 object-contain" /> : <p className="text-xs text-sand/35">Usando a textura original do modelo.</p>}
                 <div className="flex gap-2">
-                  <label className="cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
+                  <label className="cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
                     {o.map ? 'Trocar imagem' : 'Escolher imagem'}
                     <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => {
                       const f = e.target.files?.[0]

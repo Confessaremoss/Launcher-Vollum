@@ -89,11 +89,11 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
             <div className="grid gap-2 sm:grid-cols-2">
               {TOOLS.map((t) => (
                 <button key={t.route} type="button" disabled={t.soon} onClick={() => onOpen(t.route)}
-                  className="group flex min-h-[104px] flex-col gap-1.5 rounded-none border border-sand/10 bg-ink-900 p-3.5 text-left transition-colors duration-150 hover:border-sand/30 hover:shadow-[inset_0_-1px_0_#FAFAFA] disabled:cursor-default disabled:opacity-40">
+                  className="group flex min-h-[104px] flex-col gap-1.5 rounded-none border border-sand/10 bg-ink-900 p-3.5 text-left transition-colors duration-150 hover:border-sand/30 hover:shadow-[inset_0_-1px_0_#FFFFFF] disabled:cursor-default disabled:opacity-40">
                   <span className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">
                     <Icon name={routeIcon(t.route)} className="h-3.5 w-3.5 text-sand/55" />
                     <span className="min-w-0 flex-1 truncate">{t.group}</span>
-                    {t.keys ? <kbd className="inline-flex h-4 shrink-0 items-center whitespace-nowrap rounded-[2px] border border-sand/20 px-1.5 font-mono text-[10px] normal-case tracking-wide text-sand/75">{t.keys}</kbd> : null}
+                    {t.keys ? <kbd className="inline-flex h-4 shrink-0 items-center whitespace-nowrap vl-cut-sm border border-sand/20 px-1.5 font-mono text-[10px] normal-case tracking-wide text-sand/75">{t.keys}</kbd> : null}
                   </span>
                   <span className="mt-1 text-sm font-semibold text-sand">{t.name}</span>
                   <span className="text-xs leading-relaxed text-sand/55">{t.text}</span>
@@ -132,7 +132,7 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
                 <p className="py-4 text-xs text-sand/35">Nenhum projeto ainda. Salve um projeto no Gun Animator ou no Cloth Studio e ele aparece aqui.</p>
               ) : recent.map((r) => (
                 <div key={r.id} className="group flex min-h-[44px] items-center gap-3 border-b border-sand/10 py-1.5 last:border-0">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[2px] border border-sand/10 bg-ink-900 text-sand/55">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center vl-cut-sm border border-sand/10 bg-ink-900 text-sand/55">
                     <Icon name={r.tool === 'animator' ? 'animator' : 'clothing'} className="h-3.5 w-3.5" />
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col">
@@ -157,7 +157,7 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
                   {editingGta ? (
                     <form onSubmit={(e) => { e.preventDefault(); saveGta(new FormData(e.currentTarget).get('gta')?.toString() ?? '') }} className="flex items-center gap-1">
                       <input name="gta" defaultValue={gta} autoFocus placeholder="Cole o caminho da pasta do GTA V" aria-label="Pasta do GTA V"
-                        className="h-6 min-w-0 flex-1 rounded-[2px] border border-sand/20 bg-ink-800 px-1.5 font-mono text-[11px] text-sand outline-none focus:border-sand" />
+                        className="h-6 min-w-0 flex-1 vl-cut-sm border border-sand/20 bg-ink-800 px-1.5 font-mono text-[11px] text-sand outline-none focus:border-sand" />
                       <button type="button" onClick={() => setEditingGta(false)} className="text-[11px] text-sand/35 hover:text-sand">cancelar</button>
                     </form>
                   ) : (

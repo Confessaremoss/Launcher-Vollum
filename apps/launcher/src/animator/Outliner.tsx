@@ -41,14 +41,14 @@ export function Outliner({ model, bones, parts, animated, attachments, selectedP
       {head('parts', 'Peças', parts.length)}
       {open.parts && parts.map((m) => (
         <button key={m} type="button" onClick={() => onSelectPart(m)}
-          className={`${row} w-full pl-7 text-left ${selectedPart === m && !selectedAttach ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FAFAFA]' : 'text-sand/75 hover:bg-sand/5 hover:text-sand'}`}>
+          className={`${row} w-full pl-7 text-left ${selectedPart === m && !selectedAttach ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FFFFFF]' : 'text-sand/75 hover:bg-sand/5 hover:text-sand'}`}>
           <span className="min-w-0 flex-1 truncate" title={m}>{m}</span>
           {animated?.has(m) ? <span aria-label="animada" className="mr-1.5 size-1.5 shrink-0 bg-wine" /> : null}
         </button>
       ))}
       {head('attach', 'Anexos', attachments.length)}
       {open.attach && attachments.map((a) => (
-        <div key={a.id} className={`${row} group pl-7 ${selectedAttach === a.id ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FAFAFA]' : 'text-sand/75 hover:bg-sand/5'}`}>
+        <div key={a.id} className={`${row} group pl-7 ${selectedAttach === a.id ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FFFFFF]' : 'text-sand/75 hover:bg-sand/5'}`}>
           {renaming === a.id ? (
             <input autoFocus defaultValue={a.name} aria-label="Novo nome"
               onBlur={(e) => { onRename(a.id, e.target.value.trim() || a.name); setRenaming(null) }}
@@ -61,7 +61,7 @@ export function Outliner({ model, bones, parts, animated, attachments, selectedP
             </button>
           )}
           <select value={a.bone} onChange={(e) => onBone(a.id, e.target.value)} aria-label={`Osso de ${a.name}`} title="Vincular ao osso"
-            className="h-5 w-20 rounded-[2px] border border-sand/20 bg-ink-800 text-[10px] text-sand/75">
+            className="h-5 w-20 vl-cut-sm border border-sand/20 bg-ink-800 text-[10px] text-sand/75">
             {GTA_BONES.map((b) => <option key={b} value={b}>{b}</option>)}
           </select>
           <button type="button" onClick={() => onToggleHidden(a.id)} aria-pressed={!hidden.has(a.id)} title={hidden.has(a.id) ? 'Mostrar' : 'Ocultar'}

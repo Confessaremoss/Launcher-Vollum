@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type InputHTMLAttributes } from 'react'
+import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { api } from '../api'
 import { errorMessage } from '../messages'
 import { StudioBackdrop, VellumLogo, Wordmark } from '../ui'
@@ -54,6 +54,8 @@ export function Login({ onDone, email: initialEmail = '' }: { onDone: () => void
   const [shake, setShake] = useState(0)
   const [ok, setOk] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [showKey, setShowKey] = useState(false)
+  const [lost, setLost] = useState(false)
   const emailOk = EMAIL.test(email.trim())
   const keyOk = KEY_FORMAT.test(key.trim())
   const valid = emailOk && keyOk
@@ -91,9 +93,9 @@ export function Login({ onDone, email: initialEmail = '' }: { onDone: () => void
           <Wordmark size="lg" sub="FiveM 3D & Asset Suite" />
         </div>
 
-        <div key={shake} className={`flex flex-col gap-5 rounded-[2px] border border-line bg-ink-900 p-6 ${shake ? 'vl-shake' : ''}`}>
-          <div role="tablist" aria-label="Acesso" className="relative grid h-8 grid-cols-2 rounded-[2px] border border-line bg-ink-800 p-0.5">
-            <span aria-hidden="true" className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-[2px] bg-sand transition-transform duration-200 ease-[cubic-bezier(0.2,0.7,0.2,1)] ${mode === 'login' ? 'translate-x-full' : ''}`} />
+        <div key={shake} className={`vl-cut-lg flex flex-col gap-5 border border-line bg-ink-800 p-6 ${shake ? 'vl-shake' : ''}`}>
+          <div role="tablist" aria-label="Acesso" className="vl-cut-sm relative grid h-8 grid-cols-2 border border-line bg-ink-900 p-0.5">
+            <span aria-hidden="true" className={`vl-cut-sm absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] bg-sand transition-transform duration-200 ease-[cubic-bezier(0.2,0.7,0.2,1)] ${mode === 'login' ? 'translate-x-full' : ''}`} />
             {(['register', 'login'] as const).map((m) => (
               <button key={m} type="button" role="tab" aria-selected={mode === m} disabled={busy} onClick={() => switchMode(m)}
                 className={`relative z-10 text-xs font-medium transition-colors duration-200 ${mode === m ? 'text-ink' : 'text-mute hover:text-sand'}`}>
@@ -110,23 +112,33 @@ export function Login({ onDone, email: initialEmail = '' }: { onDone: () => void
           <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
             <Input label="E-mail" type="email" autoComplete="email" value={email} onChange={setEmail} placeholder="voce@email.com" maxLength={254}
               invalid={email.length > 0 && !emailOk} disabled={busy} />
-            <Input label="Key" value={key} onChange={(v) => setKey(formatKey(v))} placeholder="VLM-XXXX-XXXX-XXXX-XXXX" autoComplete="off" spellCheck={false} mono
-              invalid={key.length > 0 && !keyOk} disabled={busy} />
+            <Input label="Key" type={showKey ? 'text' : 'password'} value={key} onChange={(v) => setKey(formatKey(v))} placeholder="VLM-XXXX-XXXX-XXXX-XXXX" autoComplete="off" spellCheck={false} mono
+              invalid={key.length > 0 && !keyOk} disabled={busy}
+              action={<button type="button" onClick={() => setShowKey((v) => !v)} aria-pressed={showKey} className="vl-cut-sm h-9 shrink-0 border border-line bg-ink-900 px-2.5 text-[11px] text-mute transition-colors hover:border-mute hover:text-sand">{showKey ? 'Ocultar' : 'Mostrar'}</button>} />
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-mute hover:text-sand">
-              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} disabled={busy} className="size-3.5 accent-sand" />
-              Lembrar sessão neste PC
-            </label>
+            <div className="flex items-center justify-between gap-3">
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-mute hover:text-sand">
+                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} disabled={busy} className="size-3.5 accent-sand" />
+                Lembrar sessão neste PC
+              </label>
+              <button type="button" onClick={() => setLost((v) => !v)} aria-expanded={lost} className="text-[11px] text-mute underline-offset-2 hover:text-sand hover:underline">Perdi minha key</button>
+            </div>
+            {lost ? (
+              <div className="vl-pop vl-cut-sm border border-line bg-ink-900 px-2.5 py-2 text-[11px] leading-snug text-mute">
+                <p>Por segurança a key não fica guardada em texto em lugar nenhum: nem o VELLUM consegue mostrá-la de novo.</p>
+                <p className="mt-1">Key grátis: o <span className="font-mono text-sand">/key</span> no Discord mostra quando você pegou (1 por conta). Key comprada: veja a compra em Licenças no site. Sem a key, fale com o suporte no Discord para o admin resetar.</p>
+              </div>
+            ) : null}
 
             {mode === 'register' ? (
               <p className="text-[11px] leading-snug text-mute">Na primeira entrada a key fica presa a este PC e a este e-mail. Uma key grátis por conta do Discord.</p>
             ) : null}
 
-            {error ? <p role="alert" className="vl-pop rounded-[2px] border border-mute bg-ink-800 px-2.5 py-1.5 text-xs text-sand">{error}</p> : null}
-            {ok ? <p role="status" className="vl-pop rounded-[2px] border border-sand/60 bg-ink-800 px-2.5 py-1.5 text-xs text-sand">✓ {mode === 'register' ? 'Key vinculada. Entrando…' : 'Tudo certo. Entrando…'}</p> : null}
+            {error ? <p role="alert" className="vl-pop vl-cut-sm border border-mute bg-ink-800 px-2.5 py-1.5 text-xs text-sand">{error}</p> : null}
+            {ok ? <p role="status" className="vl-pop vl-cut-sm border border-sand/60 bg-ink-800 px-2.5 py-1.5 text-xs text-sand">✓ {mode === 'register' ? 'Key vinculada. Entrando…' : 'Tudo certo. Entrando…'}</p> : null}
 
             <button type="submit" disabled={!valid || busy}
-              className="relative h-9 w-full overflow-hidden rounded-[2px] border border-sand bg-sand text-xs font-medium text-ink transition-[background-color,opacity,transform] duration-150 hover:bg-sand/85 disabled:opacity-40">
+              className="vl-cut-sm relative h-9 w-full overflow-hidden border border-sand bg-sand text-xs font-medium text-ink transition-[background-color,opacity,transform] duration-150 hover:bg-sand/85 disabled:opacity-40">
               {busy && !ok ? <span aria-hidden="true" className="vl-progress absolute inset-y-0 left-0 w-1/3 bg-ink/10" /> : null}
               <span className="relative">{busy ? (ok ? 'Entrando…' : copy.busy) : copy.action}</span>
             </button>
@@ -139,14 +151,17 @@ export function Login({ onDone, email: initialEmail = '' }: { onDone: () => void
   )
 }
 
-function Input({ label, value, onChange, invalid, mono, ...props }: {
-  label: string; value: string; onChange: (v: string) => void; invalid?: boolean; mono?: boolean
+function Input({ label, value, onChange, invalid, mono, action, ...props }: {
+  label: string; value: string; onChange: (v: string) => void; invalid?: boolean; mono?: boolean; action?: ReactNode
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'>) {
   return (
     <label className="flex flex-col gap-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-mute">
       {label}
+      <span className="flex gap-1.5 normal-case tracking-normal">
       <input {...props} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={invalid || undefined}
-        className={`h-9 rounded-[2px] border bg-ink-800 px-2.5 text-sm normal-case tracking-normal text-sand outline-none transition-colors duration-150 placeholder:text-sand/30 focus:border-sand disabled:opacity-60 ${mono ? 'font-mono tabular-nums' : ''} ${invalid ? 'border-mute' : 'border-line hover:border-mute/60'}`} />
+        className={`vl-cut-sm h-9 min-w-0 flex-1 border bg-ink-900 px-2.5 text-sm normal-case tracking-normal text-sand outline-none transition-colors duration-150 placeholder:text-sand/30 focus:border-sand disabled:opacity-60 ${mono ? 'font-mono tabular-nums' : ''} ${invalid ? 'border-mute' : 'border-line hover:border-mute/60'}`} />
+      {action}
+      </span>
     </label>
   )
 }

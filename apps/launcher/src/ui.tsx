@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react
 import { btn } from './app/buttons'
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`relative rounded-none border border-sand/10 bg-ink-900 p-3.5 ${className}`}>{children}</section>
+  return <section className={`vl-cut relative border border-line bg-ink-800 p-3.5 ${className}`}>{children}</section>
 }
 
 export function Title({ children }: { children: ReactNode }) {
@@ -33,7 +33,7 @@ export function SectionHeader({ children, right }: { children: ReactNode; right?
 /** Bloco com cabeçalho de seção: bg-ink-900, borda 1px, sem raio. */
 export function Panel({ title, right, accent, className = '', children }: { title: ReactNode; right?: ReactNode; accent?: boolean; className?: string; children: ReactNode }) {
   return (
-    <section className={`rounded-none border border-sand/10 bg-ink-900 ${accent ? 'border-l-2 border-l-wine' : ''} ${className}`}>
+    <section className={`vl-cut border border-line bg-ink-800 ${accent ? 'border-l-2 border-l-sand' : ''} ${className}`}>
       <SectionHeader right={right}>{title}</SectionHeader>
       {children}
     </section>
@@ -44,7 +44,7 @@ export function Panel({ title, right, accent, className = '', children }: { titl
 export function StepHeader({ n, children, right }: { n: number; children: ReactNode; right?: ReactNode }) {
   return (
     <div className="flex h-7 shrink-0 items-center gap-2 border-b border-sand/10 px-3">
-      <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[2px] bg-wine font-mono text-[10px] font-medium text-sand">{n}</span>
+      <span className="vl-cut-sm inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center border border-line bg-ink-800 font-mono text-[10px] font-medium text-sand">{n}</span>
       <span className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{children}</span>
       {right ? <span className="ml-auto shrink-0">{right}</span> : null}
     </div>
@@ -57,7 +57,7 @@ export function Field({ label, ...props }: { label: string } & InputHTMLAttribut
       {label}
       <input
         {...props}
-        className="h-7 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-sm normal-case tracking-normal text-sand placeholder:text-sand/35 outline-none focus:border-sand"
+        className="vl-cut-sm h-7 border border-line bg-ink-800 px-2 text-sm normal-case tracking-normal text-sand placeholder:text-sand/35 outline-none transition-colors focus:border-sand"
       />
     </label>
   )
@@ -67,15 +67,15 @@ export function Button({ variant = 'primary', size = 'md', className = '', ...pr
   return <button {...props} className={`${btn(variant === 'ghost' ? 'secondary' : variant, size)} ${className}`} />
 }
 
-/** Erro: borda #A1A1AA + filete bordô de 2px, texto bege. */
+/** Erro: borda cinza + filete branco de 2px. */
 export function ErrorText({ children }: { children?: ReactNode }) {
   if (!children) return null
-  return <p role="alert" className="border border-wine-hover px-2 py-1 text-xs text-sand shadow-[inset_2px_0_0_#FAFAFA]">{children}</p>
+  return <p role="alert" className="vl-pop border border-wine-hover px-2 py-1 text-xs text-sand shadow-[inset_2px_0_0_#FFFFFF]">{children}</p>
 }
 
 export function Badge({ children, tone = 'wine' }: { children: ReactNode; tone?: 'wine' | 'muted' | 'beige' }) {
   const look = tone === 'wine' ? 'border-wine bg-wine text-sand' : tone === 'beige' ? 'border-wine text-sand' : 'border-sand/20 text-sand/75'
-  return <span className={`inline-flex h-4 shrink-0 items-center whitespace-nowrap rounded-[2px] border px-1.5 font-mono text-[10px] uppercase tracking-wide ${look}`}>{children}</span>
+  return <span className={`vl-cut-sm inline-flex h-4 shrink-0 items-center whitespace-nowrap border px-1.5 font-mono text-[10px] uppercase tracking-wide ${look}`}>{children}</span>
 }
 
 /** Logo original do VELLUM (só nas telas de entrada). */
@@ -100,7 +100,7 @@ export function Wordmark({ size = 'sm', sub }: { size?: 'sm' | 'lg'; sub?: strin
 export function StudioBackdrop() {
   return (
     <>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.05] [background-image:linear-gradient(#FAFAFA_1px,transparent_1px),linear-gradient(90deg,#FAFAFA_1px,transparent_1px)] [background-size:64px_64px]" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.05] [background-image:linear-gradient(#FFFFFF_1px,transparent_1px),linear-gradient(90deg,#FFFFFF_1px,transparent_1px)] [background-size:64px_64px]" />
     </>
   )
 }

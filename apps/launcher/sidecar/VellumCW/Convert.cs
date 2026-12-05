@@ -106,6 +106,34 @@ public static class Convert
         return ps.Select(p => (p.Data as TextureBase)?.Name).Where(n => !string.IsNullOrEmpty(n)).Select(n => n.ToLowerInvariant()).Distinct().ToArray();
     }
 
+    /// Parâmetro do shader → textura, pelo nome real do parâmetro (DiffuseSampler, DiffuseSampler2 = livery
+    /// no UV1, BumpSampler, SpecSampler...). Nome desconhecido sai como param_<hash>.
+    static Dictionary<string, string> ShaderSamplers(DrawableGeometry g)
+    {
+        var map = new Dictionary<string, string>();
+        var pl = g?.Shader?.ParametersList;
+        var ps = pl?.Parameters;
+        if (ps == null) return map;
+        for (int i = 0; i < ps.Length; i++)
+        {
+            var name = (ps[i]?.Data as TextureBase)?.Name;
+            if (string.IsNullOrEmpty(name)) continue;
+            uint h = pl.Hashes != null && i < pl.Hashes.Length ? (uint)pl.Hashes[i] : 0;
+            var key = Enum.IsDefined(typeof(ShaderParamNames), h) ? ((ShaderParamNames)h).ToString() : $"param_{h:x8}";
+            map[key] = name.ToLowerInvariant();
+        }
+        return map;
+    }
+
+    /// Balde de desenho do shader: 0 opaco, 1 alfa, 2 decal, 3 cutout (recorte). O 3D usa para o alfa.
+    static string ShaderBucket(DrawableGeometry g) => (g?.Shader?.RenderBucket ?? 0) switch
+    {
+        1 => "alpha",
+        2 => "decal",
+        3 => "cutout",
+        _ => "opaque",
+    };
+
     /// .yft → .glb: uma malha por geometria do LOD High, no espaço do carro, com nome do osso
     /// (roda, vidro, porta...) e as texturas do shader nos extras.
     public static object Vehicle(string file, string outFile)
@@ -146,7 +174,7 @@ public static class Convert
                     gi++;
                     if (g == null) continue;
                     var tex = ShaderTextures(g);
-                    if (glb.AddGeometry(g, $"{prefix}{bone}#{mi}.{gi}", new { bone, textures = tex }, xf)) meshes++;
+                    if (glb.AddGeometry(g, $"{prefix}{bone}#{mi}.{gi}", new { bone, textures = tex, samplers = ShaderSamplers(g), bucket = ShaderBucket(g) }, xf)) meshes++;
                 }
             }
         }
@@ -156,20 +184,34 @@ public static class Convert
         return new { ok = true, file = outFile, meshes, bones = bonesTotal };
     }
 
-    /// Texturas do .ytd ou, se o arquivo for .ydd/.ydr, as embutidas no ShaderGroup.TextureDictionary.
+    /// Texturas do .ytd ou as embutidas (.ydd, .yft com o drawable principal e os extras, .ydr).
+    /// Entrada nula ou com tamanho 0 é ignorada sozinha; antes, uma só derrubava o dicionário inteiro.
     static Texture[] TexturesOf(byte[] data)
     {
-        // Tenta cada tipo: .ytd, depois as texturas embutidas de .ydd, .yft e .ydr.
-        var tries = new Func<Texture[]>[]
+        static IEnumerable<Texture> Dict(DrawableBase d) => d?.ShaderGroup?.TextureDictionary?.Textures?.data_items ?? Array.Empty<Texture>();
+        var tries = new Func<IEnumerable<Texture>>[]
         {
             () => LoadRes<YtdFile>(data)?.TextureDict?.Textures?.data_items,
-            () => LoadRes<YddFile>(data)?.Dict?.Values?.SelectMany(d => d?.ShaderGroup?.TextureDictionary?.Textures?.data_items ?? Array.Empty<Texture>()).ToArray(),
-            () => LoadRes<YftFile>(data)?.Fragment?.Drawable?.ShaderGroup?.TextureDictionary?.Textures?.data_items,
-            () => LoadRes<YdrFile>(data)?.Drawable?.ShaderGroup?.TextureDictionary?.Textures?.data_items,
+            () => LoadRes<YddFile>(data)?.Dict?.Values?.SelectMany(d => Dict(d)),
+            () =>
+            {
+                var f = LoadRes<YftFile>(data)?.Fragment;
+                if (f == null) return null;
+                var all = Dict(f.Drawable).AsEnumerable();
+                foreach (var d in f.DrawableArray?.data_items ?? Array.Empty<FragDrawable>()) all = all.Concat(Dict(d));
+                return all.Concat(Dict(f.DrawableCloth));
+            },
+            () => Dict(LoadRes<YdrFile>(data)?.Drawable),
         };
         foreach (var t in tries)
         {
-            try { var r = t(); if (r != null && r.Length > 0 && r.All(x => x != null && x.Width > 0)) return r; } catch { }
+            try
+            {
+                var r = t()?.Where(x => x != null && x.Width > 0 && !string.IsNullOrEmpty(x.Name))
+                    .GroupBy(x => x.Name.ToLowerInvariant()).Select(g => g.First()).ToArray();
+                if (r != null && r.Length > 0) return r;
+            }
+            catch { }
         }
         return Array.Empty<Texture>();
     }
