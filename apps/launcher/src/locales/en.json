@@ -933,5 +933,14 @@
  "Configure a pasta do GTA V na barra de status do Início: a mira e a posição da arma na mão vêm da arma base do seu jogo.": "Set the GTA V folder in the Home status bar: the weapon's aim and position in the hand come from the base weapon in your game.",
  "Prévia no osso do personagem do jogo (pose de bind): posição em metros nos eixos do osso, rotação na ordem 2, igual ao script.": "Preview on the game character's bone (bind pose): position in meters on the bone axes, rotation order 2, same as the script.",
  "Prévia aproximada (manequim sem esqueleto). Configure a pasta do GTA V e escaneie o catálogo para ver no osso real.": "Approximate preview (mannequin without skeleton). Set the GTA V folder and scan the catalog to see it on the real bone.",
- "Carro spawna sempre (modelName/txdName/handlingId/stream conferidos, ponto decimal); arma com textura nova de verdade, mira da arma base e objeto 3D girando como na prévia; pelúcia no osso real com ordem de rotação 2.": "Car always spawns (modelName/txdName/handlingId/stream checked, decimal point); weapon with the new texture for real, aim from the base weapon and 3D object spinning like the preview; plush on the real bone with rotation order 2."
+ "Carro spawna sempre (modelName/txdName/handlingId/stream conferidos, ponto decimal); arma com textura nova de verdade, mira da arma base e objeto 3D girando como na prévia; pelúcia no osso real com ordem de rotação 2.": "Car always spawns (modelName/txdName/handlingId/stream checked, decimal point); weapon with the new texture for real, aim from the base weapon and 3D object spinning like the preview; plush on the real bone with rotation order 2.",
+ "o modelo usa a textura": "the model uses the texture",
+ "e o .ytd de mesmo nome não veio junto.": "and the .ytd with the same name was not included.",
+ "o material": "material",
+ "usa a textura": "uses the texture",
+ "e ela não veio junto (envie o .png/.jpg/.webp com o modelo; .tga/.dds: converta antes).": "and it was not included (send the .png/.jpg/.webp with the model; .tga/.dds: convert first).",
+ "nenhuma textura para gerar o .ytd": "no texture to build the .ytd",
+ "Peças animadas precisam do .ydr da arma nos arquivos do export (a peça sai dele).": "Animated parts need the weapon's .ydr in the export files (the part is cut from it).",
+ "abra a arma no editor antes de exportar (o pivô vem da prévia).": "open the weapon in the editor before exporting (the pivot comes from the preview).",
+ "Pelúcia: textura de FBX/glTF/OBJ entra no .ytd (antes saía cor lisa de 1 KB). Carro blindado: o .yft só troca o material do vidro, sem regravar. Arma: textura nova também no +hi, peças animadas se movem no jogo e rastro suave.": "Plush: FBX/glTF/OBJ textures go into the .ytd (before it was a 1 KB flat color). Armored car: the .yft only swaps the glass material, no rewrite. Weapon: new texture also in +hi, animated parts move in game and smooth trail."
 }

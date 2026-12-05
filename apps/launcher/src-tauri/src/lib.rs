@@ -841,6 +841,37 @@ async fn cw_obj_ydr(app: tauri::AppHandle, state: tauri::State<'_, App>, request
     .await
 }
 
+/// Partes animadas da arma: x-meshes = "malha_1,malha_3"; x-keep = "1" (só elas, .ydr da parte) ou "0" (arma sem elas).
+#[tauri::command]
+async fn cw_ydr_parts(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<tauri::ipc::Response> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+    let meshes: Vec<String> = header("x-meshes").split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+    let valid = !meshes.is_empty() && meshes.len() <= 64 && meshes.iter().all(|m| m.len() <= 16 && m.starts_with("malha_") && m[6..].bytes().all(|b| b.is_ascii_digit()) && m.len() > 6);
+    if !valid {
+        return Err(ApiError::detail("rage_invalido", "malhas inválidas".into()));
+    }
+    if bytes.len() < 16 || bytes.len() > 200 * 1024 * 1024 {
+        return Err(ApiError::local("rage_invalido"));
+    }
+    let keep = header("x-keep") == "1";
+    let bytes = bytes.to_vec();
+    let cache = catalog_cache(&app)?;
+    blocking(move || {
+        let dir = cache.join("ydrparts");
+        std::fs::create_dir_all(&dir).map_err(|_| ApiError::local("explorer_pasta"))?;
+        let key = cw::digest(&[bytes.as_slice(), meshes.join(",").as_bytes(), &[keep as u8][..]].concat());
+        let src = dir.join(format!("{key}.ydr"));
+        std::fs::write(&src, &bytes).map_err(|_| ApiError::local("explorer_pasta"))?;
+        let out = dir.join(format!("{key}_out.ydr"));
+        cw::request(serde_json::json!({ "cmd": "ydrparts", "file": src, "out": out, "meshes": meshes, "keep": keep }), &|_| {})?;
+        std::fs::read(&out).map(tauri::ipc::Response::new).map_err(|_| ApiError::local("explorer_arquivo"))
+    })
+    .await
+}
+
 /// Ossos do .ydr da arma (pré-voo do export: gun_root e os ossos dos anexos).
 #[tauri::command]
 async fn cw_ydr_bones(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<Value> {
@@ -1028,6 +1059,7 @@ pub fn run() {
             cw_obj_ydr,
             cw_ydr_bones,
             cw_weapon_info,
+            cw_ydr_parts,
             thumb_get,
             open_workspace,
             thumb_put,

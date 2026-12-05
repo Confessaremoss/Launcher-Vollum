@@ -2,7 +2,8 @@
 // Malha skinned sai na pose de bind (o esqueleto não vai para o prop: o .ydr de pelúcia é estático).
 import * as THREE from 'three'
 
-export type SceneMaterial = { name: string; texture: string | null; image: CanvasImageSource | null; color: [number, number, number] }
+/** ref = nome do arquivo da textura que o material pede (FBX/glTF com imagem externa); null = sem mapa. */
+export type SceneMaterial = { name: string; texture: string | null; image: CanvasImageSource | null; ref: string | null; color: [number, number, number] }
 
 /** Nomes únicos e estáveis para as malhas (a lista, o clique e o .obj usam o mesmo nome). */
 export function nameMeshes(root: THREE.Object3D): THREE.Mesh[] {
@@ -24,10 +25,25 @@ export function nameMeshes(root: THREE.Object3D): THREE.Mesh[] {
 function materialOf(mesh: THREE.Mesh, mat: THREE.Material, index: number): SceneMaterial {
   const fromGame = (mesh.userData?.textures as string[] | undefined)?.find(Boolean) ?? null
   const std = mat as THREE.MeshStandardMaterial
-  const img = (std.map?.image as CanvasImageSource | undefined) ?? null
+  const raw = (std.map?.image as CanvasImageSource | undefined) ?? null
   const name = (fromGame ?? (mat.name || `mat_${index}`)).replace(/\s+/g, '_')
   const c = std.color ?? new THREE.Color(1, 1, 1)
-  return { name, texture: fromGame, image: img, color: [c.r, c.g, c.b] }
+  return { name, texture: fromGame, image: imageReady(raw) ? raw : null, ref: std.map ? mapFile(std.map) : null, color: [c.r, c.g, c.b] }
+}
+
+/** Imagem já decodificada (FBX/glTF com arquivo externo deixa um <img> vazio: largura 0, vira cor lisa 8×8). */
+export function imageReady(img: CanvasImageSource | null): boolean {
+  if (!img) return false
+  if (typeof HTMLImageElement !== 'undefined' && img instanceof HTMLImageElement) return img.complete && img.naturalWidth > 0
+  return Number((img as { width?: number }).width) > 0
+}
+
+/** Nome do arquivo de imagem que o mapa pede (src do <img>, nome da textura ou userData do FBX). */
+function mapFile(t: THREE.Texture): string {
+  const src = typeof HTMLImageElement !== 'undefined' && t.image instanceof HTMLImageElement ? t.image.getAttribute('src') ?? '' : ''
+  const raw = [src, t.name, (t.userData as { fileName?: string } | undefined)?.fileName ?? ''].find((x) => x && !/^(blob|data):/.test(x)) ?? t.name ?? ''
+  const last = raw.split(/[?#]/)[0]!.split(/[\\/]/).pop() ?? ''
+  try { return decodeURIComponent(last).toLowerCase() } catch { return last.toLowerCase() }
 }
 
 /**

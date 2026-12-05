@@ -55,6 +55,7 @@ public static class Program
                     "ytyp" => Ytyp.Build(req),
                     "ydrbones" => Ytyp.Bones((string)req["file"]),
                     "objydr" => ObjYdr.Build(req),
+                    "ydrparts" => Parts.Split(req),
                     "weaponinfo" => Gta.WeaponInfo((string)req["gta"], (string)req["name"]),
                     _ => new { ok = false, error = "comando desconhecido: " + cmd },
                 };

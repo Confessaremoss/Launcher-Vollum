@@ -790,6 +790,13 @@ export class Stage {
     return bb.applyMatrix4(toModel)
   }
 
+  /** Pivô (espaço do modelo, Y para cima) de cada peça com movimento: o export gira a peça no jogo em volta dele. */
+  partPivots(): Record<string, [number, number, number]> {
+    const out: Record<string, [number, number, number]> = {}
+    for (const part of this.project?.parts ?? []) if (part.motions.length) out[part.mesh] = this.pivotPoint(part).toArray() as [number, number, number]
+    return out
+  }
+
   private pivotPoint(part: PartConfig): THREE.Vector3 {
     if (part.pivotPreset === 'custom') return new THREE.Vector3(...part.pivot)
     const box = this.partBox(part.mesh)

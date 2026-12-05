@@ -19,6 +19,12 @@ import { characterRig } from '../clothing/body'
 
 const slug = (s: string) => s.toLowerCase().replace(/\.[^.]+$/, '').replace(/[^a-z0-9_]+/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 63)
 const base = (n: string) => n.split(/[\\/]/).pop()!.toLowerCase()
+/** Imagem enviada junto pelo nome (sem extensão também: FBX costuma citar .tga e o usuário manda .png). */
+function findImage(images: ReadonlyMap<string, Uint8Array>, ref: string): Uint8Array | null {
+  const want = base(ref)
+  const stem = want.replace(/\.[^.]+$/, '')
+  return images.get(want) ?? [...images.entries()].find(([k]) => k.replace(/\.[^.]+$/, '') === stem)?.[1] ?? null
+}
 
 /** Estúdio de pelúcias (PRO): importa, seleciona malhas, encaixa/pendura no manequim e exporta o pack com script. */
 export function PlushPackScreen() {
@@ -144,7 +150,7 @@ export function PlushPackScreen() {
           const big = !box.isEmpty() && Math.max(...box.getSize(new THREE.Vector3()).toArray()) > 5
           if (big) r.warnings.push(`${b}: ${tr('maior que 5 m; escala ajustada para 0,01 (FBX costuma vir em centímetros)')}`)
           const ydr = /\.ydr$/i.test(b) ? f.data : undefined
-          put({ name: n, label: b.replace(/\.[^.]+$/, ''), obj: { text: '', mtl: '', images: new Map(), skip: [], scale: big ? 0.01 : 1, scene, sceneKind: kind }, ydr, attach: defaultAttach() })
+          put({ name: n, label: b.replace(/\.[^.]+$/, ''), obj: { text: '', mtl: '', images, skip: [], scale: big ? 0.01 : 1, scene, sceneKind: kind }, ydr, attach: defaultAttach() })
           if (kind === 'game' && !files.some((x) => base(x.name) === b.replace(/\.(ydd|ydr)$/, '.ytd'))) r.warnings.push(`${b}: ${tr('sem o .ytd de mesmo nome, as texturas saem na cor lisa')}`)
         }
       }
@@ -170,9 +176,13 @@ export function PlushPackScreen() {
       const keep = o.sceneKind === 'game' && !!i.ytd
       for (const m of r.materials) {
         if (keep && m.texture) { textures[m.name] = m.texture; continue }
+        // Fail-closed: material pede textura e ela não foi lida → antes saía cor lisa 8×8 (o .ytd de 1 KB).
+        if (o.sceneKind === 'game' && m.texture) throw new Error(`${i.name}: ${tr('o modelo usa a textura')} "${m.texture}" ${tr('e o .ytd de mesmo nome não veio junto.')}`)
+        const file = !m.image && m.ref ? findImage(o.images, m.ref) : null
+        if (!m.image && m.ref && !file) throw new Error(`${i.name}: ${tr('o material')} "${m.name}" ${tr('usa a textura')} "${m.ref}" ${tr('e ela não veio junto (envie o .png/.jpg/.webp com o modelo; .tga/.dds: converta antes).')}`)
         const t = textureName(i.name, m.name, r.materials.length === 1)
         textures[m.name] = t
-        if (!pngs.some((p) => p.name === t)) pngs.push({ name: t, png: await toPng(m.image, m.color) })
+        if (!pngs.some((p) => p.name === t)) pngs.push({ name: t, png: await toPng(m.image ?? file, m.color) })
       }
       ytd = keep && !pngs.length ? i.ytd : undefined
     } else {
@@ -183,10 +193,13 @@ export function PlushPackScreen() {
         textures[m] = t
         if (pngs.some((p) => p.name === t)) continue
         const mm = lib.get(m)
+        if (mm?.map && !o.images.get(mm.map)) throw new Error(`${i.name}: ${tr('o material')} "${m}" ${tr('usa a textura')} "${mm.map}" ${tr('e ela não veio junto (envie o .png/.jpg/.webp com o modelo; .tga/.dds: converta antes).')}`)
         pngs.push({ name: t, png: await toPng(mm?.map ? o.images.get(mm.map) ?? null : null, mm?.kd ?? [0.85, 0.8, 0.75]) })
       }
     }
     if (pngs.length) ytd = await api.buildYtd(pngs)
+    // O .ytyp aponta o dicionário <nome>; sem .ytd o jogo desenha o modelo sem textura.
+    if (!ytd) throw new Error(`${i.name}: ${tr('nenhuma textura para gerar o .ytd')}`)
     const ydr = await api.cw.objYdr(text, i.name, { textures, skip: o.scene ? [] : o.skip, yUp: true, scale: o.scale, pivot: o.pivot ?? undefined })
     return { ...i, ydr, ytd, obj: undefined }
   }
