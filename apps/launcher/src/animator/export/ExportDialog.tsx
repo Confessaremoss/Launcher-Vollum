@@ -4,7 +4,7 @@ import type { PartInfo } from '../../core/viewport/Stage'
 import type { PartRef } from '../../api'
 import * as THREE from 'three'
 import { api, canExport } from '../../api'
-import { errorMessage } from '../../messages'
+import { errorMessage, UserError } from '../../messages'
 import { SmallButton } from '../controls'
 import { pictureCanvas } from '../pictures'
 import { attachmentFiles, effectModels } from '../store'
@@ -44,6 +44,11 @@ async function texturesOf(p: Project): Promise<Map<string, Uint8Array>> {
   return out
 }
 
+/** Etapa do export com nome: o erro diz arquivo e etapa (antes vinha só a exceção do leitor, sem contexto). */
+async function step<T>(what: string, f: () => Promise<T>): Promise<T> {
+  try { return await f() } catch (e) { throw new UserError(`${what}: ${errorMessage(e)}`) }
+}
+
 /** Texturas novas no .ytd da arma: troca no .ytd enviado (mesmo nome) ou gera um .ytd só com elas. */
 async function applyTextures(m: string, streams: StreamFile[], textures: Map<string, Uint8Array>): Promise<string | null> {
   if (!textures.size) return null
@@ -62,13 +67,13 @@ async function applyTextures(m: string, streams: StreamFile[], textures: Map<str
   const found = new Set<string>()
   const names: string[] = []
   for (const { x, i } of dicts) {
-    const have = await api.cw.textures(x.data)
+    const have = await step(`${tr('ler as texturas de')} ${x.name}`, () => api.cw.textures(x.data))
     names.push(...have.map((t) => t.name))
     let ytd = x.data
     for (const [name, png] of textures) {
       const t = have.find((h) => h.name.toLowerCase() === name)
       if (!t) continue
-      ytd = await api.cw.ytdReplace(ytd, t.name, await rgbaOf(png, t.width, t.height))
+      ytd = await step(`${tr('trocar a textura')} ${t.name} ${tr('em')} ${x.name}`, async () => api.cw.ytdReplace(ytd, t.name, await rgbaOf(png, t.width, t.height)))
       found.add(name)
     }
     streams[i] = { name: x.name, data: ytd }
@@ -98,9 +103,9 @@ async function animatedParts(project: Project, m: string, streams: StreamFile[],
     const info = pivots[part.mesh]
     if (!info) return { parts, error: `${tr('Peça')} "${part.mesh}": ${tr('abra a arma no editor antes de exportar (o pivô vem da prévia).')}` }
     k++
-    parts.set(part.mesh, { model: `${m}_pt${k}`.slice(0, 40), ydr: await api.cw.ydrParts(src, [partRef(part.mesh, info)], true), pivot: info.pivot })
+    parts.set(part.mesh, { model: `${m}_pt${k}`.slice(0, 40), ydr: await step(`${tr('separar a peça')} ${part.mesh} ${tr('de')} ${m}.ydr`, () => api.cw.ydrParts(src, [partRef(part.mesh, info)], true)), pivot: info.pivot })
   }
-  streams[i] = { name: `${m}.ydr`, data: await api.cw.ydrParts(src, moving.map((x) => partRef(x.mesh, pivots[x.mesh]!)), false) }
+  streams[i] = { name: `${m}.ydr`, data: await step(`${tr('tirar as peças animadas de')} ${m}.ydr`, () => api.cw.ydrParts(src, moving.map((x) => partRef(x.mesh, pivots[x.mesh]!)), false)) }
   // O _hi.ydr (de perto/1ª pessoa) teria a peça parada no lugar: sai, o jogo usa o .ydr em todas as distâncias.
   const hi = streams.findIndex((x) => x.name === `${m}_hi.ydr`)
   if (hi >= 0) streams.splice(hi, 1)
@@ -112,11 +117,11 @@ async function animatedParts(project: Project, m: string, streams: StreamFile[],
 async function effectModelYdr(fileName: string, bytes: Uint8Array, model: string, size: number): Promise<{ ydr: Uint8Array; ytd: Uint8Array }> {
   const { scene, kind } = await loadScene(fileName, bytes)
   const box = new THREE.Box3().setFromObject(scene)
-  if (box.isEmpty()) throw new Error(`${fileName}: ${tr('sem malha para converter')}`)
+  if (box.isEmpty()) throw new UserError(`${fileName}: ${tr('sem malha para converter')}`)
   const len = box.getSize(new THREE.Vector3()).length() || 1
   const c = box.getCenter(new THREE.Vector3())
   const r = sceneToObj(scene, [], flipsUv(kind))
-  if (!r.materials.length) throw new Error(`${fileName}: ${tr('sem malha para converter')}`)
+  if (!r.materials.length) throw new UserError(`${fileName}: ${tr('sem malha para converter')}`)
   const textures: Record<string, string> = {}
   const pngs: Array<{ name: string; png: Uint8Array }> = []
   for (const [k, mat] of r.materials.entries()) {
@@ -185,7 +190,7 @@ export function ExportDialog({ project, pivots, onClose }: { project: Project; p
       const gta = getGtaPath()
       if (!gta) { setError(tr('Configure a pasta do GTA V na barra de status do Início: a mira e a posição da arma na mão vêm da arma base do seu jogo.')); return }
       const baseHash = (BASES[project.weapon.basedOn] ?? BASES['Carbine Rifle']!).hash
-      const baseInfo = await api.cw.weaponInfo(gta, baseHash)
+      const baseInfo = await step(`${tr('ler')} ${baseHash} ${tr('no weapons.meta do GTA')}`, () => api.cw.weaponInfo(gta, baseHash))
       const textures = await texturesOf(project)
       const nextStreams = [...streams]
       const texProblem = await applyTextures(m, nextStreams, textures)
@@ -203,7 +208,7 @@ export function ExportDialog({ project, pivots, onClose }: { project: Project; p
         if (!em) continue // buildResource bloqueia e diz qual efeito
         // Sempre reconverte (inclusive .ydr): a prévia centraliza e redimensiona pelo tamanho do efeito, e o jogo
         // não escala objeto; sem isso o objeto sai de outro tamanho e longe da arma.
-        const conv = await effectModelYdr(em.name, new Uint8Array(em.glb), `${m}_fx${k}`.slice(0, 40), e.size)
+        const conv = await step(`${tr("converter o objeto 3D")} ${em.name}`, () => effectModelYdr(em.name, new Uint8Array(em.glb), `${m}_fx${k}`.slice(0, 40), e.size))
         effectYdr.set(e.id, conv.ydr)
         effectYtd.set(e.id, conv.ytd)
       }
@@ -211,7 +216,7 @@ export function ExportDialog({ project, pivots, onClose }: { project: Project; p
       // osso onde é preso. Faltando, o export para aqui e diz qual osso falta (não gera um .zip que derruba o jogo).
       const weaponYdr = nextStreams.find((x) => x.name === `${m}.ydr`)
       if (weaponYdr) {
-        const info = await api.cw.ydrBones(weaponYdr.data)
+        const info = await step(`${tr('ler os ossos de')} ${m}.ydr`, () => api.cw.ydrBones(weaponYdr.data))
         const have = new Set(info.bones.map((b) => b.toLowerCase()))
         const missing: string[] = []
         if (!info.skeleton || !have.has('gun_root')) missing.push('gun_root')
@@ -227,10 +232,10 @@ export function ExportDialog({ project, pivots, onClose }: { project: Project; p
       for (const x of effectModelsOf(project, effectYdr)) {
         const own = effectYtd.get(x.e.id)
         if (own) nextStreams.push({ name: `${x.model}.ytd`, data: own })
-        fxYtyp.set(x.model, await api.cw.ytyp(effectYdr.get(x.e.id)!, x.model, false, own ? x.model : ytdNames.has(m) ? m : undefined))
+        fxYtyp.set(x.model, await step(`${tr('gerar o .ytyp de')} ${x.model}`, () => api.cw.ytyp(effectYdr.get(x.e.id)!, x.model, false, own ? x.model : ytdNames.has(m) ? m : undefined)))
       }
       const partFiles: PartExport[] = []
-      for (const [mesh, x] of moving.parts) partFiles.push({ mesh, model: x.model, ydr: x.ydr, pivot: x.pivot, ytyp: await api.cw.ytyp(x.ydr, x.model, false, ytdNames.has(m) ? m : undefined) })
+      for (const [mesh, x] of moving.parts) partFiles.push({ mesh, model: x.model, ydr: x.ydr, pivot: x.pivot, ytyp: await step(`${tr('gerar o .ytyp de')} ${x.model}`, () => api.cw.ytyp(x.ydr, x.model, false, ytdNames.has(m) ? m : undefined)) })
       const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures, effectYdr, fxYtyp, baseInfo.xml, partFiles)
       if (!extras.length) {
         setDone(await api.saveExport(`${resourceName(code)}.zip`, zip(files), 'weapon'))

@@ -51,7 +51,7 @@ static class Parts
         var wanted = req["parts"]?.AsArray().Where(x => x != null).ToList() ?? new List<JsonNode>();
         if (wanted.Count == 0) return new { ok = false, error = "nenhuma peça pedida" };
         var data = File.ReadAllBytes(file);
-        var ydr = Convert.LoadRes<YdrFile>(data);
+        var ydr = Fail.Step("ler o .ydr da arma", () => Convert.LoadRes<YdrFile>(data));
         var d = ydr?.Drawable;
         if (d?.DrawableModels == null) return new { ok = false, error = $"{Path.GetFileName(file)}: .ydr sem modelo" };
         var lods = d.DrawableModels;
@@ -96,10 +96,10 @@ static class Parts
             if (!ReferenceEquals(models, lods.Low)) lods.Low = null;
             if (!ReferenceEquals(models, lods.VLow)) lods.VLow = null;
         }
-        var bytes = ydr.Save();
+        var bytes = Fail.Step(keep ? "gravar o .ydr da peça" : "gravar o .ydr da arma sem as peças", () => ydr.Save());
         if (bytes == null || bytes.Length < 16 || BitConverter.ToUInt32(bytes, 0) != 0x37435352) return new { ok = false, error = "a gravação do .ydr não gerou RSC7" };
         int left;
-        try { left = Convert.LoadRes<YdrFile>(bytes)?.Drawable?.DrawableModels?.High?.Sum(m => m?.Geometries?.Length ?? 0) ?? -1; }
+        try { left = Fail.Step("reler o .ydr gravado", () => Convert.LoadRes<YdrFile>(bytes))?.Drawable?.DrawableModels?.High?.Sum(m => m?.Geometries?.Length ?? 0) ?? -1; }
         catch (Exception e) { return new { ok = false, error = $"o .ydr gravado não relê: {e.Message}" }; }
         if (left <= 0 && keep) return new { ok = false, error = "a parte saiu sem geometria" };
         Directory.CreateDirectory(Path.GetDirectoryName(outFile));

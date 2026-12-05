@@ -943,5 +943,17 @@
  "Peças animadas precisam do .ydr da arma nos arquivos do export (a peça sai dele).": "Las piezas animadas necesitan el .ydr del arma en los archivos del export (la pieza sale de él).",
  "abra a arma no editor antes de exportar (o pivô vem da prévia).": "abre el arma en el editor antes de exportar (el pivote viene de la vista previa).",
  "Pelúcia: textura de FBX/glTF/OBJ entra no .ytd (antes saía cor lisa de 1 KB). Carro blindado: o .yft só troca o material do vidro, sem regravar. Arma: textura nova também no +hi, peças animadas se movem no jogo e rastro suave.": "Peluche: la textura de FBX/glTF/OBJ entra en el .ytd (antes salía color liso de 1 KB). Coche blindado: el .yft solo cambia el material del vidrio, sin regrabar. Arma: textura nueva también en +hi, piezas animadas se mueven en el juego y rastro suave.",
- "Export de arma: peça animada não bloqueia mais com \"malhas inválidas\"; a malha é achada pelo nome ou pela posição/tamanho, e o erro diz qual peça falhou.": "Export de arma: la pieza animada ya no se bloquea con \"mallas inválidas\"; la malla se encuentra por nombre o por posición/tamaño, y el error dice qué pieza falló."
+ "Export de arma: peça animada não bloqueia mais com \"malhas inválidas\"; a malha é achada pelo nome ou pela posição/tamanho, e o erro diz qual peça falhou.": "Export de arma: la pieza animada ya no se bloquea con \"mallas inválidas\"; la malla se encuentra por nombre o por posición/tamaño, y el error dice qué pieza falló.",
+ "ler as texturas de": "leer las texturas de",
+ "trocar a textura": "cambiar la textura",
+ "em": "en",
+ "separar a peça": "separar la pieza",
+ "de": "de",
+ "tirar as peças animadas de": "quitar las piezas animadas de",
+ "ler": "leer",
+ "no weapons.meta do GTA": "en el weapons.meta de GTA",
+ "ler os ossos de": "leer los huesos de",
+ "gerar o .ytyp de": "generar el .ytyp de",
+ "converter o objeto 3D": "convertir el objeto 3D",
+ "Export de arma: leitor do GTA não estoura mais com IndexOutOfRange em .ydr do Sollumz/Blender com buffer de vértice curto, e todo erro diz o arquivo, a etapa e onde falhou.": "Export de arma: el lector de GTA ya no falla con IndexOutOfRange en .ydr de Sollumz/Blender con buffer de vértices corto, y cada error dice el archivo, la etapa y dónde falló."
 }

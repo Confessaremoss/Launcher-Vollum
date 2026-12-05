@@ -943,5 +943,17 @@
  "Peças animadas precisam do .ydr da arma nos arquivos do export (a peça sai dele).": "Peças animadas precisam do .ydr da arma nos arquivos do export (a peça sai dele).",
  "abra a arma no editor antes de exportar (o pivô vem da prévia).": "abra a arma no editor antes de exportar (o pivô vem da prévia).",
  "Pelúcia: textura de FBX/glTF/OBJ entra no .ytd (antes saía cor lisa de 1 KB). Carro blindado: o .yft só troca o material do vidro, sem regravar. Arma: textura nova também no +hi, peças animadas se movem no jogo e rastro suave.": "Pelúcia: textura de FBX/glTF/OBJ entra no .ytd (antes saía cor lisa de 1 KB). Carro blindado: o .yft só troca o material do vidro, sem regravar. Arma: textura nova também no +hi, peças animadas se movem no jogo e rastro suave.",
- "Export de arma: peça animada não bloqueia mais com \"malhas inválidas\"; a malha é achada pelo nome ou pela posição/tamanho, e o erro diz qual peça falhou.": "Export de arma: peça animada não bloqueia mais com \"malhas inválidas\"; a malha é achada pelo nome ou pela posição/tamanho, e o erro diz qual peça falhou."
+ "Export de arma: peça animada não bloqueia mais com \"malhas inválidas\"; a malha é achada pelo nome ou pela posição/tamanho, e o erro diz qual peça falhou.": "Export de arma: peça animada não bloqueia mais com \"malhas inválidas\"; a malha é achada pelo nome ou pela posição/tamanho, e o erro diz qual peça falhou.",
+ "ler as texturas de": "ler as texturas de",
+ "trocar a textura": "trocar a textura",
+ "em": "em",
+ "separar a peça": "separar a peça",
+ "de": "de",
+ "tirar as peças animadas de": "tirar as peças animadas de",
+ "ler": "ler",
+ "no weapons.meta do GTA": "no weapons.meta do GTA",
+ "ler os ossos de": "ler os ossos de",
+ "gerar o .ytyp de": "gerar o .ytyp de",
+ "converter o objeto 3D": "converter o objeto 3D",
+ "Export de arma: leitor do GTA não estoura mais com IndexOutOfRange em .ydr do Sollumz/Blender com buffer de vértice curto, e todo erro diz o arquivo, a etapa e onde falhou.": "Export de arma: leitor do GTA não estoura mais com IndexOutOfRange em .ydr do Sollumz/Blender com buffer de vértice curto, e todo erro diz o arquivo, a etapa e onde falhou."
 }

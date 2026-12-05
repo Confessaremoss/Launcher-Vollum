@@ -5,7 +5,7 @@ import { zip } from '../../animator/export/zip'
 import { btn } from '../../app/buttons'
 import { CostTag } from '../../app/plan'
 import { tr } from '../../i18n'
-import { errorMessage } from '../../messages'
+import { errorMessage, UserError } from '../../messages'
 import { PageHeader } from '../../ui'
 import { readInputs } from './input'
 import { objMeshes, objMtlLibs, parseMtl, textureName, type MtlMaterial } from './obj'
@@ -177,9 +177,9 @@ export function PlushPackScreen() {
       for (const m of r.materials) {
         if (keep && m.texture) { textures[m.name] = m.texture; continue }
         // Fail-closed: material pede textura e ela não foi lida → antes saía cor lisa 8×8 (o .ytd de 1 KB).
-        if (o.sceneKind === 'game' && m.texture) throw new Error(`${i.name}: ${tr('o modelo usa a textura')} "${m.texture}" ${tr('e o .ytd de mesmo nome não veio junto.')}`)
+        if (o.sceneKind === 'game' && m.texture) throw new UserError(`${i.name}: ${tr('o modelo usa a textura')} "${m.texture}" ${tr('e o .ytd de mesmo nome não veio junto.')}`)
         const file = !m.image && m.ref ? findImage(o.images, m.ref) : null
-        if (!m.image && m.ref && !file) throw new Error(`${i.name}: ${tr('o material')} "${m.name}" ${tr('usa a textura')} "${m.ref}" ${tr('e ela não veio junto (envie o .png/.jpg/.webp com o modelo; .tga/.dds: converta antes).')}`)
+        if (!m.image && m.ref && !file) throw new UserError(`${i.name}: ${tr('o material')} "${m.name}" ${tr('usa a textura')} "${m.ref}" ${tr('e ela não veio junto (envie o .png/.jpg/.webp com o modelo; .tga/.dds: converta antes).')}`)
         const t = textureName(i.name, m.name, r.materials.length === 1)
         textures[m.name] = t
         if (!pngs.some((p) => p.name === t)) pngs.push({ name: t, png: await toPng(m.image ?? file, m.color) })
@@ -193,13 +193,13 @@ export function PlushPackScreen() {
         textures[m] = t
         if (pngs.some((p) => p.name === t)) continue
         const mm = lib.get(m)
-        if (mm?.map && !o.images.get(mm.map)) throw new Error(`${i.name}: ${tr('o material')} "${m}" ${tr('usa a textura')} "${mm.map}" ${tr('e ela não veio junto (envie o .png/.jpg/.webp com o modelo; .tga/.dds: converta antes).')}`)
+        if (mm?.map && !o.images.get(mm.map)) throw new UserError(`${i.name}: ${tr('o material')} "${m}" ${tr('usa a textura')} "${mm.map}" ${tr('e ela não veio junto (envie o .png/.jpg/.webp com o modelo; .tga/.dds: converta antes).')}`)
         pngs.push({ name: t, png: await toPng(mm?.map ? o.images.get(mm.map) ?? null : null, mm?.kd ?? [0.85, 0.8, 0.75]) })
       }
     }
     if (pngs.length) ytd = await api.buildYtd(pngs)
     // O .ytyp aponta o dicionário <nome>; sem .ytd o jogo desenha o modelo sem textura.
-    if (!ytd) throw new Error(`${i.name}: ${tr('nenhuma textura para gerar o .ytd')}`)
+    if (!ytd) throw new UserError(`${i.name}: ${tr('nenhuma textura para gerar o .ytd')}`)
     const ydr = await api.cw.objYdr(text, i.name, { textures, skip: o.scene ? [] : o.skip, yUp: true, scale: o.scale, pivot: o.pivot ?? undefined })
     return { ...i, ydr, ytd, obj: undefined }
   }

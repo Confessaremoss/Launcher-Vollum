@@ -943,5 +943,17 @@
  "Peças animadas precisam do .ydr da arma nos arquivos do export (a peça sai dele).": "Animated parts need the weapon's .ydr in the export files (the part is cut from it).",
  "abra a arma no editor antes de exportar (o pivô vem da prévia).": "open the weapon in the editor before exporting (the pivot comes from the preview).",
  "Pelúcia: textura de FBX/glTF/OBJ entra no .ytd (antes saía cor lisa de 1 KB). Carro blindado: o .yft só troca o material do vidro, sem regravar. Arma: textura nova também no +hi, peças animadas se movem no jogo e rastro suave.": "Plush: FBX/glTF/OBJ textures go into the .ytd (before it was a 1 KB flat color). Armored car: the .yft only swaps the glass material, no rewrite. Weapon: new texture also in +hi, animated parts move in game and smooth trail.",
- "Export de arma: peça animada não bloqueia mais com \"malhas inválidas\"; a malha é achada pelo nome ou pela posição/tamanho, e o erro diz qual peça falhou.": "Weapon export: animated parts no longer fail with \"invalid meshes\"; the mesh is found by name or by position/size, and the error says which part failed."
+ "Export de arma: peça animada não bloqueia mais com \"malhas inválidas\"; a malha é achada pelo nome ou pela posição/tamanho, e o erro diz qual peça falhou.": "Weapon export: animated parts no longer fail with \"invalid meshes\"; the mesh is found by name or by position/size, and the error says which part failed.",
+ "ler as texturas de": "read the textures of",
+ "trocar a textura": "replace the texture",
+ "em": "in",
+ "separar a peça": "cut the part",
+ "de": "from",
+ "tirar as peças animadas de": "remove the animated parts from",
+ "ler": "read",
+ "no weapons.meta do GTA": "in GTA's weapons.meta",
+ "ler os ossos de": "read the bones of",
+ "gerar o .ytyp de": "build the .ytyp of",
+ "converter o objeto 3D": "convert the 3D object",
+ "Export de arma: leitor do GTA não estoura mais com IndexOutOfRange em .ydr do Sollumz/Blender com buffer de vértice curto, e todo erro diz o arquivo, a etapa e onde falhou.": "Weapon export: the GTA reader no longer fails with IndexOutOfRange on Sollumz/Blender .ydr with a short vertex buffer, and every error names the file, the step and where it failed."
 }

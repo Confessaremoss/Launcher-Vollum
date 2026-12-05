@@ -50,7 +50,7 @@ public static class YtdEdit
     /// rgbaFile: pixels RGBA8 crus (width*height*4), já no tamanho da textura original.
     public static object Replace(string file, string name, string rgbaFile, string outFile)
     {
-        var ytd = Convert.LoadRes<YtdFile>(File.ReadAllBytes(file));
+        var ytd = Fail.Step("ler o .ytd", () => Convert.LoadRes<YtdFile>(File.ReadAllBytes(file)));
         var list = ytd?.TextureDict?.Textures?.data_items;
         if (list == null) return new { ok = false, error = "o .ytd não tem texturas" };
         var tex = list.FirstOrDefault(t => string.Equals(t?.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -59,14 +59,15 @@ public static class YtdEdit
         var rgba = File.ReadAllBytes(rgbaFile);
         if (rgba.Length != w * h * 4) return new { ok = false, error = $"imagem com tamanho diferente de {w}x{h}" };
 
-        var fail = Encode(tex, rgba);
+        if (w <= 0 || h <= 0 || w > 16384 || h > 16384) return new { ok = false, error = $"textura {name}: tamanho {w}x{h} inválido" };
+        var fail = Fail.Step($"comprimir a textura {tex.Name}", () => Encode(tex, rgba));
         if (fail != null) return new { ok = false, error = fail };
         string fmt = tex.Format.ToString().Replace("D3DFMT_", "");
         int levels = tex.Levels;
-        var bytes = ytd.Save();
+        var bytes = Fail.Step($"gravar o .ytd com a textura {tex.Name}", () => ytd.Save());
         if (bytes == null || bytes.Length < 16 || BitConverter.ToUInt32(bytes, 0) != 0x37435352)
             return new { ok = false, error = "a gravação do .ytd não gerou um recurso RSC7 válido" };
-        var check = Convert.LoadRes<YtdFile>(bytes);
+        var check = Fail.Step("reler o .ytd gravado", () => Convert.LoadRes<YtdFile>(bytes));
         if (check?.TextureDict?.Textures?.data_items?.Length != list.Length) return new { ok = false, error = "o .ytd gravado não relê" };
         Directory.CreateDirectory(Path.GetDirectoryName(outFile));
         File.WriteAllBytes(outFile, bytes);
@@ -78,7 +79,7 @@ public static class YtdEdit
     /// Plano FREE: carimba a marca d'água em todas as texturas de cor do .ytd e regrava com mipmaps.
     public static object Mark(string file, string outFile)
     {
-        var ytd = Convert.LoadRes<YtdFile>(File.ReadAllBytes(file));
+        var ytd = Fail.Step("ler o .ytd", () => Convert.LoadRes<YtdFile>(File.ReadAllBytes(file)));
         var list = ytd?.TextureDict?.Textures?.data_items;
         if (list == null) return new { ok = false, error = "o .ytd não tem texturas" };
         int marked = 0;
@@ -90,10 +91,10 @@ public static class YtdEdit
             Watermark.Stamp(px, tex.Width, tex.Height);
             if (Encode(tex, px) == null) marked++;
         }
-        var bytes = ytd.Save();
+        var bytes = Fail.Step($"gravar o .ytd com a textura {tex.Name}", () => ytd.Save());
         if (bytes == null || bytes.Length < 16 || BitConverter.ToUInt32(bytes, 0) != 0x37435352)
             return new { ok = false, error = "a gravação do .ytd não gerou um recurso RSC7 válido" };
-        var check = Convert.LoadRes<YtdFile>(bytes);
+        var check = Fail.Step("reler o .ytd gravado", () => Convert.LoadRes<YtdFile>(bytes));
         if (check?.TextureDict?.Textures?.data_items?.Length != list.Length) return new { ok = false, error = "o .ytd marcado não relê" };
         Directory.CreateDirectory(Path.GetDirectoryName(outFile));
         File.WriteAllBytes(outFile, bytes);

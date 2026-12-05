@@ -26,12 +26,13 @@ public static class Ytyp
         var data = File.ReadAllBytes(file);
         if (data.Length < 16 || BitConverter.ToUInt32(data, 0) != 0x37435352) return new { ok = false, error = $"{Path.GetFileName(file)} não é RSC7" };
         DrawableBase d = null;
-        try { d = Convert.LoadRes<YdrFile>(data)?.Drawable; } catch { d = null; }
+        Exception readError = null;
+        try { d = Convert.LoadRes<YdrFile>(data)?.Drawable; } catch (Exception e) { d = null; readError = e; }
         if (d?.Skeleton == null)
         {
             try { d = Convert.LoadRes<YddFile>(data)?.Drawables?.FirstOrDefault(x => x?.Skeleton != null) ?? d; } catch { }
         }
-        if (d == null) return new { ok = false, error = $"{Path.GetFileName(file)}: sem drawable" };
+        if (d == null) return new { ok = false, error = readError != null ? $"ler o .ydr: {readError.GetType().Name}: {readError.Message} (em {Fail.Where(readError)})" : $"{Path.GetFileName(file)}: sem drawable" };
         var items = d.Skeleton?.Bones?.Items?.Where(b => b != null).ToArray() ?? Array.Empty<Bone>();
         var bones = items.Select(b => b.Name ?? "").ToArray();
         var xf = items.Select(b => new
@@ -70,7 +71,7 @@ public static class Ytyp
             var data = File.ReadAllBytes(file);
             if (data.Length < 16 || BitConverter.ToUInt32(data, 0) != 0x37435352)
                 return new { ok = false, error = $"{Path.GetFileName(file)} não é RSC7 (criptografado pelo Escrow ou não é .ydr)" };
-            var ydr = Convert.LoadRes<YdrFile>(data);
+            var ydr = Fail.Step("ler o .ydr para o .ytyp", () => Convert.LoadRes<YdrFile>(data));
             var d = ydr?.Drawable;
             if (d == null) return new { ok = false, error = $"{Path.GetFileName(file)}: .ydr sem drawable" };
             min = d.BoundingBoxMin; max = d.BoundingBoxMax; centre = d.BoundingCenter; radius = d.BoundingSphereRadius;
