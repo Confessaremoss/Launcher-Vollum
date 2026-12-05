@@ -126,3 +126,16 @@ test('efeitos: rastro com limite de pontos e objetos 3D apagados ao largar/parar
   assert.match(out, /AddEventHandler\('onResourceStop'[\s\S]*clearState\(ped\)/)
   assert.match(out, /IsModelValid\(e\.model\)/)
 })
+
+test('crash ao puxar: componente só com modelo carregado, sem Default automático, nada preso ao objeto da arma', async () => {
+  const { clientLua, weaponsMeta } = await import('../src/animator/export/resource.ts')
+  const { newAttachment } = await import('../src/animator/types.ts')
+  const p = newProject()
+  p.attachments = [newAttachment('suppressor')]
+  const lua = clientLua(p)
+  for (const s of ['DoesWeaponTakeWeaponComponent(WEAPON, c)', 'GetWeaponComponentTypeModel(c)', 'IsModelInCdimage(model)', 'HasModelLoaded(model)', "GetConvarInt('vellum_fx', 1)", "RegisterCommand('vellumfx'"]) assert.ok(lua.includes(s), s)
+  assert.doesNotMatch(lua, /AttachEntityToEntity\(/)
+  assert.doesNotMatch(lua, /GiveWeaponComponentToPed\(ped, WEAPON, c\) end/)
+  assert.match(weaponsMeta(p), /<Default value="false" \/>/)
+  assert.doesNotMatch(weaponsMeta(p), /<Default value="true" \/>/)
+})

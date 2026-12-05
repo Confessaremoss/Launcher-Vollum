@@ -181,6 +181,10 @@ export function weaponsMeta(p: Project): string {
 `
 }
 
+/**
+ * Default sempre false: o jogo não cria o componente sozinho ao puxar a arma (sem checar se o modelo carregou).
+ * Os "instalados" são dados pelo client.lua (giveComponent) só depois de o modelo carregar e a arma aceitar.
+ */
 function attachPointsXml(p: Project): string {
   const list = attachmentsOf(p)
   if (!list.length) return ''
@@ -191,7 +195,7 @@ function attachPointsXml(p: Project): string {
               <Components>${list.map((a, i) => ({ a, i })).filter((x) => x.a.bone === bone).map(({ a, i }) => `
                 <Item>
                   <Name>${componentName(p.weapon.code, i)}</Name>
-                  <Default value="${a.installed}" />
+                  <Default value="false" />
                 </Item>`).join('')}
               </Components>
             </Item>`).join('')
@@ -357,14 +361,54 @@ ${fx.join('\n')}
 
 local COMPONENTS = { ${attachmentsOf(p).map((a, i) => (a.installed && !animated.has(a.id) ? `\`${componentName(p.weapon.code, i)}\`` : '')).filter(Boolean).join(', ')} }
 
+-- Diagnóstico: "setr vellum_fx 0" (ou /vellumfx no F8) desliga anexos automáticos, efeitos e partes animadas
+-- desta arma sem tirar o resource. Se o crash some com 0, a causa está no que este script faz; senão, no modelo.
+local RES = GetCurrentResourceName()
+local ON = GetConvarInt('vellum_fx', 1) ~= 0
+RegisterCommand('vellumfx', function() ON = not ON; print(('[%s] efeitos/anexos %s'):format(RES, ON and 'LIGADOS' or 'DESLIGADOS')) end, false)
+
+-- Componente só é dado com o modelo carregado e se a arma aceita o componente (DoesWeaponTakeWeaponComponent).
+-- Dar componente com modelo que não carrega, ou que a arma não lista, é o que derruba o cliente logo depois de
+-- a arma aparecer na mão. Cada passo vai para o F8/CitizenFX.log: a última linha antes do crash diz o culpado.
+local bad = {}
+local function giveComponent(ped, c)
+  if bad[c] then return end
+  if not DoesWeaponTakeWeaponComponent(WEAPON, c) then
+    bad[c] = true
+    print(('[%s] componente %s não está nos AttachPoints da arma: ignorado'):format(RES, c))
+    return
+  end
+  local model = GetWeaponComponentTypeModel(c)
+  if model ~= 0 then
+    if not IsModelInCdimage(model) then
+      bad[c] = true
+      print(('[%s] modelo do componente %s não está no stream: ignorado'):format(RES, c))
+      return
+    end
+    RequestModel(model)
+    local limit = GetGameTimer() + 5000
+    while not HasModelLoaded(model) do
+      if GetGameTimer() > limit then
+        bad[c] = true
+        print(('[%s] modelo do componente %s não carregou em 5 s: ignorado'):format(RES, c))
+        return
+      end
+      Wait(0)
+    end
+  end
+  print(('[%s] dando componente %s'):format(RES, c))
+  GiveWeaponComponentToPed(ped, WEAPON, c)
+  if model ~= 0 then SetModelAsNoLongerNeeded(model) end
+end
+
 CreateThread(function()
   AddTextEntry('${code}', LABEL)
   -- Anexos que já vêm instalados.
   while #COMPONENTS > 0 do
     local ped = PlayerPedId()
-    if HasPedGotWeapon(ped, WEAPON, false) then
+    if ON and HasPedGotWeapon(ped, WEAPON, false) then
       for _, c in ipairs(COMPONENTS) do
-        if not HasPedGotWeaponComponent(ped, WEAPON, c) then GiveWeaponComponentToPed(ped, WEAPON, c) end
+        if not HasPedGotWeaponComponent(ped, WEAPON, c) then giveComponent(ped, c) end
       end
     end
     Wait(2000)
@@ -535,7 +579,7 @@ CreateThread(function()
     local active = {}
     for _, player in ipairs(GetActivePlayers()) do
       local ped = GetPlayerPed(player)
-      local weapon = (DoesEntityExist(ped) and GetSelectedPedWeapon(ped) == WEAPON and #(GetEntityCoords(ped) - myPos) < 60.0) and GetCurrentPedWeaponEntityIndex(ped) or 0
+      local weapon = (ON and DoesEntityExist(ped) and GetSelectedPedWeapon(ped) == WEAPON and #(GetEntityCoords(ped) - myPos) < 60.0) and GetCurrentPedWeaponEntityIndex(ped) or 0
       if weapon ~= 0 and DoesEntityExist(weapon) then
         any = true
         active[ped] = true
@@ -629,7 +673,7 @@ CreateThread(function()
     local active = {}
     for _, player in ipairs(GetActivePlayers()) do
       local ped = GetPlayerPed(player)
-      local weapon = (DoesEntityExist(ped) and GetSelectedPedWeapon(ped) == WEAPON) and GetCurrentPedWeaponEntityIndex(ped) or 0
+      local weapon = (ON and DoesEntityExist(ped) and GetSelectedPedWeapon(ped) == WEAPON) and GetCurrentPedWeaponEntityIndex(ped) or 0
       if weapon ~= 0 and DoesEntityExist(weapon) and #(GetEntityCoords(ped) - myPos) < 60.0 then
         any = true
         active[ped] = true
@@ -638,8 +682,15 @@ CreateThread(function()
           local obj = props[ped][i]
           if obj and DoesEntityExist(obj) then
             local pos, rot = sample(tr.keys, f)
+            -- Sem AttachEntityToEntity na arma: o jogo apaga e recria o objeto da arma (troca, 1ª pessoa, recarga)
+            -- e um filho preso a ele fica pendurado. Posição no mundo a cada quadro, a partir do osso da arma.
             local bone = GetEntityBoneIndexByName(weapon, tr.bone)
-            AttachEntityToEntity(obj, weapon, bone ~= -1 and bone or 0, pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, false, false, false, false, 2, true)
+            local base = bone ~= -1 and GetWorldPositionOfEntityBone(weapon, bone) or GetEntityCoords(weapon)
+            local fwd, right, up = GetEntityMatrix(weapon)
+            local w = base + right * pos.x + fwd * pos.y + up * pos.z
+            local wr = GetEntityRotation(weapon, 2)
+            SetEntityCoordsNoOffset(obj, w.x, w.y, w.z, false, false, false)
+            SetEntityRotation(obj, wr.x + rot.x, wr.y + rot.y, wr.z + rot.z, 2, false)
           end
         end
       end
