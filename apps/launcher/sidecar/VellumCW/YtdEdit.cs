@@ -91,7 +91,7 @@ public static class YtdEdit
             Watermark.Stamp(px, tex.Width, tex.Height);
             if (Encode(tex, px) == null) marked++;
         }
-        var bytes = Fail.Step($"gravar o .ytd com a textura {tex.Name}", () => ytd.Save());
+        var bytes = Fail.Step("gravar o .ytd marcado", () => ytd.Save());
         if (bytes == null || bytes.Length < 16 || BitConverter.ToUInt32(bytes, 0) != 0x37435352)
             return new { ok = false, error = "a gravação do .ytd não gerou um recurso RSC7 válido" };
         var check = Fail.Step("reler o .ytd gravado", () => Convert.LoadRes<YtdFile>(bytes));
