@@ -56,7 +56,7 @@ public static class VehicleEdit
     static SharpDX.Vector3 Center(DrawableGeometry g) => new((g.AABB.Min.X + g.AABB.Max.X) / 2, (g.AABB.Min.Y + g.AABB.Max.Y) / 2, (g.AABB.Min.Z + g.AABB.Max.Z) / 2);
 
     /// Tira as geometrias marcadas do modelo, mantendo ShaderMapping e BoundsData coerentes.
-    static void RemoveGeometries(DrawableModel m, HashSet<int> drop)
+    internal static void RemoveGeometries(DrawableModel m, HashSet<int> drop)
     {
         if (m?.Geometries == null || drop.Count == 0) return;
         var keep = Enumerable.Range(0, m.Geometries.Length).Where(i => !drop.Contains(i)).ToArray();
@@ -95,7 +95,8 @@ public static class VehicleEdit
     /// Estrutura para o editor: geometrias por LOD e filhos da física (vidros e colisões).
     public static object Info(string file)
     {
-        var yft = Convert.LoadRes<YftFile>(File.ReadAllBytes(file));
+        var original = File.ReadAllBytes(file);
+        var yft = Convert.LoadRes<YftFile>(original);
         var frag = yft?.Fragment;
         if (frag == null) return new { ok = false, error = $"{Path.GetFileName(file)}: .yft sem fragmento" };
         var bones = frag.Drawable?.Skeleton?.Bones?.Items ?? Array.Empty<Bone>();
@@ -129,7 +130,8 @@ public static class VehicleEdit
     {
         var file = (string)req["file"];
         var outFile = (string)req["out"];
-        var yft = Convert.LoadRes<YftFile>(File.ReadAllBytes(file));
+        var original = File.ReadAllBytes(file);
+        var yft = Convert.LoadRes<YftFile>(original);
         var frag = yft?.Fragment;
         if (frag == null) return new { ok = false, error = $"{Path.GetFileName(file)}: .yft sem fragmento" };
         var drawables = Drawables(frag);
@@ -191,6 +193,7 @@ public static class VehicleEdit
         var comp = frag.PhysicsLODGroup?.PhysicsLOD1?.Bound as BoundComposite;
         var kids = frag.PhysicsLODGroup?.PhysicsLOD1?.Children?.data_items ?? Array.Empty<FragPhysTypeChild>();
         var refKids = refFrag.PhysicsLODGroup?.PhysicsLOD1?.Children?.data_items ?? Array.Empty<FragPhysTypeChild>();
+        var patches = new List<(ulong ptr, int count, byte mat)>();
         foreach (var item in req["glass"]?.AsArray() ?? new JsonArray())
         {
             int child = (int)item["child"];
@@ -203,6 +206,7 @@ public static class VehicleEdit
             byte mat = (byte)(int)item["material"];
             var b = comp?.Children?.data_items != null && child >= 0 && child < comp.Children.data_items.Length ? comp.Children.data_items[child] as BoundGeometry : null;
             if (b?.Materials == null) continue;
+            patches.Add((b.MaterialsPointer, b.Materials.Length, mat));
             for (int k = 0; k < b.Materials.Length; k++)
             {
                 var x = b.Materials[k];
@@ -213,7 +217,9 @@ public static class VehicleEdit
         }
 
         var expected = Shape(frag);
-        var bytes = yft.Save();
+        // Só blindagem (nada removido): troca o byte do material no próprio arquivo, sem regravar o .yft pelo
+        // CodeWalker. O resto do recurso sai byte a byte igual ao original (o mesmo que já spawnava).
+        var bytes = names.Length == 0 && removed == 0 ? PatchMaterials(original, patches) : yft.Save();
         if (bytes == null || bytes.Length < 16 || BitConverter.ToUInt32(bytes, 0) != 0x37435352)
             return new { ok = false, error = "a gravação do .yft não gerou um recurso RSC7 válido" };
         // Fail-closed: relê o que foi gravado e compara com o que foi editado na memória. Se a regravação
@@ -235,6 +241,28 @@ public static class VehicleEdit
         }
         Directory.CreateDirectory(Path.GetDirectoryName(outFile));
         File.WriteAllBytes(outFile, bytes);
-        return new { ok = true, file = outFile, removed, glass, bytes = bytes.Length };
+        return new { ok = true, file = outFile, removed, glass, bytes = bytes.Length, inPlace = names.Length == 0 && removed == 0 };
+    }
+
+    /// RSC7: cabeçalho de 16 bytes + dados comprimidos (sistema + gráfico). O material da colisão
+    /// (BoundMaterial_s, 8 bytes) tem o tipo no 1º byte; o ponteiro 0x5xxxxxxx é deslocamento na parte de sistema.
+    static byte[] PatchMaterials(byte[] original, List<(ulong ptr, int count, byte mat)> patches)
+    {
+        if (patches.Count == 0) return original;
+        var body = new byte[original.Length - 16];
+        Buffer.BlockCopy(original, 16, body, 0, body.Length);
+        var data = ResourceBuilder.Decompress(body);
+        foreach (var (ptr, count, mat) in patches)
+        {
+            if ((ptr & 0xF0000000UL) != 0x50000000UL) throw new Exception($"material fora da memória de sistema (0x{ptr:X})");
+            long at = (long)(ptr & 0x0FFFFFFFUL);
+            if (at < 0 || at + count * 8L > data.Length) throw new Exception("ponteiro de material fora do arquivo");
+            for (int k = 0; k < count; k++) data[at + k * 8] = mat;
+        }
+        var packed = ResourceBuilder.Compress(data);
+        var outBytes = new byte[16 + packed.Length];
+        Buffer.BlockCopy(original, 0, outBytes, 0, 16);
+        Buffer.BlockCopy(packed, 0, outBytes, 16, packed.Length);
+        return outBytes;
     }
 }

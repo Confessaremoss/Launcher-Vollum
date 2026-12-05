@@ -188,6 +188,8 @@ export const api = {
       new Uint8Array(await invoke<ArrayBuffer>('cw_ytyp', ydr, { headers: { 'x-name': name, 'x-clip': clip ? '1' : '0', ...(tex ? { 'x-tex': tex } : {}) } })),
     /** Ossos do .ydr (pré-voo do export de arma). */
     ydrBones: (ydr: Uint8Array) => invoke<{ ok: boolean; skeleton: boolean; bones: string[]; xf?: BoneXf[]; geometries: number }>('cw_ydr_bones', ydr),
+    /** Partes animadas: keep = só as malhas (o .ydr da parte); !keep = a arma sem elas. */
+    ydrParts: async (ydr: Uint8Array, meshes: string[], keep: boolean) => new Uint8Array(await invoke<ArrayBuffer>('cw_ydr_parts', ydr, { headers: { 'x-meshes': meshes.join(','), 'x-keep': keep ? '1' : '0' } })),
     /** Bloco CWeaponInfo da arma base, lido do weapons.meta da instalação do GTA do usuário. */
     weaponInfo: (gtaDir: string, name: string) => invoke<{ ok: boolean; xml: string; source: string }>('cw_weapon_info', { gtaDir, name }),
     ymt: async (dlc: string, components: Array<{ comp: number; drawables: Array<{ textures: number }> }>) =>

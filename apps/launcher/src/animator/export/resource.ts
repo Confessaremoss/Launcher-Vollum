@@ -411,7 +411,7 @@ export function pictureFile(e: Extract<Effect, { kind: 'pictures' }>): string {
 }
 
 /** Script client: desenha os efeitos em toda arma deste tipo perto do jogador (de todos os jogadores). */
-export function clientLua(p: Project, fxModels: ReadonlyMap<string, string> = new Map()): string {
+export function clientLua(p: Project, fxModels: ReadonlyMap<string, string> = new Map(), parts: readonly PartExport[] = []): string {
   const code = weaponCode(p.weapon.code)
   const animated = new Set(animatedAttachments(p).map((x) => x.a.id))
   const fx = p.effects.map((e) => {
@@ -542,7 +542,16 @@ local function sprite(e, pos, size, alpha, rot)
 end
 
 local state = {} -- por ped: partículas, traçantes e rastro
-local TRAIL_MAX = 40
+local TRAIL_MAX = 24
+-- Rastro: até TRAIL_SEGS trechos desenhados por rastro (curva suavizada), 2 triângulos cada.
+local TRAIL_SEGS = 48
+
+-- Catmull-Rom entre b e c (a e d = vizinhos): curva que passa pelos pontos, sem quina entre trechos.
+local function catmull(a, b, c, d, t)
+  local t2, t3 = t * t, t * t * t
+  return ((b * 2.0) + (c - a) * t + (a * 2.0 - b * 5.0 + c * 4.0 - d) * t2 + (b * 3.0 - a - c * 3.0 + d) * t3) * 0.5
+end
+local function mix(c1, c2, k) return { c1[1] + (c2[1] - c1[1]) * k, c1[2] + (c2[2] - c1[2]) * k, c1[3] + (c2[3] - c1[3]) * k } end
 local PARTICLE_MAX = 200
 
 -- Objetos 3D dos efeitos: apagados quando o ped some, larga a arma ou o resource para.
@@ -621,24 +630,43 @@ local function tick(ped, weapon, dt, t)
       local lastPoint = list[#list]
       if not lastPoint or t - lastPoint.t >= 1.0 / 30.0 then list[#list + 1] = { p = origin, t = t } end
       while #list > 0 and (t - list[1].t > e.length or #list > TRAIL_MAX) do table.remove(list, 1) end
-      -- Fita com a grossura escolhida (dois triângulos por trecho, visível dos dois lados).
-      local cam = GetFinalRenderedCamCoord()
-      for i = 2, #list do
-        local a, b = list[i - 1].p, list[i].p
-        local dir = b - a
-        local view = a - cam
-        local side = vec3(dir.y * view.z - dir.z * view.y, dir.z * view.x - dir.x * view.z, dir.x * view.y - dir.y * view.x)
-        local len = #side
-        if len > 0.0001 then
-          side = side / len * (e.width * 0.5 * (0.25 + 0.75 * i / #list))
-          local c = (i / #list > 0.5) and e.colors[1] or (e.colors[2] or e.colors[1])
-          local al = math.floor(255 * i / #list)
-          local p1, p2, p3, p4 = a + side, a - side, b + side, b - side
-          DrawPoly(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z, c[1], c[2], c[3], al)
-          DrawPoly(p2.x, p2.y, p2.z, p4.x, p4.y, p4.z, p3.x, p3.y, p3.z, c[1], c[2], c[3], al)
-          DrawPoly(p3.x, p3.y, p3.z, p2.x, p2.y, p2.z, p1.x, p1.y, p1.z, c[1], c[2], c[3], al)
-          DrawPoly(p3.x, p3.y, p3.z, p4.x, p4.y, p4.z, p2.x, p2.y, p2.z, c[1], c[2], c[3], al)
+      -- Fita suave: a curva passa pelos pontos guardados + a posição de agora (a ponta não anda aos saltos de
+      -- 1/30 s), subdividida em Catmull-Rom; cada ponto tem UM vetor lateral, compartilhado pelos dois trechos
+      -- vizinhos (antes cada trecho tinha o seu e as emendas ficavam serrilhadas). Cor, alfa e largura variam
+      -- por trecho fino, e o culling desligado desenha os dois lados com 2 triângulos em vez de 4.
+      local pts = {}
+      for i = 1, #list do pts[i] = list[i].p end
+      if #pts == 0 or #(origin - pts[#pts]) > 0.0005 then pts[#pts + 1] = origin end
+      if #pts >= 2 then
+        local sub = math.max(1, math.min(4, math.floor(TRAIL_SEGS / (#pts - 1))))
+        local curve = {}
+        for i = 1, #pts - 1 do
+          local a, b, c, d = pts[math.max(1, i - 1)], pts[i], pts[i + 1], pts[math.min(#pts, i + 2)]
+          for k = 0, sub - 1 do curve[#curve + 1] = catmull(a, b, c, d, k / sub) end
         end
+        curve[#curve + 1] = pts[#pts]
+        local cam = GetFinalRenderedCamCoord()
+        local n = #curve
+        local sides = {}
+        for i = 1, n do
+          local dir = curve[math.min(n, i + 1)] - curve[math.max(1, i - 1)]
+          local view = curve[i] - cam
+          local side = vec3(dir.y * view.z - dir.z * view.y, dir.z * view.x - dir.x * view.z, dir.x * view.y - dir.y * view.x)
+          local len = #side
+          local f = (i - 1) / math.max(1, n - 1)
+          sides[i] = len > 0.000001 and side / len * (e.width * 0.5 * (0.15 + 0.85 * f)) or vec3(0.0, 0.0, 0.0)
+        end
+        SetBackfaceculling(false)
+        local c1, c2 = e.colors[1], e.colors[2] or e.colors[1]
+        for i = 2, n do
+          local f = (i - 1) / (n - 1)
+          local c = mix(c2, c1, f)
+          local al = math.floor(255 * f * f)
+          local p1, p2, p3, p4 = curve[i - 1] + sides[i - 1], curve[i - 1] - sides[i - 1], curve[i] + sides[i], curve[i] - sides[i]
+          DrawPoly(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z, math.floor(c[1]), math.floor(c[2]), math.floor(c[3]), al)
+          DrawPoly(p2.x, p2.y, p2.z, p4.x, p4.y, p4.z, p3.x, p3.y, p3.z, math.floor(c[1]), math.floor(c[2]), math.floor(c[3]), al)
+        end
+        SetBackfaceculling(true)
       end
       s.trail[e.id] = list
     end
@@ -699,7 +727,124 @@ AddEventHandler('onResourceStop', function(name)
   if name ~= GetCurrentResourceName() then return end
   for ped in pairs(state) do clearState(ped) end
 end)
-${timelineLua(p)}`
+${timelineLua(p)}${partsLua(p, parts)}`
+}
+
+/** Peça da arma com movimento, já separada num .ydr próprio (mesma origem da arma). pivot = espaço do modelo, Y cima. */
+export type PartExport = { mesh: string; model: string; ydr: Uint8Array; ytyp: Uint8Array; pivot: Vec3 }
+
+/**
+ * Peças animadas no jogo: o jogo não mexe numa malha do modelo sem osso, então a peça sai do .ydr da arma e
+ * vira um prop que segue a arma a cada quadro. Mesma conta da prévia: rotação em volta do pivô e deslocamento
+ * no eixo, nos eixos do modelo (entidade em W·(pivô + d − R·pivô), orientação W·R).
+ */
+export function partsLua(p: Project, parts: readonly PartExport[]): string {
+  if (!parts.length) return ''
+  const code = weaponCode(p.weapon.code)
+  const axis = (a: 'x' | 'y' | 'z') => `vec3(${toGta(a === 'x' ? [1, 0, 0] : a === 'y' ? [0, 1, 0] : [0, 0, 1]).map((n) => (n === 0 ? 0 : n)).join(', ')})`
+  const rows = parts.map((x) => {
+    const cfg = p.parts.find((c) => c.mesh === x.mesh)
+    const motions = (cfg?.motions ?? []).map((m) => `{ id = ${lua(m.id)}, kind = ${lua(m.kind)}, axis = ${axis(m.axis)}, sign = ${m.flip ? -1 : 1}, speed = ${num(m.speed)}, amount = ${num(m.amount)}, plays = ${lua(m.plays)} }`)
+    return `  { model = \`${x.model}\`, pivot = vec3(${toGta(x.pivot).join(', ')}), motions = { ${motions.join(', ')} } },`
+  })
+  return `
+
+-- ===== Peças animadas da arma =====
+local WEAPON_PARTS = ${lua(code)}
+local PARTS = {
+${rows.join('\n')}
+}
+local function qmul(a, b)
+  return vec4(a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+    a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z)
+end
+local function qrot(q, v)
+  local X, Y, Z = qaxes(q)
+  return X * v.x + Y * v.y + Z * v.z
+end
+local function others(ax)
+  if math.abs(ax.x) > 0.5 then return vec3(0.0, 0.0, 1.0), vec3(0.0, -1.0, 0.0) end
+  if math.abs(ax.z) > 0.5 then return vec3(1.0, 0.0, 0.0), vec3(0.0, -1.0, 0.0) end
+  return vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0)
+end
+local function ease(x) if x <= 0 then return 0.0 elseif x >= 1 then return 1.0 end return 1 - (1 - x) ^ 3 end
+local function tri(x) return 1 - 4 * math.abs(math.floor(x - 0.25 + 0.5) - (x - 0.25)) end
+
+-- Mesmas fórmulas da prévia (Stage.applyMotion): q = rotação acumulada, d = deslocamento, nos eixos do modelo.
+local function motion(m, t, env, q, d)
+  local s, a, ax = m.speed, m.amount, m.axis
+  local u, v = others(ax)
+  local function rot(rad, x) return qmul(q, axisAngle(x or ax, rad * m.sign)) end
+  local function move(dist, x) return d + (x or ax) * (dist * m.sign) end
+  local k = m.kind
+  local w = t * s * math.pi * 2
+  if k == 'spin' then q = rot(math.rad(s) * t)
+  elseif k == 'counter-spin' then q = rot(-math.rad(s) * t)
+  elseif k == 'rock' then q = rot(math.rad(a) * math.sin(w) * env)
+  elseif k == 'bob' then d = move(a * math.sin(w) * env)
+  elseif k == 'hover' then d = move(a * 0.6 * math.sin(w) * env); q = rot(math.rad(4) * math.sin(t * s * math.pi) * env, u)
+  elseif k == 'shuttle' then d = move(a * tri(t * s) * env)
+  elseif k == 'orbit' then d = move(a * math.cos(w) * env, u); d = move(a * math.sin(w) * env, v)
+  elseif k == 'wobble' then q = rot(math.rad(a) * math.sin(w) * env, u); q = rot(math.rad(a) * 0.7 * math.sin(w * 1.37) * env, v)
+  elseif k == 'flip' then local n = math.floor(t * s); q = rot(math.pi * (n + ease((t * s - n) / 0.3)))
+  elseif k == 'tick' then
+    local n = math.floor(t * s)
+    local f = (t * s - n) / math.max(0.05, math.min(1, 0.12 * s))
+    local over = f < 1 and (ease(f) + math.sin(math.min(f, 1) * math.pi) * 0.15) or 1
+    q = rot(math.rad(a) * (n + over))
+  end
+  return q, d
+end
+
+local partObjs, partTime, partWeapon, fireEnv, lastShot = {}, {}, nil, 0.0, -10.0
+local function clearParts()
+  for _, o in pairs(partObjs) do if DoesEntityExist(o) then DeleteObject(o) end end
+  partObjs, partWeapon = {}, nil
+end
+
+CreateThread(function()
+  local hash = GetHashKey(WEAPON_PARTS)
+  for _, x in ipairs(PARTS) do RequestModel(x.model) end
+  while true do
+    local ped = PlayerPedId()
+    local weapon = GetCurrentPedWeaponEntityIndex(ped)
+    if not ON or GetSelectedPedWeapon(ped) ~= hash or weapon == 0 then
+      clearParts()
+      Wait(300)
+    else
+      if weapon ~= partWeapon then clearParts(); partWeapon = weapon end
+      local dt = GetFrameTime()
+      local now = GetGameTimer() / 1000.0
+      if IsPedShooting(ped) then lastShot = now end
+      fireEnv = (now - lastShot < 0.6) and 1.0 or math.max(0.0, fireEnv - dt * 2)
+      local reload = IsPedReloading(ped) and 1.0 or 0.0
+      local at = GetEntityCoords(weapon)
+      for i, x in ipairs(PARTS) do
+        local obj = partObjs[i]
+        if not HasModelLoaded(x.model) then RequestModel(x.model) end
+        if (not obj or not DoesEntityExist(obj)) and HasModelLoaded(x.model) then
+          obj = CreateObjectNoOffset(x.model, at.x, at.y, at.z, false, false, false)
+          SetEntityCollision(obj, false, false)
+          SetEntityCompletelyDisableCollision(obj, false, false)
+          partObjs[i] = obj
+        end
+        if obj then
+          local q, d = vec4(0.0, 0.0, 0.0, 1.0), vec3(0.0, 0.0, 0.0)
+          for _, m in ipairs(x.motions) do
+            local env = m.plays == 'fire' and fireEnv or (m.plays == 'reload' and reload or 1.0)
+            partTime[m.id] = (partTime[m.id] or 0.0) + dt * env
+            q, d = motion(m, partTime[m.id], env, q, d)
+          end
+          place(obj, weapon, toWorld(weapon, x.pivot + d - qrot(q, x.pivot)), q)
+        end
+      end
+      Wait(0)
+    end
+  end
+end)
+
+AddEventHandler('onResourceStop', function(name) if name == GetCurrentResourceName() then clearParts() end end)
+`
 }
 
 /** Timeline: cada anexo animado vira um objeto preso ao osso da arma, reposicionado a cada quadro. */
@@ -869,7 +1014,7 @@ function streamedYtds(p: Project, streams: StreamFile[], attachmentStreams: Map<
  * fxYtyp: .ytyp de cada objeto 3D de efeito (modelo → bytes), gerado pelo sidecar. Sem ele o objeto não é
  * registrado (o script ignora o efeito) em vez de virar um modelo de arma solto.
  */
-export function buildResource(p: Project, streams: StreamFile[], pictures: Map<string, Uint8Array>, attachmentStreams: Map<string, StreamFile[]> = new Map(), textures: Map<string, Uint8Array> = new Map(), effectYdr: ReadonlyMap<string, Uint8Array> = new Map(), fxYtyp: ReadonlyMap<string, Uint8Array> = new Map(), baseItem: string | null = null): ResourceFile[] {
+export function buildResource(p: Project, streams: StreamFile[], pictures: Map<string, Uint8Array>, attachmentStreams: Map<string, StreamFile[]> = new Map(), textures: Map<string, Uint8Array> = new Map(), effectYdr: ReadonlyMap<string, Uint8Array> = new Map(), fxYtyp: ReadonlyMap<string, Uint8Array> = new Map(), baseItem: string | null = null, parts: readonly PartExport[] = []): ResourceFile[] {
   const root = resourceName(p.weapon.code)
   const fx = effectModelsOf(p, effectYdr).filter((x) => fxYtyp.has(x.model))
   const fxNames = new Map(fx.map((x) => [x.e.id, x.model]))
@@ -878,11 +1023,11 @@ export function buildResource(p: Project, streams: StreamFile[], pictures: Map<s
   if (lost) throw new Error(`Efeito "${lost.name}": o objeto 3D não foi convertido para .ydr; no jogo ele viraria só imagem. Abra o objeto de novo e exporte.`)
   const ytds = streamedYtds(p, streams, attachmentStreams)
   const files: ResourceFile[] = [
-    { path: `${root}/fxmanifest.lua`, data: fxmanifest(p, pictures.size > 0, fx.map((x) => x.model)) },
+    { path: `${root}/fxmanifest.lua`, data: fxmanifest(p, pictures.size > 0, [...fx.map((x) => x.model), ...parts.map((x) => x.model)]) },
     { path: `${root}/meta/weapons.meta`, data: weaponsMeta(p, baseItem) },
     { path: `${root}/meta/weaponarchetypes.meta`, data: archetypesMeta(p, ytds) },
     { path: `${root}/meta/weaponanimations.meta`, data: animationsMeta(p) },
-    { path: `${root}/client/vellum_fx.lua`, data: clientLua(p, fxNames) },
+    { path: `${root}/client/vellum_fx.lua`, data: clientLua(p, fxNames, parts) },
     { path: `${root}/LEIA-ME.txt`, data: readme(p, streams) },
     { path: `${root}/projeto.vellum`, data: JSON.stringify(p, null, 2) },
   ]
@@ -900,6 +1045,10 @@ export function buildResource(p: Project, streams: StreamFile[], pictures: Map<s
     files.push({ path: `${root}/stream/${x.model}.ydr`, data: effectYdr.get(x.e.id)! })
     files.push({ path: `${root}/stream/${x.model}.ytyp`, data: fxYtyp.get(x.model)! })
   }
+  for (const x of parts) {
+    files.push({ path: `${root}/stream/${x.model}.ydr`, data: x.ydr })
+    files.push({ path: `${root}/stream/${x.model}.ytyp`, data: x.ytyp })
+  }
   for (const [name, data] of textures) files.push({ path: `${root}/texturas/${name}.png`, data })
   return files
 }
@@ -910,6 +1059,8 @@ export function streamName(fileName: string, code: string): string | null {
   const lower = fileName.toLowerCase()
   if (lower.endsWith('_hi.ydr')) return `${m}_hi.ydr`
   if (lower.endsWith('.ydr')) return `${m}.ydr`
+  // +hi.ytd é o dicionário do _hi.ydr: mantém separado (antes virava <m>.ytd e um sobrescrevia o outro).
+  if (lower.endsWith('+hi.ytd')) return `${m}+hi.ytd`
   if (lower.endsWith('.ytd')) return `${m}.ytd`
   return null
 }

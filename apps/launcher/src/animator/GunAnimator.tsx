@@ -272,7 +272,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
         </div>
       </header>
 
-      {exporting ? <ExportDialog project={project} onClose={() => setExporting(false)} /> : null}
+      {exporting ? <ExportDialog project={project} pivots={() => stage.current?.partPivots() ?? {}} onClose={() => setExporting(false)} /> : null}
       <div className="flex min-h-0 flex-1">
         {/* Peças */}
         <aside className="flex w-[clamp(208px,14vw,288px)] shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-ink-900">

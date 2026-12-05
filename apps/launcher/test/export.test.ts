@@ -119,7 +119,9 @@ test('efeitos: rastro com limite de pontos e objetos 3D apagados ao largar/parar
   const p = newProject()
   p.effects = [newEffect('trail'), newEffect('pictures')]
   const out = clientLua(p, new Map([[p.effects[1]!.id, 'w_vl_teste_fx1']]))
-  assert.match(out, /local TRAIL_MAX = 40/)
+  assert.match(out, /local TRAIL_MAX = 24/)
+  assert.match(out, /catmull\(a, b, c, d, k \/ sub\)/)
+  assert.match(out, /SetBackfaceculling\(false\)/)
   assert.match(out, /#list > TRAIL_MAX/)
   assert.match(out, /for ped in pairs\(state\) do if not active\[ped\] then clearState\(ped\) end end/)
   assert.match(out, /AddEventHandler\('onResourceStop'[\s\S]*clearState\(ped\)/)
@@ -193,4 +195,23 @@ test('timeline e objeto 3D: rotação por quatérnio nos eixos da arma (SetEntit
   assert.doesNotMatch(lua, /SetEntityRotation\(obj, wr\.x \+ rot\.x/)
   assert.doesNotMatch(lua, /GetWorldPositionOfEntityBone\(weapon, bone\)\s+or GetEntityCoords\(weapon\)\s+local fwd/)
   assert.match(lua, /local BARREL = vec3\(1, 0, 0\)/)
+})
+
+test('peças animadas viram prop próprio (.ydr + .ytyp + DLC_ITYP_REQUEST) com a mesma conta da prévia', async () => {
+  const { clientLua, streamName } = await import('../src/animator/export/resource.ts')
+  const p = newProject()
+  p.weapon.code = 'WEAPON_TESTE'
+  p.parts = [{ mesh: 'malha_2', pivotPreset: 'custom', pivot: [0.1, 0.2, 0.3], motions: [{ id: 'm1', kind: 'spin', axis: 'y', flip: false, speed: 90, amount: 0, plays: 'always' }], glow: null }] as never
+  const part = { mesh: 'malha_2', model: 'w_vl_teste_pt1', ydr: new Uint8Array([1]), ytyp: new Uint8Array([2]), pivot: [0.1, 0.2, 0.3] as [number, number, number] }
+  const files = buildResource(p, [], new Map(), new Map(), new Map(), new Map(), new Map(), null, [part])
+  const paths = files.map((f) => f.path)
+  assert.ok(paths.some((x) => x.endsWith('stream/w_vl_teste_pt1.ydr')) && paths.some((x) => x.endsWith('stream/w_vl_teste_pt1.ytyp')))
+  assert.match(String(files.find((f) => f.path.endsWith('fxmanifest.lua'))!.data), /DLC_ITYP_REQUEST' 'stream\/w_vl_teste_pt1\.ytyp'/)
+  const lua = clientLua(p, new Map(), [part])
+  // pivô (x, y, z) da prévia → (x, -z, y) no GTA; eixo y da prévia = Z do GTA.
+  assert.match(lua, /model = `w_vl_teste_pt1`, pivot = vec3\(0\.1, -0\.3, 0\.2\)/)
+  assert.match(lua, /kind = "spin", axis = vec3\(0, 0, 1\)/)
+  assert.match(lua, /place\(obj, weapon, toWorld\(weapon, x\.pivot \+ d - qrot\(q, x\.pivot\)\), q\)/)
+  assert.equal(streamName('w_ar_x+hi.ytd', 'WEAPON_TESTE'), 'w_vl_teste+hi.ytd')
+  assert.equal(streamName('w_ar_x.ytd', 'WEAPON_TESTE'), 'w_vl_teste.ytd')
 })

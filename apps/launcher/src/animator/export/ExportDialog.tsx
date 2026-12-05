@@ -8,7 +8,7 @@ import { pictureCanvas } from '../pictures'
 import { attachmentFiles, effectModels } from '../store'
 import { Stage } from '../engine'
 import type { Project } from '../types'
-import { BASES, buildResource, effectModelsOf, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
+import { BASES, buildResource, effectModelsOf, modelName, pictureFile, resourceName, streamName, weaponCode, type PartExport, type StreamFile } from './resource'
 import { suggestTexName } from './textureNames'
 import { getGtaPath } from '../../app/environment'
 import { rgbaOf } from '../../modules/vehicle/packer'
@@ -45,27 +45,57 @@ async function texturesOf(p: Project): Promise<Map<string, Uint8Array>> {
 /** Texturas novas no .ytd da arma: troca no .ytd enviado (mesmo nome) ou gera um .ytd só com elas. */
 async function applyTextures(m: string, streams: StreamFile[], textures: Map<string, Uint8Array>): Promise<string | null> {
   if (!textures.size) return null
-  const ydr = streams.find((x) => x.name === `${m}.ydr`)
-  if (ydr) {
-    // Textura embutida no .ydr vence o .ytd: com o mesmo nome, a nova nunca aparece no jogo.
+  // Textura embutida no .ydr (normal ou _hi) vence o .ytd: com o mesmo nome, a nova nunca aparece no jogo.
+  for (const ydr of streams.filter((x) => x.name === `${m}.ydr` || x.name === `${m}_hi.ydr`)) {
     const embedded = await api.cw.textures(ydr.data).catch(() => [])
     const clash = embedded.map((t) => t.name.toLowerCase()).filter((n) => textures.has(n))
-    if (clash.length) return `${m}.ydr ${tr('tem textura embutida com o mesmo nome')} (${clash.join(', ')}). ${tr('O jogo usa a embutida e ignora a nova. Tire as texturas embutidas no Sollumz/OpenIV ou dê outro nome à textura no Texture Lab e no shader.')}`
+    if (clash.length) return `${ydr.name} ${tr('tem textura embutida com o mesmo nome')} (${clash.join(', ')}). ${tr('O jogo usa a embutida e ignora a nova. Tire as texturas embutidas no Sollumz/OpenIV ou dê outro nome à textura no Texture Lab e no shader.')}`
   }
-  const i = streams.findIndex((x) => x.name === `${m}.ytd`)
-  if (i < 0) {
+  // .ytd da arma e o +hi (o _hi.ydr, usado de perto e em 1ª pessoa, lê o +hi): a nova entra nos dois.
+  const dicts = streams.map((x, i) => ({ x, i })).filter(({ x }) => x.name === `${m}.ytd` || x.name === `${m}+hi.ytd`)
+  if (!dicts.length) {
     streams.push({ name: `${m}.ytd`, data: await api.buildYtd(Array.from(textures.entries()).map(([name, png]) => ({ name, png }))) })
     return null
   }
-  const have = await api.cw.textures(streams[i]!.data)
-  let ytd = streams[i]!.data
-  for (const [name, png] of textures) {
-    const t = have.find((x) => x.name.toLowerCase() === name)
-    if (!t) return `${m}.ytd ${tr('não tem a textura')} "${name}" (${tr('tem')}: ${have.map((x) => x.name).join(', ') || '-'}). ${tr('O nome no Texture Lab tem que ser o da textura que o shader usa.')}`
-    ytd = await api.cw.ytdReplace(ytd, t.name, await rgbaOf(png, t.width, t.height))
+  const found = new Set<string>()
+  const names: string[] = []
+  for (const { x, i } of dicts) {
+    const have = await api.cw.textures(x.data)
+    names.push(...have.map((t) => t.name))
+    let ytd = x.data
+    for (const [name, png] of textures) {
+      const t = have.find((h) => h.name.toLowerCase() === name)
+      if (!t) continue
+      ytd = await api.cw.ytdReplace(ytd, t.name, await rgbaOf(png, t.width, t.height))
+      found.add(name)
+    }
+    streams[i] = { name: x.name, data: ytd }
   }
-  streams[i] = { name: `${m}.ytd`, data: ytd }
+  const miss = [...textures.keys()].filter((n) => !found.has(n))
+  if (miss.length) return `${m}.ytd ${tr('não tem a textura')} "${miss.join(', ')}" (${tr('tem')}: ${[...new Set(names)].join(', ') || '-'}). ${tr('O nome no Texture Lab tem que ser o da textura que o shader usa.')}`
   return null
+}
+
+/** Peças com movimento: cada uma sai do .ydr da arma para um .ydr próprio (prop animado pelo client.lua). */
+async function animatedParts(project: Project, m: string, streams: StreamFile[], pivots: Record<string, [number, number, number]>): Promise<{ parts: Map<string, { model: string; ydr: Uint8Array; pivot: [number, number, number] }>; error: string | null }> {
+  const parts = new Map<string, { model: string; ydr: Uint8Array; pivot: [number, number, number] }>()
+  const moving = project.parts.filter((x) => x.motions.length)
+  if (!moving.length) return { parts, error: null }
+  const i = streams.findIndex((x) => x.name === `${m}.ydr`)
+  if (i < 0) return { parts, error: tr('Peças animadas precisam do .ydr da arma nos arquivos do export (a peça sai dele).') }
+  const src = streams[i]!.data
+  let k = 0
+  for (const part of moving) {
+    const pivot = pivots[part.mesh]
+    if (!pivot) return { parts, error: `${tr('Peça')} "${part.mesh}": ${tr('abra a arma no editor antes de exportar (o pivô vem da prévia).')}` }
+    k++
+    parts.set(part.mesh, { model: `${m}_pt${k}`.slice(0, 40), ydr: await api.cw.ydrParts(src, [part.mesh], true), pivot })
+  }
+  streams[i] = { name: `${m}.ydr`, data: await api.cw.ydrParts(src, moving.map((x) => x.mesh), false) }
+  // O _hi.ydr (de perto/1ª pessoa) teria a peça parada no lugar: sai, o jogo usa o .ydr em todas as distâncias.
+  const hi = streams.findIndex((x) => x.name === `${m}_hi.ydr`)
+  if (hi >= 0) streams.splice(hi, 1)
+  return { parts, error: null }
 }
 
 /** Objeto 3D de efeito (.obj/.glb/.gltf/.fbx) → .ydr + .ytd (o jogo só carrega .ydr; sem isso vira imagem 2D). */
@@ -101,7 +131,7 @@ async function picturesOf(p: Project): Promise<Map<string, Uint8Array>> {
   return out
 }
 
-export function ExportDialog({ project, onClose }: { project: Project; onClose: () => void }) {
+export function ExportDialog({ project, pivots, onClose }: { project: Project; pivots: () => Record<string, [number, number, number]>; onClose: () => void }) {
   const [streams, setStreams] = useState<StreamFile[]>([])
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<string | null>(null)
@@ -151,6 +181,9 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
       const nextStreams = [...streams]
       const texProblem = await applyTextures(m, nextStreams, textures)
       if (texProblem) { setError(texProblem); return }
+      const moving = await animatedParts(project, m, nextStreams, pivots())
+      if (moving.error) { setError(moving.error); return }
+
       const effectYdr = new Map<string, Uint8Array>()
       const effectYtd = new Map<string, Uint8Array>()
       let k = 0
@@ -187,7 +220,9 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
         if (own) nextStreams.push({ name: `${x.model}.ytd`, data: own })
         fxYtyp.set(x.model, await api.cw.ytyp(effectYdr.get(x.e.id)!, x.model, false, own ? x.model : ytdNames.has(m) ? m : undefined))
       }
-      const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures, effectYdr, fxYtyp, baseInfo.xml)
+      const partFiles: PartExport[] = []
+      for (const [mesh, x] of moving.parts) partFiles.push({ mesh, model: x.model, ydr: x.ydr, pivot: x.pivot, ytyp: await api.cw.ytyp(x.ydr, x.model, false, ytdNames.has(m) ? m : undefined) })
+      const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures, effectYdr, fxYtyp, baseInfo.xml, partFiles)
       if (!extras.length) {
         setDone(await api.saveExport(`${resourceName(code)}.zip`, zip(files), 'weapon'))
         return
