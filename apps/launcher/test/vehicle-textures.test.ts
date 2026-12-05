@@ -53,7 +53,7 @@ test('UV: triângulo repetido fora de 0–1 volta para o quadrado sem inverter V
 test('Texture Studio: lista nomes pedidos pelo shader mesmo sem imagem, com o motivo', async () => {
   const { buildSlots } = await import('../src/modules/vehicle/textureSources.ts')
   const view = [{ ...tex('carro_body'), source: 'carro.ytd', index: 0 }, { ...tex('carro_extra'), source: 'carro.ytd', index: 1 }]
-  const parts = [
+  const parts: Array<{ samplers?: Record<string, string>; textures: string[] }> = [
     { samplers: { DiffuseSampler: 'carro_body', DiffuseSampler2: 'carro_sign_1' }, textures: ['carro_body', 'carro_sign_1'] },
     { samplers: { DiffuseSampler: 'vehicle_generic_smallspecmap' }, textures: ['vehicle_generic_smallspecmap'] },
   ]
