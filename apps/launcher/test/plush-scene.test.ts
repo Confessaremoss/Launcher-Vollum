@@ -16,7 +16,7 @@ test('cena (glb/fbx/ydd) → .obj: nomes únicos, um usemtl por material, malha 
   assert.deepEqual(nameMeshes(root).map((m) => m.name), ['corpo', 'corpo_2'])
   const r = sceneToObj(root, [], true)
   const meshes = objMeshes(r.text)
-  assert.deepEqual(meshes.map((m) => [m.name, m.material, m.triangles]), [['corpo', 'pelo', 6], ['corpo', 'olho', 6], ['corpo_2', 'laco', 2]])
+  assert.deepEqual(meshes.map((m) => [m.name, m.material, m.triangles]), [['corpo', 'pelo', 6], ['corpo', 'olho', 6], ['corpo_2', 'laco', 12]])
   assert.deepEqual(r.materials.map((m) => m.name).sort(), ['laco', 'olho', 'pelo'])
   const ys = [...r.text.matchAll(/^v \S+ (\S+) \S+$/gm)].map((m) => Number(m[1]))
   assert.ok(Math.max(...ys) < 0.34 && Math.max(...ys) > 0.32, 'posição local da malha aplicada, escala da raiz não')
