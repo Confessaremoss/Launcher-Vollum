@@ -92,3 +92,34 @@ export function wrapUvTriangles(uv: ArrayLike<number>): Float32Array {
   }
   return out
 }
+
+/** Entrada da lista do Texture Studio: textura do pacote ou só o nome que o shader pede. */
+export type Slot = {
+  name: string
+  /** A imagem, se algum dicionário carregado tem. */
+  tex: ViewTex | null
+  /** Malhas que usam como difusa ou livery. */
+  meshes: number
+  /** Por que não tem imagem (quando tex é null). */
+  reason: string | null
+}
+
+/**
+ * Lista do Texture Studio: toda textura dos dicionários + todo nome que os shaders pedem, mesmo sem
+ * imagem. Antes só o .ytd entrava: sem .ytd legível a tela ficava vazia e o UV ficava inacessível.
+ */
+export function buildSlots(parts: Array<{ samplers?: Record<string, string>; textures: string[] }>, view: ViewTex[]): Slot[] {
+  const count = new Map<string, number>()
+  for (const p of parts) {
+    for (const n of new Set([diffuseOf(p), p.samplers?.DiffuseSampler2?.toLowerCase() ?? null].filter(Boolean) as string[])) count.set(n, (count.get(n) ?? 0) + 1)
+  }
+  const byName = new Map(view.map((t) => [t.name.toLowerCase(), t]))
+  const names = [...new Set([...view.map((t) => t.name.toLowerCase()), ...count.keys()])]
+  return names
+    .map((n) => {
+      const tex = byName.get(n) ?? null
+      return { name: tex?.name ?? n, tex, meshes: count.get(n) ?? 0, reason: tex ? null : GAME_SHARED.test(n) ? 'textura do jogo (vehshare.ytd), não vem no addon' : 'não está em nenhum .ytd carregado nem embutida no .yft' }
+    })
+    // Em uso primeiro, depois as que têm imagem.
+    .sort((a, b) => Number(b.meshes > 0) - Number(a.meshes > 0) || Number(!!b.tex) - Number(!!a.tex) || a.name.localeCompare(b.name))
+}

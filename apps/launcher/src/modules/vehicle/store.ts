@@ -1,7 +1,7 @@
 // Veículo aberto no módulo Carros, compartilhado entre o Vehicle Editor e o Texture Studio.
 import { api } from '../../api'
 import { unzipAny } from '../../animator/export/zip'
-import { ytdTextures, type TexInfo } from '../clothing/texture'
+import { ytdTextures, ytdTexturesDetailed, type TexInfo } from '../clothing/texture'
 import { initialHandling, type HandlingState } from './handling'
 import { coverage, coverageText, mergeTextures, type TexList, type ViewTex } from './textureSources'
 
@@ -126,10 +126,15 @@ export async function loadVehicle(files: File[], onStep: (s: LoadStep) => void):
   ]
   const lists: TexList[] = []
   for (const s of sources) {
-    try { lists.push({ source: s.source, list: s.bytes === (ytd ?? yft).data ? textures : await ytdTextures(s.bytes) }) }
-    catch (e) { lists.push({ source: s.source, list: null, error: e instanceof Error ? e.message : String(e) }) }
+    const embedded = s.source.endsWith('(embutidas)')
+    const r = await ytdTexturesDetailed(s.bytes)
+    // .yft sem textura embutida é normal; .ytd sem nada legível não: vira erro com o motivo.
+    if (embedded && !r.list.length) lists.push({ source: s.source, list: [] })
+    else if (!r.list.length) lists.push({ source: s.source, list: null, error: r.error ?? 'nenhuma textura legível no arquivo' })
+    else lists.push({ source: s.source, list: r.list })
   }
-  const merged = mergeTextures(lists.filter((l) => !(l.source.endsWith('(embutidas)') && l.list?.length === 0)))
+  const merged = mergeTextures(lists)
+  if (!ytd) merged.log.unshift('nenhum .ytd no que foi carregado: só as texturas embutidas no .yft (envie o .ytd do carro junto)')
   onStep('preview')
   const glb = (await api.cw.model(yft.data, 'yft')).buffer as ArrayBuffer
   const parts = glbParts(glb)

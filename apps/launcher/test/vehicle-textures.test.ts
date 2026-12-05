@@ -49,3 +49,24 @@ test('UV: triângulo repetido fora de 0–1 volta para o quadrado sem inverter V
   // NaN não vira linha no canvas.
   assert.deepEqual([...wrapUvTriangles([Number.NaN, 0, 0, 0, 0, 0])], [0, 0, 0, 0, 0, 0])
 })
+
+test('Texture Studio: lista nomes pedidos pelo shader mesmo sem imagem, com o motivo', async () => {
+  const { buildSlots } = await import('../src/modules/vehicle/textureSources.ts')
+  const view = [{ ...tex('carro_body'), source: 'carro.ytd', index: 0 }, { ...tex('carro_extra'), source: 'carro.ytd', index: 1 }]
+  const parts: Array<{ samplers?: Record<string, string>; textures: string[] }> = [
+    { samplers: { DiffuseSampler: 'carro_body', DiffuseSampler2: 'carro_sign_1' }, textures: ['carro_body', 'carro_sign_1'] },
+    { samplers: { DiffuseSampler: 'vehicle_generic_smallspecmap' }, textures: ['vehicle_generic_smallspecmap'] },
+  ]
+  const slots = buildSlots(parts, view)
+  const by = new Map(slots.map((x) => [x.name.toLowerCase(), x]))
+  assert.equal(by.get('carro_body')?.tex?.source, 'carro.ytd')
+  assert.equal(by.get('carro_body')?.meshes, 1)
+  assert.equal(by.get('carro_sign_1')?.tex, null)
+  assert.match(by.get('carro_sign_1')?.reason ?? '', /não está em nenhum \.ytd/)
+  assert.match(by.get('vehicle_generic_smallspecmap')?.reason ?? '', /vehshare/)
+  assert.equal(by.get('carro_extra')?.meshes, 0)
+  // Sem nenhuma textura lida: a lista ainda tem os nomes do shader (o UV fica acessível).
+  assert.equal(buildSlots(parts, []).length, 3)
+  // Em uso vem antes de não usada.
+  assert.equal(slots[slots.length - 1]!.name, 'carro_extra')
+})
