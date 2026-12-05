@@ -923,5 +923,15 @@
  "faltam ossos no esqueleto da arma": "weapon skeleton is missing bones",
  "Crie esses ossos no Sollumz (armature da arma) e exporte o .ydr de novo; sem eles o jogo fecha ao puxar a arma.": "Create these bones in Sollumz (weapon armature) and export the .ydr again; without them the game closes when drawing the weapon.",
  "Arma: efeitos 3D viram prop (.ytyp), txd sempre válido e checagem de ossos antes do export. Blindagem confere o .yft regravado. Pelúcia exporta com o servidor atual.": "Weapon: 3D effects become props (.ytyp), txd always valid and bone check before export. Armor verifies the re-saved .yft. Plush exports with the current server.",
- "Arma: anexo instalado só entra com o modelo carregado (sem Default automático), nada preso ao objeto da arma e /vellumfx para diagnóstico.": "Weapon: installed attachments only go on once their model is loaded (no automatic Default), nothing attached to the weapon object, and /vellumfx for diagnostics."
+ "Arma: anexo instalado só entra com o modelo carregado (sem Default automático), nada preso ao objeto da arma e /vellumfx para diagnóstico.": "Weapon: installed attachments only go on once their model is loaded (no automatic Default), nothing attached to the weapon object, and /vellumfx for diagnostics.",
+ "tem textura embutida com o mesmo nome": "has an embedded texture with the same name",
+ "O jogo usa a embutida e ignora a nova. Tire as texturas embutidas no Sollumz/OpenIV ou dê outro nome à textura no Texture Lab e no shader.": "The game uses the embedded one and ignores the new one. Remove the embedded textures in Sollumz/OpenIV or give the texture another name in Texture Lab and in the shader.",
+ "não tem a textura": "does not have the texture",
+ "tem": "has",
+ "O nome no Texture Lab tem que ser o da textura que o shader usa.": "The name in Texture Lab must be the texture the shader uses.",
+ "sem malha para converter": "no mesh to convert",
+ "Configure a pasta do GTA V na barra de status do Início: a mira e a posição da arma na mão vêm da arma base do seu jogo.": "Set the GTA V folder in the Home status bar: the weapon's aim and position in the hand come from the base weapon in your game.",
+ "Prévia no osso do personagem do jogo (pose de bind): posição em metros nos eixos do osso, rotação na ordem 2, igual ao script.": "Preview on the game character's bone (bind pose): position in meters on the bone axes, rotation order 2, same as the script.",
+ "Prévia aproximada (manequim sem esqueleto). Configure a pasta do GTA V e escaneie o catálogo para ver no osso real.": "Approximate preview (mannequin without skeleton). Set the GTA V folder and scan the catalog to see it on the real bone.",
+ "Carro spawna sempre (modelName/txdName/handlingId/stream conferidos, ponto decimal); arma com textura nova de verdade, mira da arma base e objeto 3D girando como na prévia; pelúcia no osso real com ordem de rotação 2.": "Car always spawns (modelName/txdName/handlingId/stream checked, decimal point); weapon with the new texture for real, aim from the base weapon and 3D object spinning like the preview; plush on the real bone with rotation order 2."
 }

@@ -19,15 +19,32 @@ namespace VellumCW;
 public static class Ytyp
 {
     /// Ossos do .ydr (o jogo prende componentes e efeitos neles; sem esqueleto a arma não tem gun_root).
+    /// Ossos do .ydr/.ydd: nomes (pré-voo do export de arma) e transformação local de cada osso
+    /// (tag, pai, posição, rotação, escala) para montar o esqueleto de bind no launcher (prévia da pelúcia).
     public static object Bones(string file)
     {
         var data = File.ReadAllBytes(file);
         if (data.Length < 16 || BitConverter.ToUInt32(data, 0) != 0x37435352) return new { ok = false, error = $"{Path.GetFileName(file)} não é RSC7" };
-        var d = Convert.LoadRes<YdrFile>(data)?.Drawable;
-        if (d == null) return new { ok = false, error = $"{Path.GetFileName(file)}: .ydr sem drawable" };
-        var bones = d.Skeleton?.Bones?.Items?.Where(b => b != null).Select(b => b.Name ?? "").ToArray() ?? Array.Empty<string>();
+        DrawableBase d = null;
+        try { d = Convert.LoadRes<YdrFile>(data)?.Drawable; } catch { d = null; }
+        if (d?.Skeleton == null)
+        {
+            try { d = Convert.LoadRes<YddFile>(data)?.Drawables?.FirstOrDefault(x => x?.Skeleton != null) ?? d; } catch { }
+        }
+        if (d == null) return new { ok = false, error = $"{Path.GetFileName(file)}: sem drawable" };
+        var items = d.Skeleton?.Bones?.Items?.Where(b => b != null).ToArray() ?? Array.Empty<Bone>();
+        var bones = items.Select(b => b.Name ?? "").ToArray();
+        var xf = items.Select(b => new
+        {
+            tag = (int)b.Tag,
+            name = b.Name ?? "",
+            parent = (int)b.ParentIndex,
+            t = new[] { b.Translation.X, b.Translation.Y, b.Translation.Z },
+            q = new[] { b.Rotation.X, b.Rotation.Y, b.Rotation.Z, b.Rotation.W },
+            s = new[] { b.Scale.X, b.Scale.Y, b.Scale.Z },
+        }).ToArray();
         var geoms = d.DrawableModels?.High?.Sum(m => m?.Geometries?.Length ?? 0) ?? 0;
-        return new { ok = true, skeleton = d.Skeleton != null, bones, geometries = geoms };
+        return new { ok = true, skeleton = d.Skeleton != null, bones, xf, geometries = geoms };
     }
 
     static readonly Regex NameRe = new("^[a-z][a-z0-9_]{1,62}$");

@@ -55,6 +55,7 @@ public static class Program
                     "ytyp" => Ytyp.Build(req),
                     "ydrbones" => Ytyp.Bones((string)req["file"]),
                     "objydr" => ObjYdr.Build(req),
+                    "weaponinfo" => Gta.WeaponInfo((string)req["gta"], (string)req["name"]),
                     _ => new { ok = false, error = "comando desconhecido: " + cmd },
                 };
                 Write(res);
@@ -182,6 +183,49 @@ public static class Gta
         Directory.CreateDirectory(Path.GetDirectoryName(outFile));
         File.WriteAllBytes(outFile, data);
         return new { ok = true, file = outFile, bytes = data.Length };
+    }
+
+    /// Bloco CWeaponInfo da arma base, lido do weapons.meta da instalação do usuário (update.rpf vence
+    /// o common.rpf). O launcher copia dele câmera, mira, offsets de 1ª pessoa, IK e recuo: sem esses
+    /// campos o jogo usa zero e a arma fica deslocada na mão e na mira.
+    public static object WeaponInfo(string gta, string name)
+    {
+        if (string.IsNullOrEmpty(name) || !System.Text.RegularExpressions.Regex.IsMatch(name, "^WEAPON_[A-Z0-9_]{1,40}$")) return new { ok = false, error = "arma base inválida" };
+        if (!keysLoaded) { var r = Init(gta); if (!keysLoaded) return r; }
+        var needle = "<Name>" + name + "</Name>";
+        foreach (var rel in new[] { Path.Combine("update", "update.rpf"), "common.rpf" })
+        {
+            var top = Path.Combine(gta, rel);
+            if (!File.Exists(top)) continue;
+            RpfFile rf;
+            try { rf = Open(top, rel.Replace('\\', '/'), null); } catch (Exception ex) { return new { ok = false, error = rel + ": " + ex.Message }; }
+            string found = null;
+            Walk(rf, fe =>
+            {
+                if (found != null) return;
+                var lower = fe.Path.Replace('\\', '/').ToLowerInvariant();
+                if (!lower.EndsWith(".meta") || !lower.Contains("/data/ai/") || !System.IO.Path.GetFileName(lower).StartsWith("weapon")) return;
+                var bytes = fe.File.ExtractFile(fe);
+                if (bytes == null) return;
+                var text = System.Text.Encoding.UTF8.GetString(bytes);
+                var at = text.IndexOf(needle, StringComparison.Ordinal);
+                if (at < 0) return;
+                var start = text.LastIndexOf("<Item type=\"CWeaponInfo\">", at, StringComparison.Ordinal);
+                if (start < 0) return;
+                // Fecha no </Item> do mesmo nível (o bloco tem <Item> aninhados).
+                int depth = 0, i = start;
+                var re = new System.Text.RegularExpressions.Regex("<(/?)Item\\b[^>]*?(/?)>");
+                for (var m = re.Match(text, start); m.Success; m = m.NextMatch())
+                {
+                    if (m.Groups[2].Value == "/") continue;
+                    depth += m.Groups[1].Value == "/" ? -1 : 1;
+                    if (depth == 0) { i = m.Index + m.Length; break; }
+                }
+                if (depth == 0 && i > start) found = text.Substring(start, i - start);
+            });
+            if (found != null) return new { ok = true, xml = found, source = rel.Replace('\\', '/') };
+        }
+        return new { ok = false, error = $"{name} não está no weapons.meta da instalação" };
     }
 
     static string FindGtaDir(string top)

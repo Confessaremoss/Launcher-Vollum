@@ -70,6 +70,27 @@ const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const num = (n: number, d = 3) => (Number.isFinite(n) ? Number(n.toFixed(d)) : 0)
 const lua = (s: string) => JSON.stringify(s)
 
+/** Rotação da prévia (Euler XYZ do three, graus, Y para cima) → quatérnio nos eixos do GTA (x, -z, y). */
+export function quatGta(rot: Vec3): [number, number, number, number] {
+  const r = rot.map((d) => (d * Math.PI) / 180)
+  const [cx, cy, cz] = r.map((a) => Math.cos(a / 2)) as [number, number, number]
+  const [sx, sy, sz] = r.map((a) => Math.sin(a / 2)) as [number, number, number]
+  // three.js Euler 'XYZ' → quatérnio (mesma fórmula do Quaternion.setFromEuler).
+  const x = sx * cy * cz + cx * sy * sz
+  const y = cx * sy * cz - sx * cy * sz
+  const z = cx * cy * sz + sx * sy * cz
+  const w = cx * cy * cz - sx * sy * sz
+  // Troca de eixos (x, y, z)three → (x, -z, y)GTA é uma rotação própria: a parte vetorial muda igual a um ponto.
+  return [num(x, 6), num(-z, 6), num(y, 6), num(w, 6)]
+}
+
+/** Eixo do cano no modelo, nos eixos do GTA. */
+export function barrelGta(p: Project): Vec3 {
+  const v: Vec3 = [0, 0, 0]
+  v[{ x: 0, y: 1, z: 2 }[p.weapon.barrel]] = p.weapon.barrelFlip ? -1 : 1
+  return toGta(v).map((n) => (n === 0 ? 0 : n)) as Vec3
+}
+
 /** glTF (Y para cima) → GTA (Z para cima). */
 export function toGta([x, y, z]: Vec3): Vec3 {
   return [num(x, 4), num(-z, 4), num(y, 4)]
@@ -83,7 +104,55 @@ function flags(kind: Base['kind'], fullAuto: boolean): string {
   return list.join(' ')
 }
 
-export function weaponsMeta(p: Project): string {
+/** Filhos diretos de um bloco <Item type="CWeaponInfo">…</Item>: [nome da tag, xml do filho]. */
+export function itemChildren(item: string): Array<[string, string]> {
+  const open = item.indexOf('>')
+  const close = item.lastIndexOf('</Item>')
+  if (open < 0 || close < open) return []
+  const body = item.slice(open + 1, close).replace(/<!--[\s\S]*?-->/g, '')
+  const out: Array<[string, string]> = []
+  const re = /<(\/?)([A-Za-z_][\w]*)\b[^>]*?(\/?)>/g
+  let depth = 0
+  let start = -1
+  let name = ''
+  for (let m = re.exec(body); m; m = re.exec(body)) {
+    const closing = m[1] === '/'
+    const self = m[3] === '/'
+    if (!closing && depth === 0) { start = m.index; name = m[2]! }
+    if (self) { if (depth === 0) out.push([name, body.slice(start, m.index + m[0].length)]); continue }
+    depth += closing ? -1 : 1
+    if (depth === 0 && closing) out.push([name, body.slice(start, m.index + m[0].length)])
+    if (depth < 0) return []
+  }
+  return depth === 0 ? out : []
+}
+
+/**
+ * Campos da arma base que o VELLUM NÃO gera e que o jogo precisa para a arma ficar no lugar: câmeras, FOV,
+ * offsets de mira e de 1ª pessoa (FirstPerson*, AimOffset*, TorsoAimOffset), IK de recuo, retícula, recuo.
+ * Sem eles o parser usa zero e a arma fica deslocada na mão e na mira. AttachPoints da base nunca vêm
+ * (são componentes da arma original, encaixariam peças de outra arma no modelo novo).
+ */
+const BASE_SKIP = new Set(['Name', 'Model', 'Audio', 'Slot', 'AmmoInfo', 'ClipSize', 'AccuracySpread', 'RecoilShakeAmplitude', 'Damage', 'Force', 'ForceHitPed', 'Penetration', 'WeaponRange', 'DamageFallOffRangeMin', 'DamageFallOffRangeMax', 'DamageFallOffModifier', 'TimeBetweenShots', 'AnimReloadRate', 'HeadShotDamageModifierAI', 'HeadShotDamageModifierPlayer', 'HumanNameHash', 'StatName', 'WeaponFlags', 'AttachPoints', 'Group', 'WheelSlot', 'DamageType', 'FireType', 'Explosion', 'BulletsInBatch', 'BatchSpread', 'ReloadTimeMP', 'ReloadTimeSP'])
+
+/** Do bloco da base, o que entra no nosso CWeaponInfo (sem repetir o que geramos). */
+export function baseFields(baseItem: string | null | undefined): string {
+  if (!baseItem) return ''
+  const kids = itemChildren(baseItem)
+  if (!kids.length) throw new Error('CWeaponInfo da arma base ilegível')
+  return kids.filter(([n]) => !BASE_SKIP.has(n)).map(([, x]) => `\n          ${x}`).join('')
+}
+
+/** WeaponFlags: as da base (corretas para a animação/IK dela) com Automatic conforme o projeto. */
+function mergedFlags(baseItem: string | null | undefined, kind: Base['kind'], fullAuto: boolean): string {
+  const m = baseItem ? /<WeaponFlags>([^<]*)<\/WeaponFlags>/.exec(baseItem) : null
+  if (!m) return flags(kind, fullAuto)
+  const list = m[1]!.split(/\s+/).filter((f) => f && f !== 'Automatic')
+  if (fullAuto) list.push('Automatic')
+  return list.join(' ')
+}
+
+export function weaponsMeta(p: Project, baseItem?: string | null): string {
   const w = p.weapon
   const code = weaponCode(w.code)
   const base = BASES[w.basedOn] ?? BASES['Carbine Rifle']!
@@ -143,8 +212,8 @@ export function weaponsMeta(p: Project): string {
           <WheelSlot>${base.wheel}</WheelSlot>
           <Group>${base.group}</Group>
           <AmmoInfo ref="${ammo}" />
-          <AimingInfo ref="${base.kind === 'pistol' ? 'PISTOL_2H_BASE_STRAFE' : 'RIFLE_LO_BASE_STRAFE'}" />
-          <ClipSize value="${Math.max(1, Math.round(w.magazine))}" />
+${baseItem ? '' : `          <AimingInfo ref="${base.kind === 'pistol' ? 'PISTOL_2H_BASE_STRAFE' : 'RIFLE_LO_BASE_STRAFE'}" />
+`}          <ClipSize value="${Math.max(1, Math.round(w.magazine))}" />
           <AccuracySpread value="${num(w.spread)}" />
           <AccurateModeAccuracyModifier value="0.5" />
           <RunAndGunAccuracyModifier value="2.0" />
@@ -169,9 +238,9 @@ export function weaponsMeta(p: Project): string {
           <HeadShotDamageModifierAI value="${num(w.headshot)}" />
           <HeadShotDamageModifierPlayer value="${num(w.headshot)}" />
           <HumanNameHash>${code}</HumanNameHash>
-          <MovementModeConditionalIdle>MMI_2Handed</MovementModeConditionalIdle>
-          <StatName>${code.slice(7)}</StatName>
-          <WeaponFlags>${flags(base.kind, w.fullAuto)}</WeaponFlags>${attachPointsXml(p)}
+${baseItem ? '' : `          <MovementModeConditionalIdle>MMI_2Handed</MovementModeConditionalIdle>
+`}          <StatName>${code.slice(7)}</StatName>
+          <WeaponFlags>${mergedFlags(baseItem, base.kind, w.fullAuto)}</WeaponFlags>${attachPointsXml(p)}${baseFields(baseItem)}
         </Item>
       </Infos>
     </Item>
@@ -359,6 +428,34 @@ local EFFECTS = {
 ${fx.join('\n')}
 }
 
+-- Eixo do cano no modelo (eixos do GTA) e eixos de giro do objeto 3D (x, y, z da prévia → GTA).
+local BARREL = vec3(${barrelGta(p).join(', ')})
+local SPIN_AXIS = { x = vec3(1.0, 0.0, 0.0), y = vec3(0.0, 0.0, 1.0), z = vec3(0.0, -1.0, 0.0) }
+
+local function cross(a, b) return vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) end
+local function unit(v) local l = #v; if l < 1e-6 then return v end; return v / l end
+-- Quatérnio (x, y, z, w) → colunas X, Y, Z da rotação.
+local function qaxes(q)
+  local x, y, z, w = q.x, q.y, q.z, q.w
+  return vec3(1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)),
+    vec3(2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)),
+    vec3(2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y))
+end
+local function axisAngle(a, rad) local s = math.sin(rad / 2); return vec4(a.x * s, a.y * s, a.z * s, math.cos(rad / 2)) end
+-- Objeto com posição no mundo e rotação q nos eixos da arma (X direita, Y frente, Z cima do modelo).
+-- SetEntityMatrix: nada de somar ângulos de Euler (só funciona com a arma reta) nem de prender ao objeto da arma.
+local function place(obj, weapon, pos, q)
+  local fwd, right, up = GetEntityMatrix(weapon)
+  local X, Y, Z = qaxes(q)
+  local function w(v) return right * v.x + fwd * v.y + up * v.z end
+  local f, r, u = w(Y), w(X), w(Z)
+  SetEntityMatrix(obj, f.x, f.y, f.z, r.x, r.y, r.z, u.x, u.y, u.z, pos.x, pos.y, pos.z)
+end
+local function toWorld(weapon, p)
+  local fwd, right, up, at = GetEntityMatrix(weapon)
+  return at + right * p.x + fwd * p.y + up * p.z
+end
+
 local COMPONENTS = { ${attachmentsOf(p).map((a, i) => (a.installed && !animated.has(a.id) ? `\`${componentName(p.weapon.code, i)}\`` : '')).filter(Boolean).join(', ')} }
 
 -- Diagnóstico: "setr vellum_fx 0" (ou /vellumfx no F8) desliga anexos automáticos, efeitos e partes animadas
@@ -486,14 +583,20 @@ local function tick(ped, weapon, dt, t)
         end
         s.objects[e.id] = list
       end
+      -- Mesmo giro da prévia: órbita em volta do eixo do cano, raio com wobble, giro no próprio eixo do objeto.
+      local wf, wr, wu = GetEntityMatrix(weapon)
+      local function w(v) return wr * v.x + wf * v.y + wu * v.z end
+      local b = unit(w(BARREL))
+      local u = w(vec3(0.0, 0.0, 1.0))
+      if math.abs(u.x * b.x + u.y * b.y + u.z * b.z) > 0.9 then u = w(vec3(0.0, -1.0, 0.0)) end
+      local v = unit(cross(b, u))
+      u = unit(cross(v, b))
       for i, obj in ipairs(list or {}) do
-        local ang = math.rad(e.circleSpeed * t) + (i - 1) / e.count * math.pi * 2
-        local pos = origin + vec3(0.0, 0.0, math.cos(ang) * e.distance) + fwd * (math.sin(ang) * e.distance)
-        SetEntityCoordsNoOffset(obj, pos.x, pos.y, pos.z, false, false, false)
-        local a = (e.modelSpin * t + i * 40) % 360.0
-        if e.modelAxis == 'x' then SetEntityRotation(obj, a, 0.0, 0.0, 2, false)
-        elseif e.modelAxis == 'z' then SetEntityRotation(obj, 0.0, a, 0.0, 2, false)
-        else SetEntityRotation(obj, 0.0, 0.0, a, 2, false) end
+        local k = i - 1
+        local ang = math.rad(e.circleSpeed) * t + k / math.max(1, e.count) * math.pi * 2
+        local r = (e.count == 1 and e.distance == 0) and 0.0 or (e.distance + math.sin(t * 2.3 + k) * e.wobble * e.distance * 0.3)
+        local pos = origin + u * (math.cos(ang) * r) + v * (math.sin(ang) * r)
+        place(obj, weapon, pos, axisAngle(SPIN_AXIS[e.modelAxis] or SPIN_AXIS.y, math.rad(e.modelSpin) * t + k))
       end
     elseif e.kind == 'pictures' and e.movement == 'circle' then
       for i = 0, e.count - 1 do
@@ -607,8 +710,8 @@ export function timelineLua(p: Project): string {
   const tracks = list.map(({ a, i, keys }) => {
     const ks = keys.map((k) => {
       const [px, py, pz] = toGta([a.at[0] + k.pos[0], a.at[1] + k.pos[1], a.at[2] + k.pos[2]])
-      const [rx, ry, rz] = toGta(k.rot)
-      return `{ f = ${Math.round(k.frame)}, p = vec3(${px}, ${py}, ${pz}), r = vec3(${rx}, ${ry}, ${rz}), ease = ${k.ease === 'ease' ? 'true' : 'false'} }`
+      const [qx, qy, qz, qw] = quatGta(k.rot)
+      return `{ f = ${Math.round(k.frame)}, p = vec3(${px}, ${py}, ${pz}), q = vec4(${qx}, ${qy}, ${qz}, ${qw}), ease = ${k.ease === 'ease' ? 'true' : 'false'} }`
     })
     return `  { model = \`${componentModel(p.weapon.code, i)}\`, bone = ${lua(a.bone)}, keys = {\n    ${ks.join(',\n    ')},\n  } },`
   })
@@ -619,19 +722,28 @@ local TRACKS = {
 ${tracks.join('\n')}
 }
 
+local function slerp(a, b, t)
+  local d = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w
+  if d < 0 then b = b * -1.0; d = -d end
+  if d > 0.9995 then local q = a + (b - a) * t; return q / #q end
+  local th = math.acos(d)
+  local s = math.sin(th)
+  return a * (math.sin((1 - t) * th) / s) + b * (math.sin(t * th) / s)
+end
+
 local function sample(keys, f)
   local first, last = keys[1], keys[#keys]
-  if f <= first.f then return first.p, first.r end
-  if f >= last.f then return last.p, last.r end
+  if f <= first.f then return first.p, first.q end
+  if f >= last.f then return last.p, last.q end
   for i = 1, #keys - 1 do
     local a, b = keys[i], keys[i + 1]
     if f <= b.f then
       local t = (f - a.f) / (b.f - a.f)
       if a.ease then t = t * t * (3.0 - 2.0 * t) end
-      return a.p + (b.p - a.p) * t, a.r + (b.r - a.r) * t
+      return a.p + (b.p - a.p) * t, slerp(a.q, b.q, t)
     end
   end
-  return last.p, last.r
+  return last.p, last.q
 end
 
 local props = {} -- por ped: objetos dos anexos
@@ -681,16 +793,11 @@ CreateThread(function()
         for i, tr in ipairs(TRACKS) do
           local obj = props[ped][i]
           if obj and DoesEntityExist(obj) then
-            local pos, rot = sample(tr.keys, f)
+            local pos, q = sample(tr.keys, f)
             -- Sem AttachEntityToEntity na arma: o jogo apaga e recria o objeto da arma (troca, 1ª pessoa, recarga)
-            -- e um filho preso a ele fica pendurado. Posição no mundo a cada quadro, a partir do osso da arma.
-            local bone = GetEntityBoneIndexByName(weapon, tr.bone)
-            local base = bone ~= -1 and GetWorldPositionOfEntityBone(weapon, bone) or GetEntityCoords(weapon)
-            local fwd, right, up = GetEntityMatrix(weapon)
-            local w = base + right * pos.x + fwd * pos.y + up * pos.z
-            local wr = GetEntityRotation(weapon, 2)
-            SetEntityCoordsNoOffset(obj, w.x, w.y, w.z, false, false, false)
-            SetEntityRotation(obj, wr.x + rot.x, wr.y + rot.y, wr.z + rot.z, 2, false)
+            -- e um filho preso a ele fica pendurado. A posição da chave já é no espaço do modelo (ponto do anexo +
+            -- deslocamento da timeline), então parte da origem da arma, não do osso (somar o osso deslocava a peça).
+            place(obj, weapon, toWorld(weapon, pos), q)
           end
         end
       end
@@ -762,14 +869,17 @@ function streamedYtds(p: Project, streams: StreamFile[], attachmentStreams: Map<
  * fxYtyp: .ytyp de cada objeto 3D de efeito (modelo → bytes), gerado pelo sidecar. Sem ele o objeto não é
  * registrado (o script ignora o efeito) em vez de virar um modelo de arma solto.
  */
-export function buildResource(p: Project, streams: StreamFile[], pictures: Map<string, Uint8Array>, attachmentStreams: Map<string, StreamFile[]> = new Map(), textures: Map<string, Uint8Array> = new Map(), effectYdr: ReadonlyMap<string, Uint8Array> = new Map(), fxYtyp: ReadonlyMap<string, Uint8Array> = new Map()): ResourceFile[] {
+export function buildResource(p: Project, streams: StreamFile[], pictures: Map<string, Uint8Array>, attachmentStreams: Map<string, StreamFile[]> = new Map(), textures: Map<string, Uint8Array> = new Map(), effectYdr: ReadonlyMap<string, Uint8Array> = new Map(), fxYtyp: ReadonlyMap<string, Uint8Array> = new Map(), baseItem: string | null = null): ResourceFile[] {
   const root = resourceName(p.weapon.code)
   const fx = effectModelsOf(p, effectYdr).filter((x) => fxYtyp.has(x.model))
   const fxNames = new Map(fx.map((x) => [x.e.id, x.model]))
+  // Fail-closed: efeito com objeto 3D que não virou .ydr + .ytyp cairia na imagem 2D no jogo.
+  const lost = p.effects.find((e) => e.kind === 'pictures' && e.model && !fxNames.has(e.id))
+  if (lost) throw new Error(`Efeito "${lost.name}": o objeto 3D não foi convertido para .ydr; no jogo ele viraria só imagem. Abra o objeto de novo e exporte.`)
   const ytds = streamedYtds(p, streams, attachmentStreams)
   const files: ResourceFile[] = [
     { path: `${root}/fxmanifest.lua`, data: fxmanifest(p, pictures.size > 0, fx.map((x) => x.model)) },
-    { path: `${root}/meta/weapons.meta`, data: weaponsMeta(p) },
+    { path: `${root}/meta/weapons.meta`, data: weaponsMeta(p, baseItem) },
     { path: `${root}/meta/weaponarchetypes.meta`, data: archetypesMeta(p, ytds) },
     { path: `${root}/meta/weaponanimations.meta`, data: animationsMeta(p) },
     { path: `${root}/client/vellum_fx.lua`, data: clientLua(p, fxNames) },

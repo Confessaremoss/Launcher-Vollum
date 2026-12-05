@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { api, canExport } from '../../api'
 import { zip } from '../../animator/export/zip'
 import { btn } from '../../app/buttons'
@@ -15,40 +13,12 @@ import { buildPlushPack, COMMAND, groupPlushFiles, plushProblems, untouched, typ
 import { BONES, defaultAttach, PRESETS, type Attach, type Vec3 } from './plushScript'
 import { PlushViewer, SHORTCUTS } from './plushViewer'
 import { nameMeshes, sceneToObj } from './sceneExport'
+import { flipsUv, loadScene, toPng } from './sceneLoad'
+import { worldFrames } from './plushMath'
+import { characterRig } from '../clothing/body'
 
 const slug = (s: string) => s.toLowerCase().replace(/\.[^.]+$/, '').replace(/[^a-z0-9_]+/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 63)
 const base = (n: string) => n.split(/[\\/]/).pop()!.toLowerCase()
-
-/** Imagem (bytes ou já carregada) → PNG de até 2048 px; sem imagem, um PNG liso da cor do material. */
-async function toPng(src: Uint8Array | CanvasImageSource | null, color: [number, number, number]): Promise<Uint8Array> {
-  const canvas = document.createElement('canvas')
-  const g = canvas.getContext('2d')!
-  const img = src instanceof Uint8Array ? await createImageBitmap(new Blob([src.slice().buffer as ArrayBuffer])) : src
-  const w = img ? Number((img as { width?: number }).width) || 0 : 0
-  const h = img ? Number((img as { height?: number }).height) || 0 : 0
-  if (img && w && h) {
-    const s = Math.min(1, 2048 / Math.max(w, h))
-    canvas.width = Math.max(1, Math.round(w * s)); canvas.height = Math.max(1, Math.round(h * s))
-    g.drawImage(img, 0, 0, canvas.width, canvas.height)
-  } else {
-    canvas.width = canvas.height = 8
-    g.fillStyle = `rgb(${color.map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255)).join(',')})`
-    g.fillRect(0, 0, 8, 8)
-  }
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'))
-  if (!blob) throw new Error(tr('Não foi possível ler essa textura.'))
-  return new Uint8Array(await blob.arrayBuffer())
-}
-
-/** Arquivo 3D → cena do three. ydd/ydr passam pelo CodeWalker (glb com o nome das texturas no extras). */
-async function loadScene(name: string, data: Uint8Array): Promise<{ scene: THREE.Object3D; kind: 'gltf' | 'fbx' | 'game' }> {
-  const buf = data.slice().buffer as ArrayBuffer
-  const ext = name.split('.').pop()!.toLowerCase()
-  if (ext === 'glb' || ext === 'gltf') return { scene: (await new GLTFLoader().parseAsync(buf, '')).scene, kind: 'gltf' }
-  if (ext === 'fbx') return { scene: new FBXLoader().parse(buf, ''), kind: 'fbx' }
-  const glb = await api.cw.model(data, ext === 'ydr' ? 'ydr' : 'ydd')
-  return { scene: (await new GLTFLoader().parseAsync(glb.slice().buffer as ArrayBuffer, '')).scene, kind: 'game' }
-}
 
 /** Estúdio de pelúcias (PRO): importa, seleciona malhas, encaixa/pendura no manequim e exporta o pack com script. */
 export function PlushPackScreen() {
@@ -67,6 +37,8 @@ export function PlushPackScreen() {
   const [size, setSize] = useState('')
   const host = useRef<HTMLDivElement>(null)
   const viewer = useRef<PlushViewer | null>(null)
+  const rigged = useRef(false)
+  const [rig, setRig] = useState(false)
   const check = useMemo(() => plushProblems(name, items), [name, items])
   const cur = items.find((i) => i.name === sel) ?? null
   const selRef = useRef(sel)
@@ -104,7 +76,15 @@ export function PlushPackScreen() {
       status: (t) => setStatus(t),
     })
     viewer.current = v
-    void fetch(new URL('/models/mannequin_male.obj', window.location.href)).then((r) => (r.ok ? r.text() : '')).then((t) => { if (t) v.loadBody(t) }).catch(() => {})
+    void fetch(new URL('/models/mannequin_male.obj', window.location.href)).then((r) => (r.ok ? r.text() : '')).then((t) => { if (t && !rigged.current) v.loadBody(t) }).catch(() => {})
+    // Com o GTA configurado: corpo e esqueleto do personagem do jogo (prévia = conta do AttachEntityToEntity).
+    void characterRig('mp_m_freemode_01').then(async (rig) => {
+      if (!rig || viewer.current !== v) return
+      await v.loadGameBody(rig.glbs)
+      rigged.current = true
+      v.setSkeleton(worldFrames(rig.bones))
+      setRig(true)
+    }).catch(() => {})
     return () => { v.dispose(); viewer.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -184,7 +164,7 @@ export function PlushPackScreen() {
     const pngs: Array<{ name: string; png: Uint8Array }> = []
     let ytd: Uint8Array | undefined
     if (o.scene) {
-      const r = sceneToObj(o.scene, o.skip, o.sceneKind !== 'fbx')
+      const r = sceneToObj(o.scene, o.skip, flipsUv(o.sceneKind!))
       text = r.text
       // ydd/ydr com .ytd: o material já tem o nome da textura do jogo, o .ytd vai como veio.
       const keep = o.sceneKind === 'game' && !!i.ytd
@@ -330,6 +310,7 @@ export function PlushPackScreen() {
                 <select value={a.bone} onChange={(e) => setAttach({ bone: Number(e.target.value) })} className={input}>
                   {BONES.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.id}</option>)}
                 </select>
+                <p className="text-[11px] text-sand/55">{rig ? tr('Prévia no osso do personagem do jogo (pose de bind): posição em metros nos eixos do osso, rotação na ordem 2, igual ao script.') : tr('Prévia aproximada (manequim sem esqueleto). Configure a pasta do GTA V e escaneie o catálogo para ver no osso real.')}</p>
                 {a.hang ? (
                   <div className="grid grid-cols-2 gap-1">
                     <label className="flex flex-col gap-0.5"><span className="text-sand/55">{tr('Balanço (°)')}</span>{num(a.hang.swing, (n) => setAttach({ hang: { ...a.hang!, swing: n } }), 1)}</label>

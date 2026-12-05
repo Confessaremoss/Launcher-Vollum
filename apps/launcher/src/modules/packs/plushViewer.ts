@@ -1,11 +1,14 @@
 // Viewport do Estúdio de pelúcias: manequim + pelúcia presa ao ponto do osso, seleção por clique e transformação
 // no estilo do Blender (G mover, R girar, S escalar, X/Y/Z trava eixo, Enter/clique confirma, Esc/botão direito
-// cancela). APROXIMAÇÃO: o manequim está em pose A e sem o esqueleto do GTA; a animação do jogo muda a pose.
+// cancela). Com o GTA configurado, corpo e esqueleto vêm do personagem do jogo e o encaixe usa a mesma conta do
+// AttachEntityToEntity (pose de bind); sem ele, manequim com pontos estimados. A animação do emote ainda muda a pose.
 // O encaixe final se calibra no jogo com /<comando>_ajuste.
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Attach, Vec3 } from './plushScript'
+import { attachFrame, toBoneLocal, type Frame } from './plushMath'
 
 type Anchor = 'right' | 'left' | 'chest' | 'chest_high' | 'pelvis' | 'thigh_r' | 'thigh_l' | 'head'
 const BONE_ANCHOR: Record<number, Anchor> = {
@@ -29,6 +32,13 @@ export type ViewerEvents = {
 /** Eixos do GTA (X direita, Y frente, Z cima) → three (o manequim olha para +Z, com Y para cima). */
 const gta = (x: number, y: number, z: number) => new THREE.Vector3(-x, z, y)
 const toGta = (v: THREE.Vector3): Vec3 => [-v.x, v.z, v.y]
+/** Frame nos eixos do GTA → matriz do three (C·M·C, C = troca (x, y, z) → (-x, z, y), C = C⁻¹). */
+function frameMatrix(f: Frame): THREE.Matrix4 {
+  const C = new THREE.Matrix4().set(-1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1)
+  const [a, b, c, d, e, g, h, i, j] = f.m
+  const M = new THREE.Matrix4().set(a, b, c, f.o[0], d, e, g, f.o[1], h, i, j, f.o[2], 0, 0, 0, 1)
+  return C.clone().multiply(M).multiply(C)
+}
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
 export class PlushViewer {
@@ -48,6 +58,8 @@ export class PlushViewer {
   private anchors = new Map<Anchor, THREE.Vector3>()
   private attach: Attach | null = null
   private scale = 1
+  /** Ossos do personagem do jogo (pose de bind), por tag. null = manequim sem esqueleto (pontos estimados). */
+  private frames: Map<number, Frame> | null = null
   private pivot: Vec3 = [0, 0, 0]
   private skip: string[] = []
   private selected: string | null = null
@@ -222,8 +234,38 @@ export class PlushViewer {
     this.dirty = true
   }
 
+  /** Esqueleto do personagem do jogo: com ele o encaixe usa o espaço do osso, igual ao AttachEntityToEntity. */
+  setSkeleton(frames: Map<number, Frame> | null) {
+    this.frames = frames && frames.size ? frames : null
+    if (this.attach) this.setAttach(this.attach)
+  }
+  get exact(): boolean { return !!this.frames && !!this.attach && this.frames.has(this.attach.bone) }
+
+  /** Corpo do personagem do jogo (glb do CodeWalker: (x, y, z) do GTA → (x, z, -y); girado 180° = eixos desta prévia). */
+  async loadGameBody(glbs: ArrayBuffer[]) {
+    const group = new THREE.Group()
+    group.rotation.y = Math.PI
+    const mat = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 0.85, transparent: true, opacity: 0.5, depthWrite: false })
+    for (const glb of glbs) {
+      const g = await new GLTFLoader().parseAsync(glb.slice(0), '')
+      g.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = mat; o.renderOrder = -1 } })
+      group.add(g.scene)
+    }
+    if (!group.children.length) return
+    this.body.clear()
+    this.body.add(group)
+    this.dirty = true
+  }
+
   setAttach(a: Attach) {
     this.attach = a
+    const frame = this.frames?.get(a.bone)
+    if (frame) {
+      // Mesma conta do jogo: osso · deslocamento (metros, eixos do osso) · rotação (ordem 2).
+      frameMatrix(attachFrame(frame, a.pos, a.rot)).decompose(this.holder.position, this.holder.quaternion, new THREE.Vector3())
+      this.dirty = true
+      return
+    }
     const anchor = this.anchors.get(BONE_ANCHOR[a.bone] ?? 'right') ?? new THREE.Vector3()
     this.holder.position.copy(anchor).add(gta(a.pos[0], a.pos[1], a.pos[2]))
     const r = a.rot.map((d) => THREE.MathUtils.degToRad(d)) as Vec3
@@ -345,9 +387,11 @@ export class PlushViewer {
       const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0)
       const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1)
       const w = right.multiplyScalar(dx * f).add(up.multiplyScalar(-dy * f))
-      const d = toGta(w)
-      if (m.axis) { const k = { x: 0, y: 1, z: 2 }[m.axis]; for (let i = 0; i < 3; i++) if (i !== k) d[i] = 0 }
-      const pos = m.attach.pos.map((v, i) => Math.round((v + d[i]!) * 1000) / 1000) as Vec3
+      // Com esqueleto, a posição do encaixe é nos eixos do osso (é o que o AttachEntityToEntity recebe).
+      const bone = this.frames?.get(m.attach.bone)
+      const dl = bone ? toBoneLocal(bone, toGta(w)) : toGta(w)
+      if (m.axis) { const k = { x: 0, y: 1, z: 2 }[m.axis]; for (let i = 0; i < 3; i++) if (i !== k) dl[i] = 0 }
+      const pos = m.attach.pos.map((v, i) => Math.round((v + dl[i]!) * 1000) / 1000) as Vec3
       this.on.attach({ ...m.attach, pos })
       this.on.status(`Mover${m.axis ? ` · eixo ${m.axis.toUpperCase()}` : ''} · ${pos.map((v) => v.toFixed(3)).join(' ')} · Enter/clique confirma · Esc cancela`)
     } else if (m.kind === 'R') {

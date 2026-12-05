@@ -2,6 +2,8 @@
 // Os presets partem de valores usados em emotes conhecidos; cada modelo é diferente, então o script gerado tem
 // /<comando>_ajuste para calibrar no jogo e imprimir a linha pronta do config.lua.
 
+import { fromOrder1 } from './plushMath.ts'
+
 export type Vec3 = [number, number, number]
 /** hang: pendurada (sem animação do personagem), balançando com o movimento. swing em graus, damping 0–1. */
 export type Hang = { swing: number; damping: number }
@@ -20,13 +22,14 @@ export const BONES: ReadonlyArray<{ id: number; name: string }> = [
   { id: 31086, name: 'SKEL_Head (cabeça)' },
 ]
 
+/** rot dos presets veio de emotes com ordem de rotação 1; fromOrder1 dá a mesma orientação na ordem 2 do script. */
 export const PRESETS: ReadonlyArray<{ id: string; label: string; attach: Omit<Attach, 'preset'> }> = [
-  { id: 'abraco', label: 'Abraçar no peito', attach: { dict: 'impexp_int-0', clip: 'mp_m_waitingforlift_base', flag: 49, bone: 24817, pos: [-0.2, 0.46, -0.016], rot: [-180, -90, 0] } },
-  { id: 'duas_maos', label: 'Carregar com as duas mãos', attach: { dict: 'anim@heists@box_carry@', clip: 'idle', flag: 49, bone: 60309, pos: [0.025, 0.08, 0.255], rot: [-145, 290, 0] } },
-  { id: 'uma_mao', label: 'Segurar numa mão', attach: { dict: 'anim@heists@humane_labs@finale@keycards', clip: 'ped_a_enter_loop', flag: 49, bone: 18905, pos: [0.13, 0.15, 0], rot: [-100, 0, -20] } },
-  { id: 'sem_anim', label: 'Só encaixar (sem animação)', attach: { dict: '', clip: '', flag: 0, bone: 57005, pos: [0.1, 0.02, -0.02], rot: [0, 0, 0] } },
-  { id: 'costas', label: 'Pendurar nas costas (mochila)', attach: { dict: '', clip: '', flag: 0, bone: 24818, pos: [-0.25, -0.15, 0], rot: [0, 90, 0], hang: { swing: 12, damping: 0.12 } } },
-  { id: 'cintura', label: 'Pendurar na cintura (chaveiro)', attach: { dict: '', clip: '', flag: 0, bone: 11816, pos: [0, 0.18, -0.1], rot: [0, 0, 90], hang: { swing: 20, damping: 0.08 } } },
+  { id: 'abraco', label: 'Abraçar no peito', attach: { dict: 'impexp_int-0', clip: 'mp_m_waitingforlift_base', flag: 49, bone: 24817, pos: [-0.2, 0.46, -0.016], rot: fromOrder1([-180, -90, 0]) } },
+  { id: 'duas_maos', label: 'Carregar com as duas mãos', attach: { dict: 'anim@heists@box_carry@', clip: 'idle', flag: 49, bone: 60309, pos: [0.025, 0.08, 0.255], rot: fromOrder1([-145, 290, 0]) } },
+  { id: 'uma_mao', label: 'Segurar numa mão', attach: { dict: 'anim@heists@humane_labs@finale@keycards', clip: 'ped_a_enter_loop', flag: 49, bone: 18905, pos: [0.13, 0.15, 0], rot: fromOrder1([-100, 0, -20]) } },
+  { id: 'sem_anim', label: 'Só encaixar (sem animação)', attach: { dict: '', clip: '', flag: 0, bone: 57005, pos: [0.1, 0.02, -0.02], rot: fromOrder1([0, 0, 0]) } },
+  { id: 'costas', label: 'Pendurar nas costas (mochila)', attach: { dict: '', clip: '', flag: 0, bone: 24818, pos: [-0.25, -0.15, 0], rot: fromOrder1([0, 90, 0]), hang: { swing: 12, damping: 0.12 } } },
+  { id: 'cintura', label: 'Pendurar na cintura (chaveiro)', attach: { dict: '', clip: '', flag: 0, bone: 11816, pos: [0, 0.18, -0.1], rot: fromOrder1([0, 0, 90]), hang: { swing: 20, damping: 0.08 } } },
 ]
 
 export const defaultAttach = (): Attach => ({ preset: 'abraco', ...structuredClone(PRESETS[0]!.attach) })
@@ -80,7 +83,7 @@ end
 
 local function attach(cfg, obj)
   local ped = PlayerPedId()
-  AttachEntityToEntity(obj, ped, GetPedBoneIndex(ped, cfg.bone), cfg.pos.x, cfg.pos.y, cfg.pos.z, cfg.rot.x, cfg.rot.y, cfg.rot.z, true, true, false, true, 1, true)
+  AttachEntityToEntity(obj, ped, GetPedBoneIndex(ped, cfg.bone), cfg.pos.x, cfg.pos.y, cfg.pos.z, cfg.rot.x, cfg.rot.y, cfg.rot.z, true, true, false, true, 2, true)
 end
 
 local function guardar()
@@ -132,7 +135,7 @@ local function usar(nome)
         vr = (vr + (tr - roll) * 0.06) * (1.0 - cfg.hang.damping)
         pitch, roll = pitch + vp, roll + vr
         if math.abs(vp) + math.abs(vr) > 0.01 or math.abs(pitch) + math.abs(roll) > 0.05 then
-          AttachEntityToEntity(obj, p, bone, cfg.pos.x, cfg.pos.y, cfg.pos.z, cfg.rot.x + pitch, cfg.rot.y + roll, cfg.rot.z, true, true, false, true, 1, true)
+          AttachEntityToEntity(obj, p, bone, cfg.pos.x, cfg.pos.y, cfg.pos.z, cfg.rot.x + pitch, cfg.rot.y + roll, cfg.rot.z, true, true, false, true, 2, true)
         end
       end
     end)

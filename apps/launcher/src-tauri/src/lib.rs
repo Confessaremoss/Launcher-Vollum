@@ -614,6 +614,19 @@ async fn explorer_load_keys(gta_dir: String) -> CmdResult<bool> {
     blocking(move || cw::request(serde_json::json!({ "cmd": "init", "gta": gta_dir }), &|_| {}).map(|_| true)).await
 }
 
+/// CWeaponInfo da arma base (weapons.meta do GTA do usuário). Só lê; nada do jogo sai do PC.
+#[tauri::command]
+async fn cw_weapon_info(gta_dir: String, name: String) -> CmdResult<Value> {
+    if !explorer::is_gta_dir(&gta_dir) {
+        return Err(ApiError::detail("rage_invalido", "pasta do GTA V inválida".into()));
+    }
+    let ok = name.len() <= 47 && name.starts_with("WEAPON_") && name[7..].bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_');
+    if !ok {
+        return Err(ApiError::detail("rage_invalido", "arma base inválida".into()));
+    }
+    blocking(move || cw::request(serde_json::json!({ "cmd": "weaponinfo", "gta": gta_dir, "name": name }), &|_| {})).await
+}
+
 #[tauri::command]
 async fn pick_folder(title: String) -> CmdResult<Option<String>> {
     blocking(move || Ok(explorer::pick_folder(&title))).await
@@ -1014,6 +1027,7 @@ pub fn run() {
             cw_ytyp,
             cw_obj_ydr,
             cw_ydr_bones,
+            cw_weapon_info,
             thumb_get,
             open_workspace,
             thumb_put,
