@@ -351,9 +351,9 @@ export class PlushViewer {
       this.on.attach({ ...m.attach, pos })
       this.on.status(`Mover${m.axis ? ` · eixo ${m.axis.toUpperCase()}` : ''} · ${pos.map((v) => v.toFixed(3)).join(' ')} · Enter/clique confirma · Esc cancela`)
     } else if (m.kind === 'R') {
-      const k = { x: 0, y: 1, z: 2 }[m.axis ?? 'z']
+      const k = ({ x: 0, y: 1, z: 2 } as const)[m.axis ?? 'z']
       const rot = [...m.attach.rot] as Vec3
-      rot[k] = Math.round((rot[k] + dx * 0.5) * 10) / 10
+      rot[k] = Math.round((rot[k]! + dx * 0.5) * 10) / 10
       this.on.attach({ ...m.attach, rot })
       this.on.status(`Girar · eixo ${(m.axis ?? 'z').toUpperCase()} · ${rot.map((v) => v.toFixed(1)).join(' ')}° · X/Y/Z troca o eixo`)
     } else {
