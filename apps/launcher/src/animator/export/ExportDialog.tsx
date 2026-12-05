@@ -1,5 +1,7 @@
 // Janela de exportação: junta os arquivos do modelo (Sollumz) e gera o resource addon pronto para o servidor.
 import { useState } from 'react'
+import type { PartInfo } from '../../core/viewport/Stage'
+import type { PartRef } from '../../api'
 import * as THREE from 'three'
 import { api, canExport } from '../../api'
 import { errorMessage } from '../../messages'
@@ -76,8 +78,15 @@ async function applyTextures(m: string, streams: StreamFile[], textures: Map<str
   return null
 }
 
+/** Peça da prévia → como achar a malha no .ydr: nome (malha_N do glb do .ydr) ou caixa/vértices nos eixos do GTA. */
+function partRef(name: string, info: PartInfo): PartRef {
+  const [cx, cy, cz] = info.center
+  const [sx, sy, sz] = info.size
+  return { name, center: [cx, -cz, cy], size: [sx, sz, sy], verts: info.verts }
+}
+
 /** Peças com movimento: cada uma sai do .ydr da arma para um .ydr próprio (prop animado pelo client.lua). */
-async function animatedParts(project: Project, m: string, streams: StreamFile[], pivots: Record<string, [number, number, number]>): Promise<{ parts: Map<string, { model: string; ydr: Uint8Array; pivot: [number, number, number] }>; error: string | null }> {
+async function animatedParts(project: Project, m: string, streams: StreamFile[], pivots: Record<string, PartInfo>): Promise<{ parts: Map<string, { model: string; ydr: Uint8Array; pivot: [number, number, number] }>; error: string | null }> {
   const parts = new Map<string, { model: string; ydr: Uint8Array; pivot: [number, number, number] }>()
   const moving = project.parts.filter((x) => x.motions.length)
   if (!moving.length) return { parts, error: null }
@@ -86,12 +95,12 @@ async function animatedParts(project: Project, m: string, streams: StreamFile[],
   const src = streams[i]!.data
   let k = 0
   for (const part of moving) {
-    const pivot = pivots[part.mesh]
-    if (!pivot) return { parts, error: `${tr('Peça')} "${part.mesh}": ${tr('abra a arma no editor antes de exportar (o pivô vem da prévia).')}` }
+    const info = pivots[part.mesh]
+    if (!info) return { parts, error: `${tr('Peça')} "${part.mesh}": ${tr('abra a arma no editor antes de exportar (o pivô vem da prévia).')}` }
     k++
-    parts.set(part.mesh, { model: `${m}_pt${k}`.slice(0, 40), ydr: await api.cw.ydrParts(src, [part.mesh], true), pivot })
+    parts.set(part.mesh, { model: `${m}_pt${k}`.slice(0, 40), ydr: await api.cw.ydrParts(src, [partRef(part.mesh, info)], true), pivot: info.pivot })
   }
-  streams[i] = { name: `${m}.ydr`, data: await api.cw.ydrParts(src, moving.map((x) => x.mesh), false) }
+  streams[i] = { name: `${m}.ydr`, data: await api.cw.ydrParts(src, moving.map((x) => partRef(x.mesh, pivots[x.mesh]!)), false) }
   // O _hi.ydr (de perto/1ª pessoa) teria a peça parada no lugar: sai, o jogo usa o .ydr em todas as distâncias.
   const hi = streams.findIndex((x) => x.name === `${m}_hi.ydr`)
   if (hi >= 0) streams.splice(hi, 1)
@@ -131,7 +140,7 @@ async function picturesOf(p: Project): Promise<Map<string, Uint8Array>> {
   return out
 }
 
-export function ExportDialog({ project, pivots, onClose }: { project: Project; pivots: () => Record<string, [number, number, number]>; onClose: () => void }) {
+export function ExportDialog({ project, pivots, onClose }: { project: Project; pivots: () => Record<string, PartInfo>; onClose: () => void }) {
   const [streams, setStreams] = useState<StreamFile[]>([])
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<string | null>(null)

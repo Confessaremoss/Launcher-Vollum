@@ -31,6 +31,8 @@ const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3))
 const tri = (x: number) => 1 - 4 * Math.abs(Math.round(x - 0.25) - (x - 0.25))
 
 type Pivot = { group: THREE.Group; basePos: THREE.Vector3; baseQuat: THREE.Quaternion; key: string }
+/** Peça com movimento, em coordenadas do modelo (Y cima), pose de repouso: o export acha a malha no .ydr por isso. */
+export type PartInfo = { pivot: [number, number, number]; center: [number, number, number]; size: [number, number, number]; verts: number }
 type Particle = { sprite: THREE.Sprite; vel: THREE.Vector3; age: number; life: number }
 type Tracer = { mesh: THREE.Mesh; dir: THREE.Vector3; travelled: number; range: number; speed: number }
 type FxState = {
@@ -791,9 +793,27 @@ export class Stage {
   }
 
   /** Pivô (espaço do modelo, Y para cima) de cada peça com movimento: o export gira a peça no jogo em volta dele. */
-  partPivots(): Record<string, [number, number, number]> {
-    const out: Record<string, [number, number, number]> = {}
-    for (const part of this.project?.parts ?? []) if (part.motions.length) out[part.mesh] = this.pivotPoint(part).toArray() as [number, number, number]
+  partPivots(): Record<string, PartInfo> {
+    const out: Record<string, PartInfo> = {}
+    // Pose de repouso: a peça pode estar no meio do giro da prévia; caixa e pivô saem sem animação.
+    const saved = [...this.pivots.values()].map((pv) => ({ pv, pos: pv.group.position.clone(), quat: pv.group.quaternion.clone() }))
+    for (const { pv } of saved) { pv.group.position.copy(pv.basePos); pv.group.quaternion.copy(pv.baseQuat) }
+    try {
+      for (const part of this.project?.parts ?? []) {
+        if (!part.motions.length) continue
+        const box = this.partBox(part.mesh)
+        const verts = this.meshes.get(part.mesh)?.geometry.getAttribute('position')?.count ?? 0
+        out[part.mesh] = {
+          pivot: this.pivotPoint(part).toArray() as [number, number, number],
+          center: (box?.getCenter(new THREE.Vector3()) ?? new THREE.Vector3()).toArray() as [number, number, number],
+          size: (box?.getSize(new THREE.Vector3()) ?? new THREE.Vector3()).toArray() as [number, number, number],
+          verts,
+        }
+      }
+    } finally {
+      for (const { pv, pos, quat } of saved) { pv.group.position.copy(pos); pv.group.quaternion.copy(quat) }
+      this.model?.updateMatrixWorld(true)
+    }
     return out
   }
 

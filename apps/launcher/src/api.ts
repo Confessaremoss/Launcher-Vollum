@@ -61,6 +61,8 @@ export type CatalogFileRef = { name: string; path: string }
 /** Estrutura do .yft (sidecar): geometrias por LOD e filhos da física (colisões). */
 export type VehicleInfo = { lods: Array<{ drawable: number; lod: string; models: number; geometries: number }>; physics: Array<{ child: number; bone: string; bound: string; materials: number[] }> }
 export type CatalogEntry = { gender: string; slot: string; drawable: number; pack: string; source: 'gta' | 'dump'; ydd: CatalogFileRef; ytds: CatalogFileRef[] }
+/** Peça a separar do .ydr da arma: nome da prévia + caixa (centro/tamanho, eixos do GTA) e vértices para achar a malha. */
+export type PartRef = { name: string; center: [number, number, number]; size: [number, number, number]; verts: number }
 /** Osso do esqueleto (transformação local ao pai, eixos do GTA). */
 export type BoneXf = { tag: number; name: string; parent: number; t: [number, number, number]; q: [number, number, number, number]; s: [number, number, number] }
 export type CwTexture = { name: string; width: number; height: number; format: string; levels: number; png: string | null; dds: string | null }
@@ -189,7 +191,14 @@ export const api = {
     /** Ossos do .ydr (pré-voo do export de arma). */
     ydrBones: (ydr: Uint8Array) => invoke<{ ok: boolean; skeleton: boolean; bones: string[]; xf?: BoneXf[]; geometries: number }>('cw_ydr_bones', ydr),
     /** Partes animadas: keep = só as malhas (o .ydr da parte); !keep = a arma sem elas. */
-    ydrParts: async (ydr: Uint8Array, meshes: string[], keep: boolean) => new Uint8Array(await invoke<ArrayBuffer>('cw_ydr_parts', ydr, { headers: { 'x-meshes': meshes.join(','), 'x-keep': keep ? '1' : '0' } })),
+    ydrParts: async (ydr: Uint8Array, parts: PartRef[], keep: boolean) => {
+      const json = new TextEncoder().encode(JSON.stringify({ parts, keep }))
+      const body = new Uint8Array(4 + json.length + ydr.length)
+      new DataView(body.buffer).setUint32(0, json.length, true)
+      body.set(json, 4)
+      body.set(ydr, 4 + json.length)
+      return new Uint8Array(await invoke<ArrayBuffer>('cw_ydr_parts', body))
+    },
     /** Bloco CWeaponInfo da arma base, lido do weapons.meta da instalação do GTA do usuário. */
     weaponInfo: (gtaDir: string, name: string) => invoke<{ ok: boolean; xml: string; source: string }>('cw_weapon_info', { gtaDir, name }),
     ymt: async (dlc: string, components: Array<{ comp: number; drawables: Array<{ textures: number }> }>) =>

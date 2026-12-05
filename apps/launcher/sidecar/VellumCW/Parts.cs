@@ -1,9 +1,10 @@
 // Partes animadas da arma: separa malhas do .ydr da arma em .ydr próprios (mesma origem da arma) para o
 // client.lua girar/mover como objeto. O jogo não mexe numa malha do modelo sem osso; separada, ela vira prop.
-// Entrada: { cmd:"ydrparts", file, out, meshes:[ "malha_3", ... ], keep:bool }
+// Entrada: { cmd:"ydrparts", file, out, parts:[{ name, center:[x,y,z], size:[x,y,z], verts }], keep:bool }
 //   keep=true  → só as malhas pedidas ficam (LODs menores saem): o .ydr da parte.
 //   keep=false → as malhas pedidas saem do LOD principal: o .ydr da arma sem as partes.
-// Os nomes malha_N são os mesmos do glb que o launcher mostra (Convert.Model: mesmo LOD, mesmo filtro).
+// Acha a malha pelo nome malha_N (o glb do .ydr que o launcher mostra: mesmo LOD, mesmo filtro do Convert.Model)
+// ou, se a prévia veio de outro arquivo (glb/fbx), pela caixa nos eixos do GTA (centro e tamanho) e vértices.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,13 +16,40 @@ namespace VellumCW;
 
 static class Parts
 {
+    static float F(JsonNode a, int i) => (float)(double)a[i];
+
+    /// Malha mais parecida com a caixa pedida (centro perto, tamanho parecido; vértices iguais desempatam).
+    static DrawableGeometry Match(List<DrawableGeometry> geos, JsonNode w)
+    {
+        var c = w["center"]; var sz = w["size"];
+        if (c == null || sz == null) return null;
+        var center = new SharpDX.Vector3(F(c, 0), F(c, 1), F(c, 2));
+        var size = new SharpDX.Vector3(F(sz, 0), F(sz, 1), F(sz, 2));
+        int verts = (int?)w["verts"] ?? 0;
+        float diag = Math.Max(0.01f, size.Length());
+        DrawableGeometry best = null; float bestScore = float.MaxValue;
+        foreach (var g in geos)
+        {
+            var mn = new SharpDX.Vector3(g.AABB.Min.X, g.AABB.Min.Y, g.AABB.Min.Z);
+            var mx = new SharpDX.Vector3(g.AABB.Max.X, g.AABB.Max.Y, g.AABB.Max.Z);
+            var gc = (mn + mx) * 0.5f;
+            var gs = mx - mn;
+            float dist = SharpDX.Vector3.Distance(gc, center);
+            float dsize = SharpDX.Vector3.Distance(gs, size);
+            if (dist > Math.Max(0.01f, diag * 0.25f) || dsize > Math.Max(0.01f, diag * 0.35f)) continue;
+            float score = dist + dsize + (verts > 0 && g.VerticesCount == verts ? 0 : diag * 0.05f);
+            if (score < bestScore) { bestScore = score; best = g; }
+        }
+        return best;
+    }
+
     public static object Split(JsonNode req)
     {
         var file = (string)req["file"];
         var outFile = (string)req["out"];
         bool keep = (bool?)req["keep"] ?? false;
-        var wanted = new HashSet<string>(req["meshes"]?.AsArray().Select(x => (string)x) ?? Array.Empty<string>());
-        if (wanted.Count == 0) return new { ok = false, error = "nenhuma malha pedida" };
+        var wanted = req["parts"]?.AsArray().Where(x => x != null).ToList() ?? new List<JsonNode>();
+        if (wanted.Count == 0) return new { ok = false, error = "nenhuma peça pedida" };
         var data = File.ReadAllBytes(file);
         var ydr = Convert.LoadRes<YdrFile>(data);
         var d = ydr?.Drawable;
@@ -34,9 +62,15 @@ static class Parts
         var real = all.Where(x => !GlbWriter.IsAuxPlane(x.g)).ToList();
         if (real.Count > 0) all = real;
         var named = all.Select((x, i) => (name: $"malha_{i + 1}", x.m, x.g)).ToList();
-        var missing = wanted.Where(w => !named.Any(n => n.name == w)).ToList();
-        if (missing.Count > 0) return new { ok = false, error = $"{Path.GetFileName(file)}: malha(s) {string.Join(", ", missing)} não existem neste .ydr (a prévia veio de outro arquivo?)" };
-        var target = named.Where(n => wanted.Contains(n.name)).Select(n => n.g).ToHashSet();
+        var target = new HashSet<DrawableGeometry>();
+        foreach (var w in wanted)
+        {
+            var name = (string)w["name"] ?? "";
+            var hit = named.FirstOrDefault(n => n.name == name).g ?? Match(named.Select(n => n.g).ToList(), w);
+            if (hit == null)
+                return new { ok = false, error = $"{Path.GetFileName(file)}: a peça \"{name}\" não foi achada neste .ydr (nem pelo nome nem pela posição/tamanho). A prévia veio de outro modelo? Abra o .ydr da arma no editor e anime a peça de novo." };
+            if (!target.Add(hit)) return new { ok = false, error = $"{Path.GetFileName(file)}: duas peças caíram na mesma malha (\"{name}\")" };
+        }
         foreach (var m in models)
         {
             if (m?.Geometries == null) continue;
