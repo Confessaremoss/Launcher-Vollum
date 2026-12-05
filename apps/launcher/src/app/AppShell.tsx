@@ -19,6 +19,8 @@ import { refreshTokens } from '../api'
 import { PlanBadge, TokenStatus, UpgradeModal, isPro, useTokenSync, useTokens } from './plan'
 import { DISPLAY_VERSION } from './version'
 import { LanguageSelect } from '../i18n/LanguageSelect'
+import { WeaponPackScreen } from '../modules/packs/WeaponPackScreen'
+import { PlushPackScreen } from '../modules/packs/PlushPackScreen'
 import { GunAnimatorModule } from '../modules/gun-animator/GunAnimatorModule'
 import { WeaponsModule, type WeaponsTool } from '../modules/weapons/WeaponsModule'
 import { ACCOUNT_TOOLS, CATEGORIES, routeAllowed, type AppRoute, type NavTool } from './moduleRegistry'
@@ -211,6 +213,8 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
             {route === 'livery' ? <TextureStudio onOpen={setRoute} /> : null}
             {route === 'handling' ? <HandlingLab /> : null}
             {route === 'tattoo' ? <TattooModule /> : null}
+            {route === 'weapon-pack' ? <WeaponPackScreen /> : null}
+            {route === 'plush' ? <PlushPackScreen /> : null}
             {route === 'vault' ? <VaultModule onOpen={setRoute} /> : null}
             {route === 'account' ? <main className="h-full overflow-y-auto"><Account onSessionLost={onSessionLost} onLogout={onLogout} /></main> : null}
             {route === 'licenses' ? (

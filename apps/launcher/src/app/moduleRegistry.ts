@@ -1,4 +1,4 @@
-import { tr } from '../i18n'
+import { tr } from '../i18n/index.ts'
 // Categorias da barra lateral. Cada categoria expande e mostra as ferramentas dela.
 // Para adicionar um módulo novo (ex.: tatuagens), basta uma entrada aqui e a tela no AppShell.
 
@@ -15,6 +15,8 @@ export type AppRoute =
   | 'handling'
   | 'tattoo'
   | 'vault'
+  | 'weapon-pack'
+  | 'plush'
   | 'account'
   | 'licenses'
   | 'devices'
@@ -31,6 +33,7 @@ export const CATEGORIES: NavCategory[] = [
       { route: 'weapons', label: tr('Arma e Export'), shortcut: '2' },
       { route: 'texture', label: tr('Texturas'), shortcut: '3' },
       { route: 'meta', label: tr('Meta & Inventory'), shortcut: '4' },
+      { route: 'weapon-pack', label: tr('Pack de armas') },
     ],
   },
   {
@@ -54,6 +57,11 @@ export const CATEGORIES: NavCategory[] = [
     id: 'tatuagens',
     label: tr('Tatuagens'),
     tools: [{ route: 'tattoo', label: tr('Criador de Tatuagens') }],
+  },
+  {
+    id: 'pelucias',
+    label: tr('Pelúcias'),
+    tools: [{ route: 'plush', label: tr('Pack de pelúcias') }],
   },
   {
     id: 'vault',

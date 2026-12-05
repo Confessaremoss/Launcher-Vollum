@@ -3,7 +3,7 @@
 // incompleta para o "ensure" no servidor. Avisos não bloqueiam.
 import { unzip } from '../../animator/export/zip.ts'
 
-export type ExportKind = 'cloth' | 'texture' | 'handling' | 'tattoo' | 'vehicle' | 'vehicle_pro' | 'weapon' | 'project' | 'raw'
+export type ExportKind = 'cloth' | 'texture' | 'handling' | 'tattoo' | 'vehicle' | 'vehicle_pro' | 'weapon' | 'weapon_pack' | 'plush_pack' | 'project' | 'raw'
 export type Integrity = { errors: string[]; warnings: string[] }
 
 /** Recursos binários do GTA (RSC7). */
@@ -89,7 +89,19 @@ function manifestRefs(text: string): string[] {
   for (const m of text.matchAll(/(?:client|server|shared)_scripts?\s+'([^']+)'/g)) refs.push(m[1]!)
   return [...new Set(refs)]
 }
-const globRe = (g: string) => new RegExp(`^${g.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')}$`)
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** Glob do fxmanifest: `*` não cruza pasta, `**\/` cruza qualquer número de pastas. */
+export const globRe = (g: string) => new RegExp(`^${g.split(/(\*\*\/|\*)/).map((s) => (s === '**/' ? '(?:.*/)?' : s === '*' ? '[^/]*' : esc(s))).join('')}$`)
+/**
+ * O caminho citado existe no pacote? Aceita glob, pasta (AUDIO_WAVEPACK aponta para a pasta) e o .dat do
+ * áudio, que no disco é .dat54.rel / .dat151.rel.
+ */
+export function refExists(keys: readonly string[], full: string): boolean {
+  const re = globRe(full)
+  const dir = `${full.replace(/\/+$/, '')}/`
+  const rel = new RegExp(`^${esc(full)}\\d+\\.rel$`, 'i')
+  return keys.some((p) => re.test(p) || p.startsWith(dir) || rel.test(p))
+}
 
 /** Valida o .zip de exportação. kind decide os arquivos essenciais. */
 export function validateExport(fileName: string, bytes: Uint8Array, kind: ExportKind): Integrity {
@@ -145,8 +157,8 @@ export function validateExport(fileName: string, bytes: Uint8Array, kind: Export
     if (!/fx_version\s+'[a-z]+'/.test(text) || !/game\s+'gta5'/.test(text)) errors.push(`${mf}: sem fx_version/game 'gta5'`)
     for (const p of manifestSyntax(text)) errors.push(`${mf}: ${p}`)
     for (const ref of manifestRefs(text)) {
-      const re = globRe(`${root}${ref}`)
-      if (![...entries.keys()].some((p) => re.test(p))) errors.push(`${mf}: cita "${ref}", que não está no pacote`)
+      // Glob sem arquivo não quebra o resource (o FiveM só não acha nada): aviso. Caminho fixo faltando: erro.
+      if (!refExists([...entries.keys()], `${root}${ref}`)) (ref.includes('*') ? warnings : errors).push(`${mf}: cita "${ref}", que não está no pacote`)
     }
     const stream = [...entries.keys()].filter((p) => p.startsWith(`${root}stream/`))
     const has = (re: RegExp) => stream.some((p) => re.test(p))
@@ -158,6 +170,18 @@ export function validateExport(fileName: string, bytes: Uint8Array, kind: Export
       if (anim && !/<WeaponSwapData ref="[^"]+"\s*\/>/.test(new TextDecoder().decode(anim))) errors.push('weaponanimations.meta sem WeaponSwapData (o jogo fecha ao puxar a arma)')
       weaponConsistency(root, text, entries, stream, errors, warnings)
     }
+    if (kind === 'plush_pack') {
+      const names = (re: RegExp) => new Set(stream.filter((p) => re.test(p)).map((p) => p.split('/').pop()!.toLowerCase().replace(/\.[^.]+$/, '')))
+      const ydr = names(/\.ydr$/i)
+      const ytyp = names(/\.ytyp$/i)
+      if (!ytyp.size) errors.push('pack de pelúcias sem .ytyp em stream/')
+      for (const n of ytyp) {
+        if (!ydr.has(n)) errors.push(`stream/${n}.ytyp sem o ${n}.ydr`)
+        if (!new RegExp(`data_file\\s+'DLC_ITYP_REQUEST'\\s+'stream/${n}\\.ytyp'`).test(text)) errors.push(`fxmanifest sem DLC_ITYP_REQUEST para stream/${n}.ytyp (o jogo não registra o modelo)`)
+      }
+      for (const n of ydr) if (!ytyp.has(n)) errors.push(`${n}.ydr sem .ytyp`)
+    }
+    if (kind === 'weapon_pack' && !weaponDefs(entries)) errors.push('pack de armas sem nenhum <Item type="CWeaponInfo">')
     if (kind === 'cloth') {
       if (!has(/\.ydd$/i)) errors.push('roupa sem .ydd em stream/')
       if (!has(/\.ytd$/i)) errors.push('roupa sem .ytd em stream/ (vai sem textura)')
@@ -301,6 +325,14 @@ export function duplicateNames(entries: Map<string, Uint8Array>): string[] {
     }
   }
   return out.slice(0, 8)
+}
+
+/** Quantas armas (CWeaponInfo) os .meta do pacote definem. */
+export function weaponDefs(entries: Map<string, Uint8Array>): number {
+  let n = 0
+  const dec = new TextDecoder()
+  for (const [p, d] of entries) if (/\.meta$/i.test(p)) n += (dec.decode(d).match(/<Item\s+type="CWeaponInfo"/g) ?? []).length
+  return n
 }
 
 /** Textura para o FiveM: potência de 2 e até 2048 px (acima disso, mais memória e risco de "oversized"). */

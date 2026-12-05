@@ -52,6 +52,7 @@ public static class Program
                     "vedit" => VehicleEdit.Edit(req),
                     "ytdreplace" => YtdEdit.Replace((string)req["file"], (string)req["name"], (string)req["rgba"], (string)req["out"]),
                     "ytdmark" => YtdEdit.Mark((string)req["file"], (string)req["out"]),
+                    "ytyp" => Ytyp.Build(req),
                     _ => new { ok = false, error = "comando desconhecido: " + cmd },
                 };
                 Write(res);

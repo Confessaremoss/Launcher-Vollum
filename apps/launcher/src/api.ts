@@ -94,7 +94,8 @@ export const api = {
     check.warnings.push(...await texturePreflight(fileName, bytes))
     const warn = check.warnings.length ? ` · Atenção: ${check.warnings.join('; ')}` : ''
     const headers: Record<string, string> = { 'x-file-name': fileName, 'x-action': action }
-    if (shieldOn && action !== 'raw' && action !== 'project') headers['x-shield'] = '1'
+    // PRO Shield não se aplica a packs (mescla de terceiros / pelúcias): o pacote sai como foi validado.
+    if (shieldOn && action !== 'raw' && action !== 'project' && action !== 'weapon_pack' && action !== 'plush_pack') headers['x-shield'] = '1'
     try { return `${await invoke<string>('save_export', bytes, { headers })}${warn}` } catch (e) {
       const code = (e as { code?: unknown } | null)?.code
       if (code === 'sem_tokens' || code === 'recurso_pro') window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: code }))
@@ -170,6 +171,9 @@ export const api = {
       body.set(hi, 4 + yft.length)
       return new Uint8Array(await invoke<ArrayBuffer>('cw_vehicle_edit', body, { headers: { 'x-args': JSON.stringify(args), 'x-ref': '1' } }))
     },
+    /** .ytyp de uma pelúcia (PRO; o núcleo confere o plano no servidor). */
+    ytyp: async (ydr: Uint8Array, name: string, clip: boolean) =>
+      new Uint8Array(await invoke<ArrayBuffer>('cw_ytyp', ydr, { headers: { 'x-name': name, 'x-clip': clip ? '1' : '0' } })),
     ymt: async (dlc: string, components: Array<{ comp: number; drawables: Array<{ textures: number }> }>) =>
       new Uint8Array(await invoke<ArrayBuffer>('cw_ymt', { dlc, components })),
   },
