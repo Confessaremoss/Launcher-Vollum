@@ -32,6 +32,7 @@ const TOOLS: QuickTool[] = [
 
 /** Changelog local (sem rede): o que mudou nas últimas versões. */
 const NEWS: Array<{ version: string; notes: string[] }> = [
+  { version: '0.53.2', notes: [tr('Export de arma: leitor do GTA não estoura mais com IndexOutOfRange em .ydr do Sollumz/Blender com buffer de vértice curto, e todo erro diz o arquivo, a etapa e onde falhou.')] },
   { version: '0.53.1', notes: [tr('Export de arma: peça animada não bloqueia mais com "malhas inválidas"; a malha é achada pelo nome ou pela posição/tamanho, e o erro diz qual peça falhou.')] },
   { version: '0.53.0', notes: [tr('Pelúcia: textura de FBX/glTF/OBJ entra no .ytd (antes saía cor lisa de 1 KB). Carro blindado: o .yft só troca o material do vidro, sem regravar. Arma: textura nova também no +hi, peças animadas se movem no jogo e rastro suave.')] },
   { version: '0.52.0', notes: [tr('Carro spawna sempre (modelName/txdName/handlingId/stream conferidos, ponto decimal); arma com textura nova de verdade, mira da arma base e objeto 3D girando como na prévia; pelúcia no osso real com ordem de rotação 2.')] },

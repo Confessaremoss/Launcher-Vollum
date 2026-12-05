@@ -382,6 +382,9 @@ public class GlbWriter
         var idx = g?.IndexBuffer?.Indices;
         if (vd == null || idx == null) return false;
         if (vd.VertexCount > 4 && idx.Length / 3 > 2) return false;
+        // Buffer de vértice menor que VertexCount × Stride (export do Sollumz/Blender com dados cortados) estourava
+        // o GetVector3 com IndexOutOfRange; geometria assim não é tratada como plano auxiliar.
+        if (vd.VertexBytes == null || vd.VertexStride <= 0 || vd.VertexBytes.Length < (long)vd.VertexCount * vd.VertexStride) return false;
         float[] min = { float.MaxValue, float.MaxValue, float.MaxValue }, max = { float.MinValue, float.MinValue, float.MinValue };
         for (int v = 0; v < vd.VertexCount; v++)
         {

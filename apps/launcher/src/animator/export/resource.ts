@@ -3,6 +3,7 @@
 import type { Keyframe } from '../timeline'
 import type { Anchor, Attachment, Effect, Project, Vec3 } from '../types'
 import { ANIM_SETS, VANILLA_ANIMS, type AnimField, type AnimSet } from './vanillaAnims.ts'
+import { UserError } from '../../messages.ts'
 
 export type StreamFile = { name: string; data: Uint8Array }
 export type ResourceFile = { path: string; data: Uint8Array | string }
@@ -139,7 +140,7 @@ const BASE_SKIP = new Set(['Name', 'Model', 'Audio', 'Slot', 'AmmoInfo', 'ClipSi
 export function baseFields(baseItem: string | null | undefined): string {
   if (!baseItem) return ''
   const kids = itemChildren(baseItem)
-  if (!kids.length) throw new Error('CWeaponInfo da arma base ilegível')
+  if (!kids.length) throw new UserError('CWeaponInfo da arma base ilegível')
   return kids.filter(([n]) => !BASE_SKIP.has(n)).map(([, x]) => `\n          ${x}`).join('')
 }
 
@@ -1020,7 +1021,7 @@ export function buildResource(p: Project, streams: StreamFile[], pictures: Map<s
   const fxNames = new Map(fx.map((x) => [x.e.id, x.model]))
   // Fail-closed: efeito com objeto 3D que não virou .ydr + .ytyp cairia na imagem 2D no jogo.
   const lost = p.effects.find((e) => e.kind === 'pictures' && e.model && !fxNames.has(e.id))
-  if (lost) throw new Error(`Efeito "${lost.name}": o objeto 3D não foi convertido para .ydr; no jogo ele viraria só imagem. Abra o objeto de novo e exporte.`)
+  if (lost) throw new UserError(`Efeito "${lost.name}": o objeto 3D não foi convertido para .ydr; no jogo ele viraria só imagem. Abra o objeto de novo e exporte.`)
   const ytds = streamedYtds(p, streams, attachmentStreams)
   const files: ResourceFile[] = [
     { path: `${root}/fxmanifest.lua`, data: fxmanifest(p, pictures.size > 0, [...fx.map((x) => x.model), ...parts.map((x) => x.model)]) },

@@ -63,7 +63,10 @@ public static class Program
             }
             catch (Exception ex)
             {
-                Write(new { ok = false, error = ex.GetType().Name + ": " + ex.Message });
+                // Sem contexto, "IndexOutOfRangeException" não diz nada: leva comando, arquivo e onde estourou.
+                string cmd = null, file = null;
+                try { cmd = (string)req["cmd"]; file = (string)req["file"]; } catch { }
+                Write(new { ok = false, error = Fail.Describe(ex, cmd, file) });
             }
         }
         return 0;
