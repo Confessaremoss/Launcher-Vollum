@@ -90,6 +90,11 @@ public static class SelfTest
         Check(geoms?.Sum(g => (long)g.IndicesCount) == 8 * 3, "sintético: 8 triângulos (malha desmarcada fica fora)");
         Check(d != null && Math.Abs(d.BoundingBoxMax.Z - 0.2f) < 0.001 && Math.Abs(d.BoundingBoxMin.Y + 0.1f) < 0.001, "sintético: Y do .obj vira Z do jogo");
         Check(json.Contains("\"skipped\":true"), "sintético: lista as malhas do .obj");
+        // Pivô na base do cubo (y=0 no .obj) e escala 2: a base vai para z=0 e o topo para z=0.4.
+        var o2 = Path.Combine(tmp, "vellum_plush_pivot.ydr");
+        ObjYdr.Build(JsonNode.Parse($"{{\"name\":\"vellum_plush\",\"obj\":{System.Text.Json.JsonSerializer.Serialize(obj)},\"out\":{System.Text.Json.JsonSerializer.Serialize(o2)},\"scale\":2,\"pivot\":[0,0.2,0]}}"));
+        var d2 = File.Exists(o2) ? Convert.LoadRes<YdrFile>(File.ReadAllBytes(o2))?.Drawable : null;
+        Check(d2 != null && Math.Abs(d2.BoundingBoxMax.Z) < 0.001 && Math.Abs(d2.BoundingBoxMin.Z + 0.4f) < 0.001, $"sintético: pivô e escala aplicados (z {d2?.BoundingBoxMin.Z} → {d2?.BoundingBoxMax.Z})");
     }
 
     static void Synthetic(string tmp)

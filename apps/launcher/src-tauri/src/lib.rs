@@ -803,7 +803,7 @@ async fn cw_obj_ydr(app: tauri::AppHandle, state: tauri::State<'_, App>, request
         std::fs::write(&src, &bytes).map_err(|_| ApiError::local("explorer_pasta"))?;
         let out = dir.join(format!("{key}_{name}.ydr"));
         cw::request(
-            serde_json::json!({ "cmd": "objydr", "obj": src, "out": out, "name": name, "textures": args.get("textures"), "skip": args.get("skip"), "yUp": args.get("yUp").and_then(Value::as_bool).unwrap_or(true), "scale": args.get("scale").and_then(Value::as_f64).unwrap_or(1.0) }),
+            serde_json::json!({ "cmd": "objydr", "obj": src, "out": out, "name": name, "textures": args.get("textures"), "skip": args.get("skip"), "yUp": args.get("yUp").and_then(Value::as_bool).unwrap_or(true), "scale": args.get("scale").and_then(Value::as_f64).unwrap_or(1.0), "pivot": args.get("pivot"), "rot": args.get("rot") }),
             &|_| {},
         )?;
         std::fs::read(&out).map(tauri::ipc::Response::new).map_err(|_| ApiError::local("explorer_arquivo"))

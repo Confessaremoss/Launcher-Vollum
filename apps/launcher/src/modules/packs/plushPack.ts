@@ -8,7 +8,16 @@
 import { attachProblems, clientLua, configLua, defaultAttach, readme, type Attach } from './plushScript.ts'
 
 /** Origem .obj: convertida para .ydr/.ytd no sidecar antes de montar o pack. */
-export type ObjSource = { text: string; mtl: string; images: Map<string, Uint8Array>; skip: string[]; scale: number }
+export type ObjSource = {
+  text: string; mtl: string; images: Map<string, Uint8Array>; skip: string[]; scale: number
+  /** Ponto do modelo (espaço do arquivo, Y cima) que vira a origem: é o que fica no osso / onde pendura. */
+  pivot?: [number, number, number] | null
+  /** glb/fbx/ydd/ydr carregados para a prévia (com esqueleto); exportados via sceneToObj. */
+  scene?: import('three').Object3D
+  sceneKind?: 'gltf' | 'fbx' | 'game'
+}
+/** .ydr importado sem mexer em escala/pivô/malhas sai como veio (shaders originais). */
+export const untouched = (o: ObjSource) => o.scale === 1 && !o.pivot && o.skip.length === 0
 export type PlushItem = { name: string; label?: string; ydr?: Uint8Array; ytd?: Uint8Array; ycd?: Uint8Array; obj?: ObjSource; attach?: Attach }
 export type PlushFile = { path: string; data: Uint8Array | string }
 
@@ -22,7 +31,7 @@ export function groupPlushFiles(files: ReadonlyArray<{ name: string; data: Uint8
   const by = new Map(items.map((i) => [i.name, i]))
   for (const f of files) {
     const base = f.name.split(/[\\/]/).pop()!
-    if (/\.(mtl|png|jpe?g|webp|lua)$/i.test(base)) continue // .mtl/imagens entram pelo .obj (groupObj)
+    if (/\.(mtl|png|jpe?g|webp|lua|glb|gltf|fbx|ydd)$/i.test(base)) continue // modelos 3D e .mtl/imagens são tratados na tela (cena)
     const m = /^(.+)\.(ydr|ytd|ycd|ytyp)$/i.exec(base)
     if (!m) { if (!/fxmanifest\.lua$|\.txt$|\.obj$|\/$/i.test(f.name)) warnings.push(`${base}: ignorado (use .obj, .ydr, .ytd e .ycd)`); continue }
     const name = m[1]!.toLowerCase()
@@ -44,7 +53,7 @@ export function plushProblems(packName: string, items: readonly PlushItem[]): { 
   for (const i of items) {
     if (!PLUSH_NAME.test(i.name)) errors.push(`"${i.name}": nome inválido (minúsculas, números e _, começando por letra, até 63). Renomeie o arquivo antes de adicionar.`)
     if (i.obj) {
-      if (!/^\s*f\s/m.test(i.obj.text)) errors.push(`${i.name}.obj: sem faces`)
+      if (!i.obj.scene && !/^\s*f\s/m.test(i.obj.text)) errors.push(`${i.name}.obj: sem faces`)
       if (!(i.obj.scale > 0.001 && i.obj.scale < 1000)) errors.push(`${i.name}: escala inválida`)
     } else if (!i.ydr) errors.push(`${i.name}: falta o modelo (.obj ou .ydr)`)
     else if (!isRsc7(i.ydr)) errors.push(`${i.name}.ydr: não é RSC7 (criptografado pelo Escrow ou não é modelo do GTA)`)
