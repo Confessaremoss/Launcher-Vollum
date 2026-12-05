@@ -79,7 +79,7 @@ export function PlushPackScreen() {
       const mtls = new Map(files.filter((f) => /\.mtl$/i.test(f.name)).map((f) => [base(f.name), dec.decode(f.data)]))
       const images = new Map(files.filter((f) => /\.(png|jpe?g|webp)$/i.test(f.name)).map((f) => [base(f.name), f.data]))
       const r = groupPlushFiles(files, items)
-      const out = r.items.map((i) => ({ ...i, attach: i.attach ?? defaultAttach(), label: i.label ?? i.name }))
+      const out: PlushItem[] = r.items.map((i) => ({ ...i, attach: i.attach ?? defaultAttach(), label: i.label ?? i.name }))
       for (const f of files.filter((x) => /\.obj$/i.test(x.name))) {
         const text = dec.decode(f.data)
         const n = slug(base(f.name))
