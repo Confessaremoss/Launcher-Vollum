@@ -28,6 +28,7 @@ public static class SelfTest
         {
             Synthetic(tmp);
             SyntheticYtyp(tmp);
+            SyntheticObj(tmp);
             if (!string.IsNullOrEmpty(fixtures) && Directory.Exists(fixtures))
                 foreach (var f in Directory.EnumerateFiles(fixtures, "*.*", SearchOption.AllDirectories))
                 {
@@ -62,6 +63,33 @@ public static class SelfTest
         Check(a != null && a._BaseArchetypeDef.flags == 512 && Math.Abs(a.LodDist - 90) < 0.01 && Math.Abs(a.BBMax.Z - 1.33f) < 0.001, "sintético: flags 0x200, lodDist 90, caixa preservada");
         var bad = Ytyp.Build(JsonNode.Parse("{\"name\":\"Nome Ruim\",\"out\":\"x.ytyp\"}"));
         Check(System.Text.Json.JsonSerializer.Serialize(bad).Contains("\"ok\":false"), "sintético: nome inválido é recusado");
+    }
+
+    // .obj → .ydr: cubo com 2 materiais e uma malha desmarcada; relê shaders, textura e geometria.
+    static void SyntheticObj(string tmp)
+    {
+        var obj = Path.Combine(tmp, "plush.obj");
+        File.WriteAllText(obj, string.Join("\n", new[] {
+            "o corpo", "v -0.1 0 -0.1", "v 0.1 0 -0.1", "v 0.1 0.2 -0.1", "v -0.1 0.2 -0.1", "v -0.1 0 0.1", "v 0.1 0 0.1", "v 0.1 0.2 0.1", "v -0.1 0.2 0.1",
+            "vt 0 0", "vt 1 0", "vt 1 1", "vt 0 1",
+            "usemtl pelo", "f 1/1 2/2 3/3 4/4", "f 5/1 6/2 7/3 8/4", "f 1/1 5/2 8/3 4/4",
+            "usemtl olho", "f 2/1 6/2 7/3 3/4",
+            "o laco", "usemtl pelo", "f 4/1 3/2 7/3 8/4",
+        }));
+        var o = Path.Combine(tmp, "vellum_plush.ydr");
+        var r = ObjYdr.Build(JsonNode.Parse($"{{\"name\":\"vellum_plush\",\"obj\":{System.Text.Json.JsonSerializer.Serialize(obj)},\"out\":{System.Text.Json.JsonSerializer.Serialize(o)},\"skip\":[\"laco\"],\"textures\":{{\"pelo\":\"vellum_plush_pelo\",\"olho\":\"vellum_plush_olho\"}}}}"));
+        var json = System.Text.Json.JsonSerializer.Serialize(r);
+        Check(File.Exists(o), $"sintético: .obj → .ydr ({json})");
+        if (!File.Exists(o)) return;
+        var d = Convert.LoadRes<YdrFile>(File.ReadAllBytes(o))?.Drawable;
+        var shaders = d?.ShaderGroup?.Shaders?.data_items;
+        Check(shaders?.Length == 2 && shaders.All(s => s.FileName.Hash == JenkHash.GenHash("default.sps")), "sintético: um default.sps por material");
+        var texNames = shaders?.SelectMany(s => s.ParametersList?.Parameters ?? Array.Empty<ShaderParameter>()).Select(p => (p.Data as TextureBase)?.Name).Where(n => n != null).ToArray();
+        Check(texNames != null && texNames.Contains("vellum_plush_pelo") && texNames.Contains("vellum_plush_olho"), "sintético: DiffuseSampler aponta para a textura do material");
+        var geoms = d?.DrawableModels?.High?.FirstOrDefault()?.Geometries;
+        Check(geoms?.Sum(g => (long)g.IndicesCount) == 8 * 3, "sintético: 8 triângulos (malha desmarcada fica fora)");
+        Check(d != null && Math.Abs(d.BoundingBoxMax.Z - 0.2f) < 0.001 && Math.Abs(d.BoundingBoxMin.Y + 0.1f) < 0.001, "sintético: Y do .obj vira Z do jogo");
+        Check(json.Contains("\"skipped\":true"), "sintético: lista as malhas do .obj");
     }
 
     static void Synthetic(string tmp)

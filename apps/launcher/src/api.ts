@@ -171,6 +171,16 @@ export const api = {
       body.set(hi, 4 + yft.length)
       return new Uint8Array(await invoke<ArrayBuffer>('cw_vehicle_edit', body, { headers: { 'x-args': JSON.stringify(args), 'x-ref': '1' } }))
     },
+    /** .obj → .ydr de pelúcia (PRO). textures: material → nome da textura no .ytd. */
+    objYdr: async (obj: string, name: string, args: { textures: Record<string, string>; skip: string[]; yUp: boolean; scale: number }) => {
+      const json = new TextEncoder().encode(JSON.stringify(args))
+      const text = new TextEncoder().encode(obj)
+      const body = new Uint8Array(4 + json.length + text.length)
+      new DataView(body.buffer).setUint32(0, json.length, true)
+      body.set(json, 4)
+      body.set(text, 4 + json.length)
+      return new Uint8Array(await invoke<ArrayBuffer>('cw_obj_ydr', body, { headers: { 'x-name': name } }))
+    },
     /** .ytyp de uma pelúcia (PRO; o núcleo confere o plano no servidor). */
     ytyp: async (ydr: Uint8Array, name: string, clip: boolean) =>
       new Uint8Array(await invoke<ArrayBuffer>('cw_ytyp', ydr, { headers: { 'x-name': name, 'x-clip': clip ? '1' : '0' } })),

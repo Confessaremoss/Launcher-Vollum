@@ -26,14 +26,13 @@ const TOOLS: QuickTool[] = [
   { route: 'livery', group: tr('Carros'), name: tr('Texture Studio'), text: tr('Texturas do .ytd, UV map real por slot e livery no 3D.'), keys: 'Ctrl 9' },
   { route: 'handling', group: tr('Carros'), name: tr('Handling'), text: tr('handling.meta com presets e pista de testes com o próprio carro.'), keys: 'Ctrl 0' },
   { route: 'tattoo', group: tr('Tatuagens'), name: tr('Criador de Tatuagens'), text: tr('Tatuagens no corpo 3D e pack FiveM com coleção, loja e comando de teste.') },
-  { route: 'weapon-pack', group: tr('Armas'), name: tr('Pack de armas'), text: tr('Junta 1 ou mais resources de arma num resource só, sem sobrescrever nada.') },
-  { route: 'plush', group: tr('Pelúcias'), name: tr('Pack de pelúcias'), text: tr('Modelos .ydr + .ytd; o VELLUM gera o .ytyp e o fxmanifest.') },
+  { route: 'plush', group: tr('Pelúcias'), name: tr('Estúdio de pelúcias'), text: tr('.obj ou .ydr/.ytd, malhas, encaixe no manequim, animação e pack FiveM com script.') },
   { route: 'vault', group: tr('Cloud Vault'), name: tr('Cloud Vault'), text: tr('Guardar e restaurar projetos, texturas e packs.'), keys: 'Ctrl 7' },
 ]
 
 /** Changelog local (sem rede): o que mudou nas últimas versões. */
 const NEWS: Array<{ version: string; notes: string[] }> = [
-  { version: '0.47.0', notes: [tr('Pack de armas e pack de pelúcias (PRO): várias armas ou pelúcias num resource só.')] },
+  { version: '0.48.0', notes: [tr('Exportar arma junta outras armas no mesmo resource e traz as animações de 1ª pessoa (PRO).'), tr('Estúdio de pelúcias (PRO): .obj → .ydr, encaixe, animação e script pronto.')] },
   { version: '0.46.0', notes: [tr('Interface em inglês por padrão, com português e espanhol.'), tr('Handling Lab: curva contínua de força × arrasto, Setup A vs. B, frenagem, G lateral e alertas de física.'), tr('Presets de arma por classe, pontos de encaixe no 3D e ajuste fino + espelhar nas tatuagens.')] },
   { version: '0.45.0', notes: ['Texture Studio lista as texturas pedidas pelo modelo mesmo sem imagem e mostra o UV do carro inteiro.'] },
   { version: '0.44.0', notes: [tr('Texturas do carro de todos os .ytd e das embutidas, com alfa real e diagnóstico.'), tr('UV map com canal automático e resolução de exportação.')] },

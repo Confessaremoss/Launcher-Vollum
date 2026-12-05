@@ -8,6 +8,8 @@ import { attachmentFiles, effectModels } from '../store'
 import { Stage } from '../engine'
 import type { Project } from '../types'
 import { buildResource, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
+import { readInputs } from '../../modules/packs/input'
+import { buildWeaponPack, findResources, PACK_NAME, type SourceResource } from '../../modules/packs/weaponPack'
 import { zip } from './zip'
 import { CostTag, ShieldToggle } from '../../app/plan'
 import { tr } from '../../i18n'
@@ -52,6 +54,19 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
   const code = weaponCode(project.weapon.code)
   const m = modelName(code)
   const has = (n: string) => streams.some((s) => s.name === n)
+  // PRO: juntar outras armas (resources .zip/pasta, do VELLUM ou de terceiros) no mesmo pacote.
+  const [extras, setExtras] = useState<SourceResource[]>([])
+  const [packName, setPackName] = useState(`${resourceName(code)}_pack`)
+  const [problems, setProblems] = useState<{ errors: string[]; warnings: string[] } | null>(null)
+  const addExtras = async (list: FileList | null) => {
+    setProblems(null)
+    try {
+      const found: SourceResource[] = []
+      for (const g of await readInputs(list)) found.push(...findResources(g.label, g.entries))
+      if (!found.length) setError(tr('nenhum fxmanifest.lua (não é um resource).'))
+      setExtras((x) => [...x, ...found])
+    } catch (e) { setError(errorMessage(e)) }
+  }
 
   const addFiles = async (files: FileList | null) => {
     if (!files) return
@@ -68,7 +83,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
   }
 
   const run = async () => {
-    if (!(await canExport('weapon'))) return
+    if (!(await canExport(extras.length ? 'weapon_pack' : 'weapon'))) return
     setBusy(true)
     setError(null)
     try {
@@ -82,8 +97,17 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
       const effectYdr = new Map<string, Uint8Array>()
       for (const [id, m] of effectModels) if (m.ydr) effectYdr.set(id, m.ydr)
       const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures, effectYdr)
-      const bytes = zip(files)
-      setDone(await api.saveExport(`${resourceName(code)}.zip`, bytes, 'weapon'))
+      if (!extras.length) {
+        setDone(await api.saveExport(`${resourceName(code)}.zip`, zip(files), 'weapon'))
+        return
+      }
+      // Pack: esta arma + as outras, sem sobrescrever nada (conflito bloqueia e aparece na lista).
+      const enc = new TextEncoder()
+      const mine = findResources(resourceName(code), new Map(files.map((f) => [f.path, typeof f.data === 'string' ? enc.encode(f.data) : f.data] as [string, Uint8Array])))
+      const r = buildWeaponPack(packName, [...mine, ...extras])
+      setProblems({ errors: r.errors, warnings: r.warnings })
+      if (r.errors.length || !r.files.length) return
+      setDone(await api.saveExport(`${packName}.zip`, zip(r.files), 'weapon_pack'))
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -122,6 +146,33 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
             <li>{tr('◆ LEIA-ME com instalação e os trechos do ox_inventory e do qb-core')}</li>
           </ul>
 
+          <div className="flex flex-col gap-2 border border-sand/10 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm text-sand">{tr('Juntar outras armas neste pacote')}</p>
+              <div className="flex gap-1.5">
+                <label className="inline-flex h-7 cursor-pointer items-center vl-cut-sm border border-sand/20 px-2.5 text-xs text-sand/75 hover:text-sand">{tr('Adicionar .zip')}<input type="file" multiple accept=".zip" className="hidden" onChange={(e) => { void addExtras(e.target.files); e.target.value = '' }} /></label>
+                <label className="inline-flex h-7 cursor-pointer items-center vl-cut-sm border border-sand/20 px-2.5 text-xs text-sand/75 hover:text-sand">{tr('Pasta')}<input type="file" multiple className="hidden" {...{ webkitdirectory: '', directory: '' }} onChange={(e) => { void addExtras(e.target.files); e.target.value = '' }} /></label>
+              </div>
+            </div>
+            {extras.length ? (
+              <>
+                {extras.map((x, i) => (
+                  <div key={`${x.name}:${i}`} className="flex items-center gap-2 text-xs">
+                    <span className="min-w-0 flex-1 truncate font-mono text-sand/75">{x.name}</span>
+                    <span className="font-mono text-[11px] text-sand/35">{x.files.size}</span>
+                    <button type="button" className="px-1 text-sand/55 hover:text-sand" aria-label={tr('Remover')} onClick={() => setExtras((e) => e.filter((_, k) => k !== i))}>×</button>
+                  </div>
+                ))}
+                <label className="flex items-center gap-2 text-xs text-sand/55">{tr('Nome do resource')}
+                  <input value={packName} onChange={(e) => setPackName(e.target.value.toLowerCase())} aria-invalid={!PACK_NAME.test(packName) || undefined}
+                    className="vl-cut-sm h-7 flex-1 border border-line bg-ink px-2 font-mono text-sand outline-none focus:border-sand" />
+                </label>
+              </>
+            ) : <p className="text-xs text-sand/45">{tr('Opcional: .zip ou pasta de outras armas (do VELLUM ou de outros criadores). Sai um resource só, sem sobrescrever nada.')}</p>}
+            {problems?.errors.map((e, i) => <p key={`e${i}`} role="alert" className="text-xs text-sand">✕ {e}</p>)}
+            {problems?.warnings.map((w, i) => <p key={`w${i}`} className="text-xs text-sand/55">! {w}</p>)}
+          </div>
+
           {done ? (
             <p className="vl-cut-sm border border-wine bg-wine/[0.18] px-3 py-2 text-sm text-sand">{tr('Pronto! Salvo em')}{' '}<span className="break-all font-mono text-xs">{done}</span>. Extraia e coloque a pasta em resources/.</p>
           ) : null}
@@ -130,7 +181,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
           <ShieldToggle />
           <div className="flex justify-end gap-2">
             <SmallButton onClick={onClose}>{tr('Fechar')}</SmallButton>
-            <SmallButton tone="primary" disabled={busy} onClick={() => void run()}>{busy ? tr('Gerando…') : tr('Exportar addon (.zip)')}<CostTag action="weapon" /></SmallButton>
+            <SmallButton tone="primary" disabled={busy} onClick={() => void run()}>{busy ? tr('Gerando…') : tr('Exportar addon (.zip)')}<CostTag action={extras.length ? 'weapon_pack' : 'weapon'} /></SmallButton>
           </div>
         </div>
       </div>
