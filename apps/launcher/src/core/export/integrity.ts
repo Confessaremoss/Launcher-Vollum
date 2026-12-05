@@ -138,10 +138,12 @@ export function validateExport(fileName: string, bytes: Uint8Array, kind: Export
   const gameFiles = [...entries.keys()].some((p) => RESOURCE_EXT.test(p) || /(^|\/)stream\//i.test(p))
   if (!manifests.length && !gameFiles) return { errors, warnings }
   if (!manifests.length) errors.push('falta o fxmanifest.lua (o "ensure" não carrega o resource)')
+  for (const p of duplicateNames(entries)) errors.push(p)
   for (const mf of manifests) {
     const root = mf.slice(0, -'fxmanifest.lua'.length)
     const text = new TextDecoder().decode(entries.get(mf)!)
     if (!/fx_version\s+'[a-z]+'/.test(text) || !/game\s+'gta5'/.test(text)) errors.push(`${mf}: sem fx_version/game 'gta5'`)
+    for (const p of manifestSyntax(text)) errors.push(`${mf}: ${p}`)
     for (const ref of manifestRefs(text)) {
       const re = globRe(`${root}${ref}`)
       if (![...entries.keys()].some((p) => re.test(p))) errors.push(`${mf}: cita "${ref}", que não está no pacote`)
@@ -244,4 +246,66 @@ function vehicleConsistency(root: string, manifest: string, entries: Map<string,
       if (!yfts.has(`${model.toLowerCase()}_hi`)) warnings.push(`${model}: sem ${model}_hi.yft (o carro usa o modelo baixo de perto)`)
     }
   }
+}
+
+/**
+ * Sintaxe do fxmanifest.lua sem rodar Lua: aspas e chaves fechadas, e cada linha fora de bloco é uma
+ * diretiva conhecida (ou comentário). Erro aqui = o FiveM não carrega o resource.
+ */
+const DIRECTIVES = /^(fx_version|game|games|lua54|author|description|version|name|files|file|data_file|client_script|client_scripts|server_script|server_scripts|shared_script|shared_scripts|this_is_a_map|ui_page|loadscreen|dependency|dependencies|escrow_ignore|provide|export|exports|server_export|replace_level_meta|use_experimental_fxv2_oal|before_level_meta|after_level_meta|lua_debug|disable_lazy_natives|node_version)\b/
+export function manifestSyntax(text: string): string[] {
+  const out: string[] = []
+  // Tira comentários e strings para contar chaves/parênteses só no código.
+  const code = text.replace(/--\[\[[\s\S]*?\]\]/g, '').replace(/--[^\n]*/g, '')
+  const bare = code.replace(/'[^'\n]*'|"[^"\n]*"/g, '""')
+  if (/['"]/.test(bare.replace(/""/g, ''))) out.push('aspas sem fechar')
+  const count = (c: string) => bare.split(c).length - 1
+  if (count('{') !== count('}')) out.push(`chaves desbalanceadas ({ ${count('{')} × } ${count('}')})`)
+  if (count('(') !== count(')')) out.push(`parênteses desbalanceados (( ${count('(')} × ) ${count(')')})`)
+  let depth = 0
+  for (const [i, raw] of bare.split('\n').entries()) {
+    const line = raw.trim()
+    if (line && depth === 0 && !DIRECTIVES.test(line) && !/^[{}(),]/.test(line)) out.push(`linha ${i + 1}: "${line.slice(0, 40)}" não é uma diretiva do fxmanifest`)
+    depth += (raw.split('{').length - 1) - (raw.split('}').length - 1)
+    if (out.length >= 4) break
+  }
+  return out
+}
+
+/**
+ * Nomes que o jogo indexa por hash e não podem repetir dentro do pacote: arma (WEAPON_*),
+ * componente (COMPONENT_*), modelo de veículo (<modelName>) e handling (<handlingName>).
+ */
+export function duplicateNames(entries: Map<string, Uint8Array>): string[] {
+  const dec = new TextDecoder()
+  const seen = new Map<string, string>()
+  const out: string[] = []
+  for (const [path, data] of entries) {
+    if (!/\.meta$/i.test(path)) continue
+    const x = dec.decode(data)
+    const names = [
+      ...[...x.matchAll(/<Name>\s*((?:WEAPON|COMPONENT)_[A-Z0-9_]+)\s*<\/Name>/gi)].map((m) => m[1]!),
+      ...(/<CVehicleModelInfo__InitDataList/.test(x) ? [...x.matchAll(/<modelName>\s*([^<\s]+)\s*<\/modelName>/gi)].map((m) => `modelo ${m[1]}`) : []),
+      ...[...x.matchAll(/<handlingName>\s*([^<\s]+)\s*<\/handlingName>/gi)].map((m) => `handling ${m[1]}`),
+    ]
+    const local = new Set<string>()
+    for (const n of names) {
+      const key = n.toLowerCase()
+      if (local.has(key)) { out.push(`${path}: ${n} aparece duas vezes (mesmo hash no jogo)`); continue }
+      local.add(key)
+      const other = seen.get(key)
+      if (other) out.push(`${n} está em ${other} e em ${path} (mesmo hash no jogo: um sobrescreve o outro)`)
+      else seen.set(key, path)
+    }
+  }
+  return out.slice(0, 8)
+}
+
+/** Textura para o FiveM: potência de 2 e até 2048 px (acima disso, mais memória e risco de "oversized"). */
+export function textureSizeProblems(name: string, w: number, h: number): string[] {
+  const out: string[] = []
+  const pow2 = (n: number) => n > 0 && (n & (n - 1)) === 0
+  if (!pow2(w) || !pow2(h)) out.push(`${name}: ${w}×${h} não é potência de 2 (mipmaps ruins, borrão de longe)`)
+  if (w > 2048 || h > 2048) out.push(`${name}: ${w}×${h} acima de 2048 px (pesa no streaming; 2048 basta para quase tudo)`)
+  return out
 }

@@ -8,10 +8,11 @@ import type { AppRoute } from '../../app/moduleRegistry'
 import { errorMessage } from '../../messages'
 import { StepHeader } from '../../ui'
 import { editedYtd } from './packer'
-import { vehicleStore, viewTexturePng } from './store'
+import { loadVehicle, vehicleStore, viewTexturePng } from './store'
 import { ALL, VehicleViewer } from './viewer'
 import { buildSlots, type Slot } from './textureSources'
 import { CostTag, ShieldToggle } from '../../app/plan'
+import { tr } from '../../i18n'
 
 type Show = 'both' | 'tex' | 'uv'
 type Channel = 'auto' | 0 | 1
@@ -55,6 +56,8 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [thumbs, setThumbs] = useState<Map<string, string>>(new Map())
+  const [opening, setOpening] = useState<string | null>(null)
+  const [openErr, setOpenErr] = useState<string | null>(null)
 
   // Todas as texturas do 3D (+hi, .ytd, outros .ytd, embutidas); só as do .ytd do carro são regravadas no export.
   const textures = vehicle?.view ?? []
@@ -161,11 +164,11 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
 
   /** Por que não há UV para o slot: sem malha que use, ou malhas sem coordenada UV no canal. */
   const uvEmptyReason = () => {
-    if (!slot) return 'Escolha uma textura à esquerda.'
-    if (!chans.meshes) return slot === ALL ? 'O modelo não tem malhas legíveis.' : `Nenhuma malha do .yft usa ${slot} como difusa ou livery.`
+    if (!slot) return tr('Escolha uma textura à esquerda.')
+    if (!chans.meshes) return slot === ALL ? tr('O modelo não tem malhas legíveis.') : `Nenhuma malha do .yft usa ${slot} como difusa ou livery.`
     if (!chans.uv0 && !chans.uv1) return `As ${chans.meshes} malha(s) que usam ${slot === ALL ? 'o carro' : slot} não têm coordenadas UV no arquivo (TexCoord0/1 ausentes ou em formato não suportado).`
-    if (channel === 1 && !chans.uv1) return 'Estas malhas não têm UV1 (livery). Use Auto ou UV0.'
-    return 'Nenhum triângulo UV neste canal.'
+    if (channel === 1 && !chans.uv1) return tr('Estas malhas não têm UV1 (livery). Use Auto ou UV0.')
+    return tr('Nenhum triângulo UV neste canal.')
   }
 
   /** Template UV transparente na resolução escolhida (ou na da textura), para editar no Photoshop. */
@@ -181,7 +184,7 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     c.height = h
     drawUv(c.getContext('2d')!, uv, w, h, '#000000', Math.max(1, Math.round(Math.max(w, h) / 1024)))
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'))
-    if (!blob) { setMsg('O navegador não gerou o PNG do UV map.'); return }
+    if (!blob) { setMsg(tr('O navegador não gerou o PNG do UV map.')); return }
     try { setMsg(`UV map ${w}×${h} salvo em ${await api.saveExport(`${slot === ALL ? vehicle?.name ?? 'veiculo' : slot}_uv_${w}x${h}.png`, new Uint8Array(await blob.arrayBuffer()), 'texture')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
 
@@ -189,8 +192,8 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const exportYtd = async () => {
     if (!(await canExport('texture'))) return
     if (!vehicle) return
-    if (!vehicle.ytd) { setMsg('Este veículo usa texturas embutidas no .yft; não há .ytd para gravar.'); return }
-    if (!replaced.size) { setMsg('Nenhuma textura trocada ainda.'); return }
+    if (!vehicle.ytd) { setMsg(tr('Este veículo usa texturas embutidas no .yft; não há .ytd para gravar.')); return }
+    if (!replaced.size) { setMsg(tr('Nenhuma textura trocada ainda.')); return }
     setBusy(true)
     setMsg(null)
     try {
@@ -203,9 +206,23 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     return (
       <div className="grid h-full place-items-center bg-ink">
         <div className="flex w-[min(420px,90%)] flex-col items-center gap-3 border border-dashed border-sand/20 bg-ink-900 p-6 text-center text-xs text-sand/55">
-          <p className="text-sm font-semibold text-sand">Nenhum veículo aberto</p>
-          <p>Carregue o .yft e o .ytd no Vehicle Editor. O Texture Studio usa o mesmo veículo.</p>
-          <button type="button" className={btn('primary', 'lg')} onClick={() => onOpen('vehicle')}>Abrir Vehicle Editor</button>
+          <p className="text-sm font-semibold text-sand">{tr('Nenhum veículo aberto')}</p>
+          <p>{tr('Abra o carro aqui mesmo: .yft + .ytd (os .meta são opcionais) ou o .zip do addon. Ele fica aberto no Vehicle Editor também.')}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <label className={`${btn('primary', 'lg')} cursor-pointer ${opening ? 'pointer-events-none opacity-40' : ''}`}>
+              {opening ? `Carregando: ${opening}` : tr('Abrir arquivos ou .zip')}
+              <input type="file" multiple accept=".yft,.ytd,.meta,.zip" className="hidden" onChange={(e) => {
+                const files = e.target.files ? [...e.target.files] : []
+                e.target.value = ''
+                if (!files.length) return
+                setOpenErr(null)
+                setOpening('lendo')
+                void loadVehicle(files, (s) => setOpening(({ yft: 'modelo', ytd: 'texturas', preview: '3D' } as const)[s])).catch((err) => setOpenErr(errorMessage(err))).finally(() => setOpening(null))
+              }} />
+            </label>
+            <button type="button" className={btn('secondary', 'lg')} onClick={() => onOpen('vehicle')}>{tr('Vehicle Editor')}</button>
+          </div>
+          {openErr ? <p role="alert" className="text-sand">{openErr}</p> : null}
         </div>
       </div>
     )
@@ -214,27 +231,27 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   return (
     <div className="flex h-full min-w-0 flex-col">
       <header className="flex h-11 shrink-0 items-center gap-3 border-b border-sand/10 px-3">
-        <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-sand">Texture Studio</span>
-        <span className="min-w-0 truncate font-mono text-[11px] tabular-nums text-sand/55">{vehicle.ytd?.name ?? `${vehicle.yft.name} (texturas embutidas)`} · {textures.length} texturas · {vehicle.texLog[vehicle.texLog.length - 1] ?? ''}</span>
+        <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-sand">{tr('Texture Studio')}</span>
+        <span className="min-w-0 truncate font-mono text-[11px] tabular-nums text-sand/55">{vehicle.ytd?.name ?? `${vehicle.yft.name} (texturas embutidas)`} · {textures.length} {' '}{tr('texturas ·')}{' '}{vehicle.texLog[vehicle.texLog.length - 1] ?? ''}</span>
       </header>
       {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-[clamp(208px,14vw,288px)] shrink-0 flex-col border-r border-sand/10 bg-ink-900 text-xs">
-          <StepHeader n={1} right={<span className="font-mono text-[10px] tabular-nums text-sand/35">{textures.length}/{slots.length}</span>}>Texturas do carro</StepHeader>
+          <StepHeader n={1} right={<span className="font-mono text-[10px] tabular-nums text-sand/35">{textures.length}/{slots.length}</span>}>{tr('Texturas do carro')}</StepHeader>
           <ul className="min-h-0 flex-1 overflow-y-auto py-1">
             {/* Sempre disponível: UV do carro inteiro, mesmo sem nenhuma textura legível. */}
             <li>
               <button type="button" onClick={() => setSlot(ALL)}
                 className={`flex min-h-[36px] w-full items-center gap-2 px-3 py-1.5 text-left ${slot === ALL ? 'bg-wine/[0.18] shadow-[inset_2px_0_0_#FFFFFF]' : 'hover:bg-sand/5'}`}>
-                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-sand">Todas as malhas (UV)</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-sand">{tr('Todas as malhas (UV)')}</span>
                 <span className="font-mono text-[10px] tabular-nums text-sand/35">{allUv}</span>
               </button>
             </li>
             {textures.length === 0 ? (
               <li className="mx-3 my-2 border border-sand/10 bg-ink-800 px-2 py-1.5 text-[11px] leading-snug text-sand/55">
-                <p className="text-sand/75">Nenhuma imagem de textura foi lida.</p>
+                <p className="text-sand/75">{tr('Nenhuma imagem de textura foi lida.')}</p>
                 {(vehicle.texLog ?? []).slice(0, 6).map((l, i) => <p key={i} className="mt-1 break-words font-mono text-[10px]">{l}</p>)}
-                <p className="mt-1">O UV continua disponível acima e em cada nome que o shader pede.</p>
+                <p className="mt-1">{tr('O UV continua disponível acima e em cada nome que o shader pede.')}</p>
               </li>
             ) : null}
             {slots.map((x) => {
@@ -251,10 +268,10 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                       {t ? (
                         <span className="truncate font-mono text-[10px] tabular-nums text-sand/35" title={t.source}>{t.width}×{t.height} · {t.format}{x.meshes ? ` · ${x.meshes} malha(s)` : ''}{editable.has(x.name.toLowerCase()) ? '' : ` · ${t.source}`}{t.error ? ` · ${t.error}` : ''}</span>
                       ) : (
-                        <span className="truncate font-mono text-[10px] tabular-nums text-sand/35" title={x.reason ?? ''}>sem imagem · {x.meshes} malha(s) · {x.reason}</span>
+                        <span className="truncate font-mono text-[10px] tabular-nums text-sand/35" title={x.reason ?? ''}>{tr('sem imagem ·')}{' '}{x.meshes} {' '}{tr('malha(s) ·')}{' '}{x.reason}</span>
                       )}
                     </span>
-                    {LIVERY.test(x.name) ? <span className="inline-flex h-4 shrink-0 items-center vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand">LIVERY</span> : null}
+                    {LIVERY.test(x.name) ? <span className="inline-flex h-4 shrink-0 items-center vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand">{tr('LIVERY')}</span> : null}
                   </button>
                 </li>
               )
@@ -262,56 +279,55 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
           </ul>
         </aside>
 
-        <section className="flex min-w-[360px] flex-1 flex-col" aria-label="Textura e UV">
+        <section className="flex min-w-[360px] flex-1 flex-col" aria-label={tr('Textura e UV')}>
           <div className="flex h-9 shrink-0 items-center gap-2 overflow-hidden border-b border-sand/10 bg-ink-800 px-2 text-xs">
-            <div className={segGroup} role="group" aria-label="Mostrar">
+            <div className={segGroup} role="group" aria-label={tr('Mostrar')}>
               {([['both', 'Textura + UV'], ['tex', 'Textura'], ['uv', 'UV']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)} className={segItem(show === k)}>{l}</button>)}
             </div>
-            <div className={segGroup} role="group" aria-label="Zoom">
-              <button type="button" onClick={() => setZoom((z) => Math.max(0.25, z / 1.25))} className={segItem(false)} aria-label="Diminuir zoom">−</button>
+            <div className={segGroup} role="group" aria-label={tr('Zoom')}>
+              <button type="button" onClick={() => setZoom((z) => Math.max(0.25, z / 1.25))} className={segItem(false)} aria-label={tr('Diminuir zoom')}>−</button>
               <span className="flex min-w-[52px] items-center justify-center font-mono text-xs tabular-nums text-sand">{Math.round(zoom * 100)}%</span>
-              <button type="button" onClick={() => setZoom((z) => Math.min(8, z * 1.25))} className={segItem(false)} aria-label="Aumentar zoom">+</button>
+              <button type="button" onClick={() => setZoom((z) => Math.min(8, z * 1.25))} className={segItem(false)} aria-label={tr('Aumentar zoom')}>+</button>
             </div>
-            <div className={segGroup} role="group" aria-label="Canal UV">
-              <button type="button" aria-pressed={channel === 'auto'} onClick={() => setChannel('auto')} className={segItem(channel === 'auto')} title="O canal que o shader usa: livery (DiffuseSampler2) no UV1, o resto no UV0">Auto</button>
-              <button type="button" aria-pressed={channel === 1} disabled={!chans.uv1} onClick={() => setChannel(1)} className={`${segItem(channel === 1)} disabled:opacity-40`} title={chans.uv1 ? 'TexCoord1: canal de livery' : 'As malhas deste slot não têm UV1'}>UV1 (Livery)</button>
-              <button type="button" aria-pressed={channel === 0} disabled={!chans.uv0} onClick={() => setChannel(0)} className={`${segItem(channel === 0)} disabled:opacity-40`}>UV0 (Base)</button>
+            <div className={segGroup} role="group" aria-label={tr('Canal UV')}>
+              <button type="button" aria-pressed={channel === 'auto'} onClick={() => setChannel('auto')} className={segItem(channel === 'auto')} title={tr('O canal que o shader usa: livery (DiffuseSampler2) no UV1, o resto no UV0')}>{tr('Auto')}</button>
+              <button type="button" aria-pressed={channel === 1} disabled={!chans.uv1} onClick={() => setChannel(1)} className={`${segItem(channel === 1)} disabled:opacity-40`} title={chans.uv1 ? tr('TexCoord1: canal de livery') : tr('As malhas deste slot não têm UV1')}>{tr('UV1 (Livery)')}</button>
+              <button type="button" aria-pressed={channel === 0} disabled={!chans.uv0} onClick={() => setChannel(0)} className={`${segItem(channel === 0)} disabled:opacity-40`}>{tr('UV0 (Base)')}</button>
             </div>
             <span className="min-w-0 flex-1" />
-            <span className="font-mono text-[11px] tabular-nums text-sand/55">{chans.meshes} malha(s) · {[chans.uv0 ? 'UV0' : '', chans.uv1 ? 'UV1' : ''].filter(Boolean).join('+') || 'sem UV'} · {uv.length / 6} triângulos</span>
+            <span className="font-mono text-[11px] tabular-nums text-sand/55">{chans.meshes} {' '}{tr('malha(s) ·')}{' '}{[chans.uv0 ? 'UV0' : '', chans.uv1 ? 'UV1' : ''].filter(Boolean).join('+') || 'sem UV'} · {uv.length / 6} {' '}{tr('triângulos')}</span>
           </div>
           <div className="min-h-0 flex-1 overflow-auto bg-vp p-4">
             {slot ? (
               <canvas ref={canvas} className="mx-auto block border border-sand/10" style={{ width: `${Math.round(Math.min(current?.width || 1024, 1024) * zoom)}px`, imageRendering: zoom > 2 ? 'pixelated' : 'auto' }} />
-            ) : <p className="text-xs text-sand/35">Escolha uma textura à esquerda.</p>}
-            {slot && !current && slot !== ALL ? <p className="mt-2 text-center text-xs text-sand/55">Sem imagem para {slot}: {currentSlot?.reason ?? 'textura não encontrada'}. O UV abaixo é real.</p> : null}
+            ) : <p className="text-xs text-sand/35">{tr('Escolha uma textura à esquerda.')}</p>}
+            {slot && !current && slot !== ALL ? <p className="mt-2 text-center text-xs text-sand/55">{tr('Sem imagem para')}{' '}{slot}: {currentSlot?.reason ?? tr('textura não encontrada')}. O UV abaixo é real.</p> : null}
             {slot && uv.length === 0 ? <p role="status" className="mt-2 text-center text-xs text-sand/75">{uvEmptyReason()}</p> : null}
           </div>
         </section>
 
         <aside className="flex w-[clamp(260px,19vw,340px)] shrink-0 flex-col border-l border-sand/10 bg-ink-900 text-xs max-[1240px]:w-[260px]">
-          <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Preview 3D</div>
+          <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Preview 3D')}</div>
           <div ref={host} className="relative aspect-[4/3] w-full shrink-0 border-b border-sand/10 bg-vp" />
-          <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Slot selecionado</div>
+          <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Slot selecionado')}</div>
           <div className="flex flex-col gap-2 p-3">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-sand" title={slot ?? ''}>{slot === ALL ? 'Todas as malhas' : slot ?? '—'}</span>
-              {slot && LIVERY.test(slot) ? <span className="inline-flex h-4 shrink-0 items-center vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand">LIVERY NATIVA</span> : null}
+              <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-sand" title={slot ?? ''}>{slot === ALL ? tr('Todas as malhas') : slot ?? '—'}</span>
+              {slot && LIVERY.test(slot) ? <span className="inline-flex h-4 shrink-0 items-center vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand">{tr('LIVERY NATIVA')}</span> : null}
             </div>
             <label className={`${btn('primary')} w-full cursor-pointer ${!slot || slot === ALL || busy ? 'pointer-events-none opacity-40' : ''}`}>
-              <Icon name="upload" className="h-3.5 w-3.5" />Colocar textura
-              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { void put(e.target.files?.[0]); e.target.value = '' }} />
+              <Icon name="upload" className="h-3.5 w-3.5" />{tr('Colocar textura')}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { void put(e.target.files?.[0]); e.target.value = '' }} />
             </label>
-            <div className={segGroup} role="group" aria-label="Resolução do UV map">
+            <div className={segGroup} role="group" aria-label={tr('Resolução do UV map')}>
               {RESOLUTIONS.map((r) => <button key={r} type="button" aria-pressed={res === r} onClick={() => setRes(r)} className={`${segItem(res === r)} flex-1 tabular-nums`}>{r === 'tex' ? `Textura${current ? ` ${current.width}×${current.height}` : ''}` : r}</button>)}
             </div>
-            <button type="button" className={`${btn('accent')} w-full`} disabled={!slot || uv.length === 0} onClick={() => void downloadUv()}><Icon name="download" className="h-3.5 w-3.5" />Baixar UVMap<CostTag action="texture" /></button>
+            <button type="button" className={`${btn('accent')} w-full`} disabled={!slot || uv.length === 0} onClick={() => void downloadUv()}><Icon name="download" className="h-3.5 w-3.5" />{tr('Baixar UVMap')}<CostTag action="texture" /></button>
           </div>
-          <div className="flex h-7 shrink-0 items-center border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">UVMap & export</div>
+          <div className="flex h-7 shrink-0 items-center border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('UVMap & export')}</div>
           <div className="flex flex-col gap-2 p-3">
             <ShieldToggle compact />
-            <button type="button" className={`${btn()} w-full`} disabled={busy || !textures.length} onClick={() => void exportYtd()}>Exportar FiveM Safe (.ytd)<CostTag action="texture" /></button>
-            <p className="text-[11px] leading-snug text-sand/35">Só as texturas trocadas são regravadas (DXT1/DXT5/BC7 conforme o alfa, com mipmaps). As outras saem com os bytes originais.</p>
+            <button type="button" className={`${btn()} w-full`} disabled={busy || !textures.length} onClick={() => void exportYtd()}>{tr('Exportar FiveM Safe (.ytd)')}<CostTag action="texture" /></button>
+            <p className="text-[11px] leading-snug text-sand/35">{tr('Só as texturas trocadas são regravadas (DXT1/DXT5/BC7 conforme o alfa, com mipmaps). As outras saem com os bytes originais.')}</p>
           </div>
         </aside>
       </div>

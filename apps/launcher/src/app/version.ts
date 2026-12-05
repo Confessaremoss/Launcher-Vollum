@@ -1,3 +1,4 @@
-// Versão mostrada na interface (lançamento comercial limpo). O número do pacote do instalador
-// (package.json / tauri.conf.json / Cargo.toml) continua subindo para o Windows aceitar as atualizações.
-export const DISPLAY_VERSION = '0.0.0.0'
+// Versão mostrada na interface: a do build (package.json, a mesma do instalador), injetada pelo Vite.
+// Fora do Vite (testes no Node) cai em 'dev'.
+declare const __APP_VERSION__: string | undefined
+export const DISPLAY_VERSION = typeof __APP_VERSION__ === 'string' ? `v${__APP_VERSION__}` : 'dev'

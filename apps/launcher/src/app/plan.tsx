@@ -5,6 +5,7 @@ import { onShield, onTokens, refreshTokens, setShield, shieldEnabled, tokensNow,
 import { balanceLabel, costLabel, gate, isPaid } from '../lib/licensing/tokens'
 import { MESSAGES } from '../messages'
 import { btn } from './buttons'
+import { tr } from '../i18n'
 
 export function useTokens(): Tokens | null {
   const [t, setT] = useState(tokensNow)
@@ -68,7 +69,7 @@ export function TokenCoin({ onClick, wide = false }: { onClick?: () => void; wid
     if (empty) window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: t.needsKey ? 'key_free_necessaria' : 'sem_tokens' }))
     else onClick?.()
   }
-  const title = t.needsKey ? 'Sem key grátis ativada neste PC: 0 tokens'
+  const title = t.needsKey ? tr('Sem key grátis ativada neste PC: 0 tokens')
     : t.unlimited ? (free ? 'Plano FREE com tokens ilimitados' : `Plano ${t.plan.toUpperCase()}: tokens ilimitados`)
     : `Plano FREE: ${Math.max(0, t.balance ?? 0)} tokens (renova para ${t.allowance ?? 100} a cada 30 dias)`
   return (
@@ -102,22 +103,22 @@ export function UpgradeModal({ onLicenses }: { onLicenses: () => void }) {
   }, [])
   if (!code) return null
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70" role="dialog" aria-modal="true" aria-label="Plano PRO">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70" role="dialog" aria-modal="true" aria-label={tr('Plano PRO')}>
       <div className="flex w-[min(420px,92vw)] flex-col gap-3 vl-cut-sm border border-sand/20 bg-ink-900 p-5 text-xs text-sand/75">
-        <p className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55"><span aria-hidden="true" className="h-px w-6 bg-wine" />{code === 'sem_tokens' ? 'Tokens insuficientes' : code === 'key_free_necessaria' ? 'Key grátis' : 'Recurso PRO'}</p>
+        <p className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55"><span aria-hidden="true" className="h-px w-6 bg-wine" />{code === 'sem_tokens' ? tr('Tokens insuficientes') : code === 'key_free_necessaria' ? tr('Key grátis') : 'Recurso PRO'}</p>
         <p className="text-sm text-sand">{MESSAGES[code] ?? MESSAGES.recurso_pro}</p>
-        {code === 'key_free_necessaria' ? <p className="leading-relaxed">No Discord do VELLUM use <span className="font-mono text-sand">/key</span>, depois em Licenças: Resgatar key → Ativar neste PC. A key fica presa a este PC para sempre; é uma por PC e por conta.</p> : null}
-        {t && !t.unlimited && !t.needsKey ? <p className="font-mono uppercase tabular-nums text-sand/55">Saldo: {Math.max(0, t.balance ?? 0)} tokens · renova para {t.allowance ?? 100} a cada 30 dias</p> : null}
+        {code === 'key_free_necessaria' ? <p className="leading-relaxed">{tr('No Discord do VELLUM use')}{' '}<span className="font-mono text-sand">/key</span>{tr(', depois em Licenças: Resgatar key → Ativar neste PC. A key fica presa a este PC para sempre; é uma por PC e por conta.')}</p> : null}
+        {t && !t.unlimited && !t.needsKey ? <p className="font-mono uppercase tabular-nums text-sand/55">{tr('Saldo:')}{' '}{Math.max(0, t.balance ?? 0)} {' '}{tr('tokens · renova para')}{' '}{t.allowance ?? 100} {' '}{tr('a cada 30 dias')}</p> : null}
         <ul className="flex flex-col gap-1 border-y border-sand/10 py-2 text-[11px]">
-          <li>KEY PRO: todas as ferramentas (armas, Vehicle Editor, Texture Studio, tatuagens, Vault) e tokens ilimitados</li>
-          <li>FREE: só VELLUM Explorer, Cloth Studio e Handling · textura/handling 10 · roupa 15 tokens</li>
-          <li>Blindagem 32–128 tiros + Full Blindado, edição do _hi.yft e live-sync PSD</li>
-          <li>PRO Shield: pacote limpo + manifesto pronto para o Cfx Escrow</li>
-          <li>Exportações 100% limpas, sem marca d’água</li>
+          <li>{tr('KEY PRO: todas as ferramentas (armas, Vehicle Editor, Texture Studio, tatuagens, Vault) e tokens ilimitados')}</li>
+          <li>{tr('FREE: só VELLUM Explorer, Cloth Studio e Handling · textura/handling 10 · roupa 15 tokens')}</li>
+          <li>{tr('Blindagem 32–128 tiros + Full Blindado, edição do _hi.yft e live-sync PSD')}</li>
+          <li>{tr('PRO Shield: pacote limpo + manifesto pronto para o Cfx Escrow')}</li>
+          <li>{tr('Exportações 100% limpas, sem marca d’água')}</li>
         </ul>
         <div className="flex justify-end gap-2">
-          <button type="button" className={btn('ghost')} onClick={() => setCode(null)}>Agora não</button>
-          <button type="button" className={btn('primary')} onClick={() => { setCode(null); onLicenses() }}>{code === 'key_free_necessaria' ? 'Ir para Licenças' : 'Ativar KEY PRO'}</button>
+          <button type="button" className={btn('ghost')} onClick={() => setCode(null)}>{tr('Agora não')}</button>
+          <button type="button" className={btn('primary')} onClick={() => { setCode(null); onLicenses() }}>{code === 'key_free_necessaria' ? tr('Ir para Licenças') : tr('Ativar KEY PRO')}</button>
         </div>
       </div>
     </div>
@@ -141,12 +142,12 @@ export function ShieldToggle({ compact = false }: { compact?: boolean }) {
   }
   return (
     <button type="button" role="switch" aria-checked={active} onClick={click}
-      title={pro ? 'Exporta só o que o FiveM usa, fxmanifest pronto para o Cfx Escrow, sem caminhos locais e com SHA256SUMS.txt. NÃO criptografa nada: sem subir no Cfx Escrow (Keymaster), quem tem o arquivo ou faz dump da cidade pega o modelo. Nem o Escrow é inquebrável.' : 'Exclusivo do plano PRO'}
+      title={pro ? tr('Exporta só o que o FiveM usa, fxmanifest pronto para o Cfx Escrow, sem caminhos locais e com SHA256SUMS.txt. NÃO criptografa nada: sem subir no Cfx Escrow (Keymaster), quem tem o arquivo ou faz dump da cidade pega o modelo. Nem o Escrow é inquebrável.') : tr('Exclusivo do plano PRO')}
       className={`flex h-7 w-full items-center gap-2 vl-cut-sm border px-2.5 text-xs ${active ? 'border-wine bg-wine/[0.18] text-sand' : 'border-sand/20 bg-ink-900 text-sand/75 hover:border-sand/[0.38] hover:text-sand'}`}>
       <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" aria-hidden="true"><path d={pro ? 'M8 1.5 13.5 3.5v4c0 3.2-2.3 5.8-5.5 7-3.2-1.2-5.5-3.8-5.5-7v-4z' : 'M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v7h-9z'} fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
-      <span className="min-w-0 flex-1 truncate text-left">{compact ? 'PRO Shield' : 'PRO Shield (pacote limpo + Escrow)'}</span>
+      <span className="min-w-0 flex-1 truncate text-left">{compact ? tr('PRO Shield') : tr('PRO Shield (pacote limpo + Escrow)')}</span>
       {pro ? <span className={`h-3.5 w-6 shrink-0 vl-cut-sm border ${active ? 'border-wine bg-wine' : 'border-sand/20'} relative`}><span className={`absolute top-[1px] size-2.5 rounded-[1px] bg-sand ${active ? 'right-[1px]' : 'left-[1px]'}`} /></span>
-        : <span className="shrink-0 vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand">PRO</span>}
+        : <span className="shrink-0 vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand">{tr('PRO')}</span>}
     </button>
   )
 }

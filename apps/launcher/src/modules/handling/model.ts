@@ -33,11 +33,39 @@ export function ratio(p: Params, g: number): number {
 /** Velocidade (m/s) em que a marcha g corta. */
 export const gearTop = (p: Params, g: number) => redlineKmh(p) / 3.6 / ratio(p, g)
 
-/** Força na roda (m/s²) numa marcha e velocidade, sem limite de aderência. */
+/**
+ * Giro normalizado dentro da faixa da marcha: 0 na velocidade em que ela entra (corte da anterior),
+ * 1 no corte dela. rpm = clamp((v − vMin(g)) / (vMax(g) − vMin(g)), 0, 1).
+ */
+export function rpmIn(p: Params, g: number, v: number): number {
+  const lo = g <= 1 ? 0 : gearTop(p, g - 1)
+  const hi = gearTop(p, g)
+  return Math.max(0, Math.min(1, (v - lo) / Math.max(1e-6, hi - lo)))
+}
+
+/** Força na roda (m/s²) numa marcha e velocidade, sem limite de aderência: curva de torque × relação da marcha. */
 export function wheelForce(p: Params, g: number, v: number): number {
-  const rpm = Math.max(0.2, v / gearTop(p, g))
-  if (rpm > 1.001) return 0
-  return P(p, 'fInitialDriveForce', 0.3) * 8.8 * ratio(p, g) * (g === 1 ? 1.6 : 1) * torque(rpm)
+  if (v > gearTop(p, g) * 1.001) return 0
+  return P(p, 'fInitialDriveForce', 0.3) * 8.8 * ratio(p, g) * (g === 1 ? 1.6 : 1) * torque(rpmIn(p, g, v))
+}
+
+/**
+ * Curva contínua de força × velocidade, de 0 à final, a cada `stepKmh` (padrão 2 km/h), sempre na marcha
+ * engatada naquela velocidade. É o que o gráfico desenha (antes: um trecho reto por marcha).
+ */
+export function forceCurve(p: Params, stepKmh = 2): Array<{ kmh: number; force: number; drag: number; gear: number }> {
+  const top = topSpeed(p).kmh
+  const out: Array<{ kmh: number; force: number; drag: number; gear: number }> = []
+  for (let kmh = 0; kmh <= top + 1e-9; kmh += stepKmh) {
+    const v = Math.max(0.5, kmh / 3.6)
+    const g = bestGear(p, v)
+    out.push({ kmh, force: wheelForce(p, g, v), drag: drag(p, v), gear: g })
+  }
+  if (!out.length || out[out.length - 1]!.kmh < top) {
+    const v = top / 3.6, g = bestGear(p, v)
+    out.push({ kmh: top, force: wheelForce(p, g, v), drag: drag(p, v), gear: g })
+  }
+  return out
 }
 
 export const drag = (p: Params, v: number) => P(p, 'fInitialDragCoeff', 8) * 0.0001 * v * v + (v > 0.1 ? 0.12 : 0)
@@ -160,8 +188,41 @@ export function lapTime(p: Params, step = 2): number {
 
 /** 100–0 km/h (m). */
 export function brakeDistance(p: Params): number {
-  const decel = Math.min(P(p, 'fBrakeForce', 1) * 8, P(p, 'fTractionCurveMax', 2.4) * 0.55 * G)
-  return (100 / 3.6) ** 2 / (2 * decel)
+  return braking(p).meters
+}
+
+/** Frenagem 100–0: desaceleração = menor entre o que o freio dá (fBrakeForce × 8) e o que o pneu segura. */
+export function braking(p: Params): { meters: number; decelG: number; limitedBy: 'brakes' | 'tires' } {
+  const brakes = P(p, 'fBrakeForce', 1) * 8
+  const tires = P(p, 'fTractionCurveMax', 2.4) * 0.55 * G
+  const decel = Math.max(0.1, Math.min(brakes, tires))
+  return { meters: (100 / 3.6) ** 2 / (2 * decel), decelG: decel / G, limitedBy: brakes <= tires ? 'brakes' : 'tires' }
+}
+
+/** Aderência lateral máxima (G) a uma velocidade: μ lateral de fTractionCurveMax, mais um pouco de downforce. */
+export function lateralG(p: Params, kmh = 100): number {
+  const mu = P(p, 'fTractionCurveMax', 2.4) * 0.5
+  const v = kmh / 3.6
+  return mu * (1 + P(p, 'fDownforceModifier', 0) * 0.002 * v)
+}
+
+export type Sanity = { level: 'warn' | 'error'; text: string }
+/**
+ * Combinações críticas (heurística do modelo, não o motor do jogo):
+ * patinar na saída, freio que trava, curva de tração invertida, centro de gravidade alto e marcha que não usa o giro.
+ */
+export function sanityCheck(p: Params, xml = ''): Sanity[] {
+  const out: Sanity[] = []
+  const grip = gripLimit(p, 1)
+  const launch = wheelForce(p, 1, 1)
+  if (launch > grip * 1.8) out.push({ level: 'warn', text: `fInitialDriveForce ${P(p, 'fInitialDriveForce', 0).toFixed(2)} para fTractionCurveMax ${P(p, 'fTractionCurveMax', 0).toFixed(2)}: a 1ª marcha tem ${(launch / grip).toFixed(1)}× a força que o pneu segura (patina a saída inteira).` })
+  if (P(p, 'fTractionCurveMin', 0) > P(p, 'fTractionCurveMax', 0)) out.push({ level: 'error', text: 'fTractionCurveMin maior que fTractionCurveMax: a curva de tração fica invertida (o carro perde aderência ao escorregar menos).' })
+  if (P(p, 'fBrakeForce', 1) * 8 > P(p, 'fTractionCurveMax', 2.4) * 0.55 * G * 1.6) out.push({ level: 'warn', text: `fBrakeForce ${P(p, 'fBrakeForce', 1).toFixed(2)} muito acima da aderência: as rodas travam antes do freio render.` })
+  const com = /<vecCentreOfMassOffset[^>]*\bz="(-?[\d.]+)"/.exec(xml)
+  const comZ = com ? Number(com[1]) : 0
+  if (lateralG(p, 60) > 1.25 && (comZ > 0.05 || P(p, 'fAntiRollBarForce', 1) < 0.3 || P(p, 'fSuspensionRaise', 0) > 0.05)) out.push({ level: 'warn', text: `Aderência lateral alta (${lateralG(p, 60).toFixed(2)} G) com ${comZ > 0.05 ? `centro de massa alto (z ${comZ.toFixed(2)})` : P(p, 'fAntiRollBarForce', 1) < 0.3 ? 'barra estabilizadora fraca' : 'suspensão elevada'}: tende a capotar em curva rápida.` })
+  if (topSpeed(p).limitedBy === 'drag' && topSpeed(p).gear < gearsOf(p) - 1) out.push({ level: 'warn', text: `A final chega na ${topSpeed(p).gear}ª de ${gearsOf(p)} marchas: as últimas nunca são usadas (fInitialDriveMaxFlatVel alto ou arrasto alto).` })
+  return out
 }
 
 export type Summary = { top: ReturnType<typeof topSpeed>; run: Run; lap: number; brake100: number; gears: number }

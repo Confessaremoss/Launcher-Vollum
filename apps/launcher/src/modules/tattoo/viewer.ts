@@ -118,6 +118,20 @@ export class TattooViewer {
   }
 
   /** Zona do GTA pela posição no corpo (esquerda do personagem = lado +X quando ele olha para +Z). */
+  /**
+   * Mesmo ponto do outro lado do corpo (o manequim é simétrico em X): espelha ponto e normal e acha a
+   * superfície real com um raio, para o UV sair certo no braço/perna do outro lado. null = não achou.
+   */
+  mirrorHit(hit: Hit): Hit | null {
+    const p = new THREE.Vector3(-hit.point[0], hit.point[1], hit.point[2])
+    const n = new THREE.Vector3(-hit.normal[0], hit.normal[1], hit.normal[2]).normalize()
+    const rc = new THREE.Raycaster(p.clone().addScaledVector(n, 0.15), n.clone().negate(), 0, 0.4)
+    const found = rc.intersectObjects(this.meshes, false)[0]
+    if (!found) return null
+    const fn = (found.face?.normal ?? n).clone().transformDirection(found.object.matrixWorld).normalize()
+    return { mesh: found.object.name || String(this.meshes.indexOf(found.object as THREE.Mesh)), point: found.point.toArray() as [number, number, number], normal: fn.toArray() as [number, number, number] }
+  }
+
   zoneOf(hit: Hit): string {
     const [x, y] = hit.point
     const left = x * this.front > 0

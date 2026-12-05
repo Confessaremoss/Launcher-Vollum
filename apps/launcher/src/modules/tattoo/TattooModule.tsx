@@ -9,6 +9,7 @@ import { zip } from '../../animator/export/zip'
 import { UserError, errorMessage } from '../../messages'
 import { configs, collectionOf, fxmanifest, labelsLua, overlayName, overlaysXml, readme, shopTattooMeta, validResource, zoneProblem, ZONES, type Gender, type TattooShopEntry, type Zone } from './pack'
 import { TattooViewer, type Hit, type View } from './viewer'
+import { tr } from '../../i18n'
 
 type Tattoo = {
   id: string
@@ -81,7 +82,7 @@ export function TattooModule() {
     viewer.current = v
     v.onPick = (hit) => {
       const id = selRef.current
-      if (!id) { setMsg('Escolha uma imagem na lista antes de clicar no corpo.'); return }
+      if (!id) { setMsg(tr('Escolha uma imagem na lista antes de clicar no corpo.')); return }
       setList((l) => l.map((t) => (t.id === id ? { ...t, hit, x: 0, y: 0, zone: v.zoneOf(hit) as Zone } : t)))
     }
     return () => v.dispose()
@@ -109,6 +110,17 @@ export function TattooModule() {
 
   const current = list.find((t) => t.id === sel) ?? null
   const set = (patch: Partial<Tattoo>) => setList((l) => l.map((t) => (t.id === sel ? { ...t, ...patch } : t)))
+  /** Cópia do outro lado do corpo: ponto espelhado na superfície real, imagem invertida na horizontal, ângulo e X trocados. */
+  const mirror = (t: Tattoo) => {
+    const v = viewer.current
+    if (!v || !t.hit) return
+    if (list.length >= MAX) { setMsg(`Limite de ${MAX} tatuagens no pack.`); return }
+    const hit = v.mirrorHit(t.hit)
+    if (!hit) { setMsg(`${t.label}: não achei o mesmo ponto do outro lado do corpo. Posicione a cópia clicando no corpo.`); return }
+    const copy: Tattoo = { ...t, id: uid(), hit, x: -t.x, angle: -t.angle, flipH: !t.flipH, zone: v.zoneOf(hit) as Zone, label: `${t.label} (espelho)` }
+    setList((l) => [...l, copy])
+    setSel(copy.id)
+  }
 
   const add = async (files: FileList | null) => {
     if (!files) return
@@ -130,9 +142,9 @@ export function TattooModule() {
     if (!(await canExport('tattoo'))) return
     const v = viewer.current
     if (!v) return
-    if (!validResource(resource)) { setMsg('Nome do resource: letras minúsculas, números e _ (começando por letra).'); return }
+    if (!validResource(resource)) { setMsg(tr('Nome do resource: letras minúsculas, números e _ (começando por letra).')); return }
     const placed = list.filter((t) => t.hit)
-    if (!placed.length) { setMsg('Posicione ao menos uma tatuagem no corpo.'); return }
+    if (!placed.length) { setMsg(tr('Posicione ao menos uma tatuagem no corpo.')); return }
     setBusy(true)
     setMsg(null)
     try {
@@ -182,42 +194,42 @@ export function TattooModule() {
   return (
     <div className="flex h-full min-w-0 flex-col">
       <header className="flex h-11 shrink-0 items-center gap-3 border-b border-sand/10 px-3">
-        <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-sand">Criador de Tatuagens</span>
-        <span className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">VELLUM ped decoration studio</span>
-        <span className="inline-flex h-4 shrink-0 items-center vl-cut-sm border border-wine px-1.5 font-mono text-[10px] text-sand">PED</span>
+        <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-sand">{tr('Criador de Tatuagens')}</span>
+        <span className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('VELLUM ped decoration studio')}</span>
+        <span className="inline-flex h-4 shrink-0 items-center vl-cut-sm border border-wine px-1.5 font-mono text-[10px] text-sand">{tr('PED')}</span>
       </header>
       {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
       <div className="flex min-h-0 flex-1">
-        <section className="flex min-w-[360px] flex-1 flex-col" aria-label="Manequim">
+        <section className="flex min-w-[360px] flex-1 flex-col" aria-label={tr('Manequim')}>
           <div className="flex h-9 shrink-0 items-center gap-2 overflow-hidden border-b border-sand/10 bg-ink-800 px-2 text-xs">
-            <div className={`${segGroup} max-[1440px]:hidden`} role="group" aria-label="Zona">
+            <div className={`${segGroup} max-[1440px]:hidden`} role="group" aria-label={tr('Zona')}>
               {ZONES.map(([z, l]) => <button key={z} type="button" aria-pressed={zone === z} onClick={() => { setZone(z); viewer.current?.view(ZONE_VIEW[z]) }} className={segItem(zone === z)}>{l}</button>)}
             </div>
-            <select value={zone} onChange={(e) => { const z = e.target.value as Zone; setZone(z); viewer.current?.view(ZONE_VIEW[z]) }} aria-label="Zona" className="h-7 shrink-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-sand min-[1441px]:hidden">
+            <select value={zone} onChange={(e) => { const z = e.target.value as Zone; setZone(z); viewer.current?.view(ZONE_VIEW[z]) }} aria-label={tr('Zona')} className="h-7 shrink-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-sand min-[1441px]:hidden">
               {ZONES.map(([z, l]) => <option key={z} value={z}>{l}</option>)}
             </select>
             <span className="min-w-0 flex-1" />
-            <div className={segGroup} role="group" aria-label="Gênero">
-              {(['male', 'female'] as Gender[]).map((g) => <button key={g} type="button" aria-pressed={gender === g} onClick={() => setGender(g)} className={segItem(gender === g)}>{g === 'male' ? 'Masculino' : 'Feminino'}</button>)}
+            <div className={segGroup} role="group" aria-label={tr('Gênero')}>
+              {(['male', 'female'] as Gender[]).map((g) => <button key={g} type="button" aria-pressed={gender === g} onClick={() => setGender(g)} className={segItem(gender === g)}>{g === 'male' ? tr('Masculino') : tr('Feminino')}</button>)}
             </div>
-            <div className={segGroup} role="group" aria-label="Câmera">
+            <div className={segGroup} role="group" aria-label={tr('Câmera')}>
               {VIEWS.map(([k, l]) => <button key={k} type="button" onClick={() => viewer.current?.view(k)} className={segItem(false)}>{l}</button>)}
             </div>
           </div>
           <div className="relative min-h-0 flex-1">
             <div ref={host} className="absolute inset-0 bg-vp" />
-            <p className="pointer-events-none absolute bottom-3 left-3 font-mono text-[10px] text-sand/35">Selecione a imagem e clique no corpo · arraste gira · scroll zoom</p>
+            <p className="pointer-events-none absolute bottom-3 left-3 font-mono text-[10px] text-sand/35">{tr('Selecione a imagem e clique no corpo · arraste gira · scroll zoom')}</p>
           </div>
         </section>
 
         <aside className="flex w-[clamp(280px,21vw,360px)] shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-ink-900 text-xs">
-          <div className={sec}><span>Tattoo images</span><span className="tabular-nums">{list.length}/{MAX}</span></div>
+          <div className={sec}><span>{tr('Tattoo images')}</span><span className="tabular-nums">{list.length}/{MAX}</span></div>
           <div className="flex flex-col gap-2 p-3">
             <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void add(e.dataTransfer.files) }}
               className="flex cursor-pointer flex-col items-center gap-1 vl-cut-sm border border-dashed border-sand/20 px-3 py-4 text-center text-sand/55 hover:border-sand/[0.38]">
               <Icon name="upload" className="h-4 w-4" />
-              <span>Solte ou escolha .png (transparente), .webp ou .jpg</span>
-              <span className="font-mono text-[10px] text-sand/35">até {MAX_PX}px · vira potência de 2</span>
+              <span>{tr('Solte ou escolha .png (transparente), .webp ou .jpg')}</span>
+              <span className="font-mono text-[10px] text-sand/35">{tr('até')}{' '}{MAX_PX}{tr('px · vira potência de 2')}</span>
               <input type="file" multiple accept=".png,.webp,.jpg,.jpeg" className="hidden" onChange={(e) => { void add(e.target.files); e.target.value = '' }} />
             </label>
             <ul className="flex flex-col">
@@ -227,7 +239,7 @@ export function TattooModule() {
                     <TattooThumb png={t.png} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sand" title={t.file}>{t.label}</span>
-                      <span className="truncate font-mono text-[10px] tabular-nums text-sand/35">{t.w}×{t.h} · {t.gender === 'male' ? 'M' : 'F'} · {t.hit ? ZONES.find(([z]) => z === t.zone)?.[1] : 'sem posição'}</span>
+                      <span className="truncate font-mono text-[10px] tabular-nums text-sand/35">{t.w}×{t.h} · {t.gender === 'male' ? 'M' : 'F'} · {t.hit ? ZONES.find(([z]) => z === t.zone)?.[1] : tr('sem posição')}</span>
                     </span>
                   </button>
                 </li>
@@ -235,43 +247,44 @@ export function TattooModule() {
             </ul>
           </div>
 
-          <div className={sec}><span>Placement</span></div>
+          <div className={sec}><span>{tr('Placement')}</span></div>
           {current ? (
             <div className="flex flex-col gap-1 p-3">
-              <label className="grid h-7 grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">Nome</span>
+              <label className="grid h-7 grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">{tr('Nome')}</span>
                 <input value={current.label} onChange={(e) => set({ label: e.target.value })} className="h-7 min-w-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-sand outline-none focus:border-sand" /></label>
-              <Slider label="Posição X" value={current.x} min={-0.2} max={0.2} step={0.005} onChange={(x) => set({ x })} unit=" m" />
-              <Slider label="Posição Y" value={current.y} min={-0.2} max={0.2} step={0.005} onChange={(y) => set({ y })} unit=" m" />
-              <Slider label="Tamanho" value={current.size} min={0.03} max={0.6} step={0.005} onChange={(size) => set({ size })} unit=" m" />
-              <Slider label="Ângulo" value={current.angle} min={-180} max={180} step={1} onChange={(angle) => set({ angle })} unit="°" />
-              <Slider label="Opacidade" value={Math.round(current.opacity * 100)} min={10} max={100} step={1} onChange={(o) => set({ opacity: o / 100 })} unit="%" />
-              <div className="grid grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">Espelhar</span>
+              <Slider label={tr('Posição X')} value={current.x} min={-0.2} max={0.2} step={0.005} onChange={(x) => set({ x })} unit=" m" />
+              <Slider label={tr('Posição Y')} value={current.y} min={-0.2} max={0.2} step={0.005} onChange={(y) => set({ y })} unit=" m" />
+              <Slider label={tr('Tamanho')} value={current.size} min={0.03} max={0.6} step={0.005} onChange={(size) => set({ size })} unit=" m" />
+              <Slider label={tr('Ângulo')} value={current.angle} min={-180} max={180} step={1} onChange={(angle) => set({ angle })} unit="°" />
+              <Slider label={tr('Opacidade')} value={Math.round(current.opacity * 100)} min={10} max={100} step={1} onChange={(o) => set({ opacity: o / 100 })} unit="%" />
+              <div className="grid grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">{tr('Espelhar')}</span>
                 <div className={segGroup}>
                   <button type="button" aria-pressed={current.flipH} onClick={() => set({ flipH: !current.flipH })} className={segItem(current.flipH)}>H</button>
                   <button type="button" aria-pressed={current.flipV} onClick={() => set({ flipV: !current.flipV })} className={segItem(current.flipV)}>V</button>
                 </div></div>
-              <label className="grid h-7 grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">Zona</span>
+              <label className="grid h-7 grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">{tr('Zona')}</span>
                 <select value={current.zone} onChange={(e) => set({ zone: e.target.value as Zone })} className="h-7 min-w-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 font-mono text-[11px] text-sand">
                   {ZONES.map(([z]) => <option key={z} value={z}>{z}</option>)}
                 </select></label>
-              <label className="grid h-7 grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">Preço (config)</span>
+              <label className="grid h-7 grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">{tr('Preço (config)')}</span>
                 <input type="number" min={0} value={current.price} onChange={(e) => set({ price: Math.max(0, Number(e.target.value) || 0) })} className="h-7 min-w-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-right font-mono tabular-nums text-sand outline-none focus:border-sand" /></label>
-              <p className="text-[11px] text-sand/35">{current.hit ? `Gênero ${current.gender === 'male' ? 'masculino' : 'feminino'} · clique no corpo de novo para mover.` : 'Clique no corpo para posicionar.'}</p>
-              <button type="button" className={btn()} onClick={() => { viewer.current?.remove(current.id); setList((l) => l.filter((t) => t.id !== current.id)); setSel(null) }}>Remover</button>
+              <p className="text-[11px] text-sand/35">{current.hit ? `Gênero ${current.gender === 'male' ? 'masculino' : 'feminino'} · clique no corpo de novo para mover.` : tr('Clique no corpo para posicionar.')}</p>
+              <button type="button" className={btn()} disabled={!current.hit} title={tr('Cria a mesma tatuagem do outro lado do corpo (braço/perna esquerdo ↔ direito)')} onClick={() => mirror(current)}>{tr('Espelhar para o outro lado')}</button>
+              <button type="button" className={btn()} onClick={() => { viewer.current?.remove(current.id); setList((l) => l.filter((t) => t.id !== current.id)); setSel(null) }}>{tr('Remover')}</button>
             </div>
-          ) : <p className="p-3 text-sand/35">Escolha uma imagem da lista.</p>}
+          ) : <p className="p-3 text-sand/35">{tr('Escolha uma imagem da lista.')}</p>}
 
-          <div className={sec}><span>Resource</span></div>
+          <div className={sec}><span>{tr('Resource')}</span></div>
           <div className="flex flex-col gap-1 p-3">
-            <input value={resource} onChange={(e) => setResource(e.target.value.toLowerCase())} placeholder="my_tattoos" aria-label="Nome do resource" aria-invalid={!!resource && !validResource(resource)}
+            <input value={resource} onChange={(e) => setResource(e.target.value.toLowerCase())} placeholder="my_tattoos" aria-label={tr('Nome do resource')} aria-invalid={!!resource && !validResource(resource)}
               className={`h-7 vl-cut-sm border bg-ink-800 px-2 font-mono text-sand outline-none placeholder:text-sand/35 ${resource && !validResource(resource) ? 'border-wine-hover shadow-[inset_2px_0_0_#FFFFFF]' : 'border-sand/20 focus:border-sand'}`} />
-            <p className="font-mono text-[10px] text-sand/35">{validResource(resource) ? `a collection será ${collectionOf(resource)}` : 'letras minúsculas, números e _'}</p>
+            <p className="font-mono text-[10px] text-sand/35">{validResource(resource) ? `a collection será ${collectionOf(resource)}` : tr('letras minúsculas, números e _')}</p>
           </div>
 
-          <div className={sec}><span>In the zip</span></div>
-          <ul className="flex flex-col gap-0.5 p-3 font-mono text-[11px] text-sand/75">{inZip.length ? inZip.map((f) => <li key={f} className="truncate">{f}</li>) : <li className="text-sand/35">Defina o nome do resource.</li>}</ul>
+          <div className={sec}><span>{tr('In the zip')}</span></div>
+          <ul className="flex flex-col gap-0.5 p-3 font-mono text-[11px] text-sand/75">{inZip.length ? inZip.map((f) => <li key={f} className="truncate">{f}</li>) : <li className="text-sand/35">{tr('Defina o nome do resource.')}</li>}</ul>
           <div className="mt-auto border-t border-sand/10 p-3">
-            <button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={busy || !list.some((t) => t.hit)} onClick={() => void generate()}>{busy ? 'Gerando…' : 'Gerar tattoo pack'}<CostTag action="tattoo" /></button>
+            <button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={busy || !list.some((t) => t.hit)} onClick={() => void generate()}>{busy ? tr('Gerando…') : tr('Gerar tattoo pack')}<CostTag action="tattoo" /></button>
           </div>
         </aside>
       </div>

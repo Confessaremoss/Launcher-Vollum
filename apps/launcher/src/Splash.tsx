@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { StudioBackdrop, VellumLogo } from './ui'
+import { tr } from './i18n'
 
 const NAME = 'VELLUM'
 
@@ -17,13 +18,13 @@ export function Splash({ onDone }: { onDone: () => void }) {
       <StudioBackdrop />
       <div className="vl-splash-sub relative flex flex-col items-center px-6">
         <VellumLogo className="vl-splash-logo h-[clamp(64px,12vh,104px)] w-auto" />
-        <p aria-label="VELLUM" className="mt-7 whitespace-nowrap text-[clamp(22px,4vw,32px)] font-medium uppercase tracking-[0.5em] text-sand">
+        <p aria-label={tr('VELLUM')} className="mt-7 whitespace-nowrap text-[clamp(22px,4vw,32px)] font-medium uppercase tracking-[0.5em] text-sand">
           {NAME.split('').map((ch, i) => (
             <span key={i} aria-hidden="true" className="vl-splash-letter" style={{ animationDelay: `${220 + i * 60}ms` }}>{ch}</span>
           ))}
         </p>
         <span aria-hidden="true" className="vl-splash-line mt-5 h-px w-40 origin-left bg-sand/60" />
-        <p className="mt-4 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.34em] text-mute">FiveM 3D &amp; Asset Suite</p>
+        <p className="mt-4 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.34em] text-mute">{tr('FiveM 3D & Asset Suite')}</p>
       </div>
     </div>
   )

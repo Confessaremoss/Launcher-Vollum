@@ -9,14 +9,16 @@ import { suggestTexName, validTexName, ytdProblem } from '../animator/export/tex
 import { effectImages, effectModels, modelStore, projectStore } from '../animator/store'
 import { newMaterialOverride, type MaterialOverride } from '../animator/types'
 import { errorMessage } from '../messages'
+import { readWeaponModel } from '../animator/openModel'
 import { CostTag, ShieldToggle } from '../app/plan'
+import { tr } from '../i18n'
 
 const PRESETS: Array<{ name: string; o: Partial<MaterialOverride> }> = [
   { name: 'Metal escovado', o: { roughness: 0.35, metalness: 1, tint: '#d9d9d9' } },
   { name: 'Preto fosco', o: { roughness: 0.9, metalness: 0.2, tint: '#202020' } },
   { name: 'Cromado', o: { roughness: 0.05, metalness: 1, tint: '#ffffff' } },
   { name: 'Ouro', o: { roughness: 0.25, metalness: 1, tint: '#d4a017' } },
-  { name: 'Bordô VELLUM', o: { roughness: 0.4, metalness: 0.6, tint: '#FFFFFF' } },
+  { name: tr('Bordô VELLUM'), o: { roughness: 0.4, metalness: 0.6, tint: '#FFFFFF' } },
   { name: 'Neon', o: { emissive: '#ff2d55', emissiveIntensity: 2.5 } },
 ]
 
@@ -143,16 +145,16 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
     <div className="flex h-full flex-col">
       <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-sand/10 bg-ink-900 px-3">
         <div className="flex items-center gap-3">
-          <p className="text-sm font-semibold text-sand">Texture & Shader Lab</p>
-          {model ? <p className="truncate text-xs text-sand/55">{model.name} · {materials.length} materiais · {overrides.length} editados</p> : null}
+          <p className="text-sm font-semibold text-sand">{tr('Texture & Shader Lab')}</p>
+          {model ? <p className="truncate text-xs text-sand/55">{model.name} · {materials.length} {' '}{tr('materiais ·')}{' '}{overrides.length} editados</p> : null}
         </div>
         <div className="w-44 shrink-0"><ShieldToggle compact /></div>
-        <SmallButton tone="primary" onClick={() => void exportTextures()} disabled={!overrides.some((x) => x.map)} title="Salva as texturas trocadas num .zip em Downloads\VELLUM">Salvar<CostTag action="texture" /> <kbd className="font-mono text-[10px] text-sand/75">Ctrl S</kbd></SmallButton>
+        <SmallButton tone="primary" onClick={() => void exportTextures()} disabled={!overrides.some((x) => x.map)} title={tr('Salva as texturas trocadas num .zip em Downloads\\VELLUM')}>{tr('Salvar')}<CostTag action="texture" /> <kbd className="font-mono text-[10px] text-sand/75">{tr('Ctrl S')}</kbd></SmallButton>
       </header>
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-ink-900">
-          <Section title="Materiais" hint="Escolha o material que você quer mudar.">
-            {!model ? <p className="text-xs text-sand/35">Abra uma arma no Gun Animator.</p> : null}
+          <Section title={tr('Materiais')} hint={tr('Escolha o material que você quer mudar.')}>
+            {!model ? <p className="text-xs text-sand/35">{tr('Abra uma arma no Gun Animator.')}</p> : null}
             {materials.map((m) => {
               const edited = overrides.some((x) => x.material === m)
               return (
@@ -163,8 +165,8 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
               )
             })}
           </Section>
-          <Section title="Arquivo .ytd" hint="Nome do .ytd gerado ao salvar. Com o nome do modelo da arma, o weaponarchetypes já aponta para ele.">
-            <input aria-label="Nome do .ytd" value={ytdFile} maxLength={63} spellCheck={false}
+          <Section title={tr('Arquivo .ytd')} hint={tr('Nome do .ytd gerado ao salvar. Com o nome do modelo da arma, o weaponarchetypes já aponta para ele.')}>
+            <input aria-label={tr('Nome do .ytd')} value={ytdFile} maxLength={63} spellCheck={false}
               onChange={(e) => setYtdName(e.target.value.toLowerCase())}
               className={`${field} ${validTexName(ytdFile) ? 'border-sand/20' : 'border-wine-hover'}`} />
           </Section>
@@ -174,9 +176,18 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
           {!model ? (
             <div className="absolute inset-0 grid place-items-center">
               <div className="flex flex-col items-center gap-2 vl-cut-sm border border-dashed border-sand/20 bg-ink-900 px-6 py-5 text-center">
-                <p className="text-base font-semibold text-sand">Nenhuma arma aberta</p>
-                <p className="max-w-xs text-sm text-sand/55">O Lab usa a mesma arma aberta no Gun Animator.</p>
-                <SmallButton tone="primary" onClick={onAnimator}>Ir para o Gun Animator</SmallButton>
+                <p className="text-base font-semibold text-sand">{tr('Nenhuma arma aberta')}</p>
+                <p className="max-w-xs text-sm text-sand/55">{tr('Abra a arma aqui mesmo (.ydr, .glb, .gltf, .fbx, .obj). Ela fica aberta no Gun Animator também.')}</p>
+                <div className="flex gap-2">
+                  <label className="vl-cut-sm inline-flex h-7 cursor-pointer items-center border border-sand bg-sand px-3 text-xs font-medium text-ink hover:bg-sand/85">
+                    {tr('Abrir arma')}<input type="file" accept=".ydr,.glb,.gltf,.fbx,.obj" className="hidden" onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      e.target.value = ''
+                      if (f) void readWeaponModel(f).then((m) => { modelStore.set({ name: m.glbName, buffer: m.buffer }); projectStore.set({ ...projectStore.get(), model: m.name }) }).catch((err) => setMsg(errorMessage(err)))
+                    }} />
+                  </label>
+                  <SmallButton onClick={onAnimator}>{tr('Ir para o Gun Animator')}</SmallButton>
+                </div>
               </div>
             </div>
           ) : null}
@@ -185,57 +196,56 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
         <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-sand/10 bg-ink-900">
           {o && selected ? (
             <>
-              <Section title={selected} right={current ? <button type="button" onClick={reset} className="text-xs text-sand/55 hover:text-sand">desfazer tudo</button> : null}>
+              <Section title={selected} right={current ? <button type="button" onClick={reset} className="text-xs text-sand/55 hover:text-sand">{tr('desfazer tudo')}</button> : null}>
                 <div className="flex flex-wrap gap-1.5">
                   {PRESETS.map((p) => <SmallButton key={p.name} onClick={() => set(p.o)}>{p.name}</SmallButton>)}
                 </div>
               </Section>
-              <Section title="Textura" hint="PNG, JPG ou WEBP. Para .dds, converta antes (o navegador não lê .dds).">
-                {o.map ? <img src={o.map} alt="" className="h-28 w-full vl-cut-sm border border-sand/10 object-contain" /> : <p className="text-xs text-sand/35">Usando a textura original do modelo.</p>}
+              <Section title={tr('Textura')} hint={tr('PNG, JPG ou WEBP. Para .dds, converta antes (o navegador não lê .dds).')}>
+                {o.map ? <img src={o.map} alt="" className="h-28 w-full vl-cut-sm border border-sand/10 object-contain" /> : <p className="text-xs text-sand/35">{tr('Usando a textura original do modelo.')}</p>}
                 <div className="flex gap-2">
                   <label className="cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
-                    {o.map ? 'Trocar imagem' : 'Escolher imagem'}
+                    {o.map ? tr('Trocar imagem') : tr('Escolher imagem')}
                     <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (e) => {
                       const f = e.target.files?.[0]
                       if (f) set({ map: await readAsDataUrl(f) })
                       e.target.value = ''
                     }} />
                   </label>
-                  {o.map ? <SmallButton onClick={() => set({ map: null })}>Voltar à original</SmallButton> : null}
+                  {o.map ? <SmallButton onClick={() => set({ map: null })}>{tr('Voltar à original')}</SmallButton> : null}
                 </div>
                 {o.map ? (
                   <label className="flex flex-col gap-1 text-[10px] font-medium uppercase tracking-[0.12em] text-sand/75">
-                    Nome da textura no .ytd
-                    <input value={texName(o)} maxLength={63} spellCheck={false} onChange={(e) => set({ textureName: e.target.value.toLowerCase() })}
+                    {tr('Nome da textura no .ytd')}<input value={texName(o)} maxLength={63} spellCheck={false} onChange={(e) => set({ textureName: e.target.value.toLowerCase() })}
                       className={`${field} normal-case tracking-normal ${validTexName(texName(o)) ? 'border-sand/20' : 'border-wine-hover'}`} />
                   </label>
                 ) : null}
               </Section>
-              <Section title="Ajustes da imagem">
-                <Slider label="Brilho" min={0} max={2} value={o.brightness} onChange={(v) => set({ brightness: v })} />
-                <Slider label="Contraste" min={0} max={2} value={o.contrast} onChange={(v) => set({ contrast: v })} />
-                <Slider label="Saturação" min={0} max={2} value={o.saturation} onChange={(v) => set({ saturation: v })} />
-                <Slider label="Matiz" unit="°" min={-180} max={180} step={1} value={o.hue} onChange={(v) => set({ hue: v })} />
+              <Section title={tr('Ajustes da imagem')}>
+                <Slider label={tr('Brilho')} min={0} max={2} value={o.brightness} onChange={(v) => set({ brightness: v })} />
+                <Slider label={tr('Contraste')} min={0} max={2} value={o.contrast} onChange={(v) => set({ contrast: v })} />
+                <Slider label={tr('Saturação')} min={0} max={2} value={o.saturation} onChange={(v) => set({ saturation: v })} />
+                <Slider label={tr('Matiz')} unit="°" min={-180} max={180} step={1} value={o.hue} onChange={(v) => set({ hue: v })} />
               </Section>
-              <Section title="Material">
-                <span className="text-xs text-sand/55">Cor (multiplica a textura)</span>
+              <Section title={tr('Material')}>
+                <span className="text-xs text-sand/55">{tr('Cor (multiplica a textura)')}</span>
                 <Colors value={[o.tint]} onChange={(c) => set({ tint: c[0] ?? o.tint })} />
-                <Slider label="Aspereza" min={0} max={1} value={o.roughness} onChange={(v) => set({ roughness: v })} hint="0 = espelhado, 1 = fosco" />
-                <Slider label="Metálico" min={0} max={1} value={o.metalness} onChange={(v) => set({ metalness: v })} />
+                <Slider label={tr('Aspereza')} min={0} max={1} value={o.roughness} onChange={(v) => set({ roughness: v })} hint={tr('0 = espelhado, 1 = fosco')} />
+                <Slider label={tr('Metálico')} min={0} max={1} value={o.metalness} onChange={(v) => set({ metalness: v })} />
               </Section>
-              <Section title="Brilho próprio (emissivo)">
+              <Section title={tr('Brilho próprio (emissivo)')}>
                 <Colors value={[o.emissive]} onChange={(c) => set({ emissive: c[0] ?? o.emissive })} />
-                <Slider label="Intensidade" min={0} max={10} step={0.1} value={o.emissiveIntensity} onChange={(v) => set({ emissiveIntensity: v })} />
+                <Slider label={tr('Intensidade')} min={0} max={10} step={0.1} value={o.emissiveIntensity} onChange={(v) => set({ emissiveIntensity: v })} />
               </Section>
-              <Section title="Textura animada" hint="Faz a textura correr pela peça (veios, energia, fluxo).">
+              <Section title={tr('Textura animada')} hint={tr('Faz a textura correr pela peça (veios, energia, fluxo).')}>
                 <div className="grid grid-cols-2 gap-2">
-                  <Num label="Velocidade U" step={0.05} value={o.scrollU} onChange={(v) => set({ scrollU: v })} />
-                  <Num label="Velocidade V" step={0.05} value={o.scrollV} onChange={(v) => set({ scrollV: v })} />
+                  <Num label={tr('Velocidade U')} step={0.05} value={o.scrollU} onChange={(v) => set({ scrollU: v })} />
+                  <Num label={tr('Velocidade V')} step={0.05} value={o.scrollV} onChange={(v) => set({ scrollV: v })} />
                 </div>
               </Section>
             </>
           ) : (
-            <Section title="Materiais"><p className="text-sm text-sand/55">Escolha um material na lista.</p></Section>
+            <Section title={tr('Materiais')}><p className="text-sm text-sand/55">{tr('Escolha um material na lista.')}</p></Section>
           )}
         </aside>
       </div>

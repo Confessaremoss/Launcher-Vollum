@@ -18,9 +18,11 @@ import { TattooModule } from '../modules/tattoo/TattooModule'
 import { refreshTokens } from '../api'
 import { PlanBadge, TokenStatus, UpgradeModal, isPro, useTokenSync, useTokens } from './plan'
 import { DISPLAY_VERSION } from './version'
+import { LanguageSelect } from '../i18n/LanguageSelect'
 import { GunAnimatorModule } from '../modules/gun-animator/GunAnimatorModule'
 import { WeaponsModule, type WeaponsTool } from '../modules/weapons/WeaponsModule'
 import { ACCOUNT_TOOLS, CATEGORIES, routeAllowed, type AppRoute, type NavTool } from './moduleRegistry'
+import { tr } from '../i18n'
 
 type Props = {
   onSessionLost: () => void
@@ -114,10 +116,10 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
     >
       <Icon name={routeIcon(t.route, t.label)} className="h-3.5 w-3.5" />
       <span className="min-w-0 flex-1 truncate">{t.label}</span>
-      {t.soon ? <span className="shrink-0 font-mono text-[10px] text-sand/35">em breve</span> : !routeAllowed(t.route, paid) ? (
-        <span className="shrink-0 vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand" title="Exclusivo do plano PRO">PRO</span>
+      {t.soon ? <span className="shrink-0 font-mono text-[10px] text-sand/35">{tr('em breve')}</span> : !routeAllowed(t.route, paid) ? (
+        <span className="shrink-0 vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand" title={tr('Exclusivo do plano PRO')}>{tr('PRO')}</span>
       ) : t.shortcut ? (
-        <kbd className="hidden shrink-0 font-mono text-[10px] text-sand/35 group-hover:text-sand/55 min-[1441px]:inline">Ctrl {t.shortcut}</kbd>
+        <kbd className="hidden shrink-0 font-mono text-[10px] text-sand/35 group-hover:text-sand/55 min-[1441px]:inline">{tr('Ctrl')}{' '}{t.shortcut}</kbd>
       ) : null}
     </button>
   )
@@ -127,8 +129,8 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
       <div className="flex min-h-0 flex-1">
         <div className={collapsed ? 'relative w-11 shrink-0' : 'contents'} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
         {collapsed && !hover ? (
-          <nav aria-label="Ferramentas" className="flex h-full w-11 flex-col items-center overflow-y-auto border-r border-sand/10 bg-black py-2">
-            {([[{ route: 'overview', label: 'Início' }], ...CATEGORIES.map((c) => c.tools), ACCOUNT_TOOLS] as NavTool[][]).map((group, gi) => (
+          <nav aria-label={tr('Ferramentas')} className="flex h-full w-11 flex-col items-center overflow-y-auto border-r border-sand/10 bg-black py-2">
+            {([[{ route: 'overview', label: tr('Início') }], ...CATEGORIES.map((c) => c.tools), ACCOUNT_TOOLS] as NavTool[][]).map((group, gi) => (
               <div key={gi} className={`flex w-full flex-col items-center gap-0.5 ${gi ? 'mt-2 border-t border-sand/10 pt-2' : ''}`}>
                 {group.map((t) => (
                   <button key={`${t.route}:${t.label}`} type="button" disabled={t.soon} onClick={() => setRoute(t.route)}
@@ -139,7 +141,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
                 ))}
               </div>
             ))}
-            <button type="button" onClick={onLogout} title="Sair" aria-label="Sair" className="mt-auto grid h-[30px] w-11 place-items-center text-sand/55 hover:text-sand">
+            <button type="button" onClick={onLogout} title={tr('Sair')} aria-label={tr('Sair')} className="mt-auto grid h-[30px] w-11 place-items-center text-sand/55 hover:text-sand">
               <Icon name="logout" />
             </button>
           </nav>
@@ -147,10 +149,11 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
         <aside className={`flex shrink-0 flex-col overflow-y-auto border-r border-sand/10 bg-black ${collapsed ? 'absolute inset-y-0 left-0 z-40 w-52' : 'w-[clamp(168px,10.8vw,208px)]'}`}>
           <div className="flex h-11 items-center gap-2 border-b border-sand/10 px-3">
             <Wordmark />
+            <LanguageSelect className="ml-auto" />
           </div>
           <div className="border-b border-sand/10 px-2.5 py-2"><PlanBadge onClick={() => setRoute('licenses')} /></div>
-          <nav aria-label="Ferramentas" className="flex flex-col py-2">
-            {toolButton({ route: 'overview', label: 'Início' }, false)}
+          <nav aria-label={tr('Ferramentas')} className="flex flex-col py-2">
+            {toolButton({ route: 'overview', label: tr('Início') }, false)}
             {CATEGORIES.map((c) => {
               const expanded = open[c.id] ?? false
               const has = c.tools.some((t) => !t.soon && isActive(t.route))
@@ -170,7 +173,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
                 </div>
               )
             })}
-            <p className="mt-4 flex h-7 items-center border-t border-sand/10 px-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">Sua conta</p>
+            <p className="mt-4 flex h-7 items-center border-t border-sand/10 px-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">{tr('Sua conta')}</p>
             {ACCOUNT_TOOLS.map((t) => toolButton(t, false))}
           </nav>
           <button
@@ -179,8 +182,7 @@ export function AppShell({ onSessionLost, onLogout, onLicensesChanged, refresh }
             className="mt-auto flex h-9 items-center gap-2 border-t border-sand/10 px-2.5 text-left text-xs text-sand/55 hover:bg-sand/5 hover:text-sand"
           >
             <Icon name="logout" className="h-3.5 w-3.5" />
-            Sair
-          </button>
+            {tr('Sair')}</button>
         </aside>
         )}
         </div>
@@ -239,9 +241,9 @@ function StatusBar() {
   return (
     <footer className="flex h-6 shrink-0 items-center gap-3 border-t border-sand/10 bg-black px-3 font-mono text-[10px] text-sand/55">
       <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 ${gta ? 'bg-sand' : 'bg-wine'}`} />
-      <span className="min-w-0 truncate" title={gta || 'Pasta do GTA V não configurada'}>{gta || 'GTA V não configurado'}</span>
+      <span className="min-w-0 truncate" title={gta || tr('Pasta do GTA V não configurada')}>{gta || tr('GTA V não configurado')}</span>
       <TokenStatus />
-      <span className="shrink-0 whitespace-nowrap tabular-nums max-[1240px]:hidden">VELLUM {DISPLAY_VERSION}</span>
+      <span className="shrink-0 whitespace-nowrap tabular-nums max-[1240px]:hidden">{tr('VELLUM')}{' '}{DISPLAY_VERSION}</span>
     </footer>
   )
 }

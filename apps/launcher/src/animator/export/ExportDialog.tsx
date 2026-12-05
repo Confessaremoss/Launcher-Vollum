@@ -10,6 +10,7 @@ import type { Project } from '../types'
 import { buildResource, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
 import { zip } from './zip'
 import { CostTag, ShieldToggle } from '../../app/plan'
+import { tr } from '../../i18n'
 
 async function imageFromUrl(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -91,46 +92,45 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70" role="dialog" aria-modal="true" aria-label="Exportar arma">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70" role="dialog" aria-modal="true" aria-label={tr('Exportar arma')}>
       <div className="relative w-[min(544px,90%)] max-h-[90%] overflow-y-auto rounded-none border border-sand/20 bg-ink-900 p-6">
         <div className="relative flex flex-col gap-5">
           <div>
-            <p className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55"><span aria-hidden="true" className="h-px w-6 bg-wine" />Exportar arma</p>
+            <p className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55"><span aria-hidden="true" className="h-px w-6 bg-wine" />{tr('Exportar arma')}</p>
             <h2 className="mt-2 text-2xl font-bold text-sand">{project.weapon.displayName}</h2>
-            <p className="font-mono text-xs text-sand/55">{code} · resource {resourceName(code)} · modelo {m}</p>
+            <p className="font-mono text-xs text-sand/55">{code} {' '}{tr('· resource')}{' '}{resourceName(code)} {' '}{tr('· modelo')}{' '}{m}</p>
           </div>
 
           <div className="flex flex-col gap-2 rounded-none border border-sand/10 p-4">
-            <p className="text-sm text-sand/75">Arquivos do modelo exportados pelo <span className="text-sand">Sollumz</span> (Blender → .ydr e .ytd). O VELLUM renomeia para o nome da arma.</p>
-            {[[`${m}.ydr`, 'Modelo (.ydr)'], [`${m}.ytd`, 'Texturas (.ytd)'], [`${m}_hi.ydr`, 'Modelo alta definição (opcional)']].map(([n, l]) => (
+            <p className="text-sm text-sand/75">{tr('Arquivos do modelo exportados pelo')}{' '}<span className="text-sand">{tr('Sollumz')}</span> {' '}{tr('(Blender → .ydr e .ytd). O VELLUM renomeia para o nome da arma.')}</p>
+            {[[`${m}.ydr`, tr('Modelo (.ydr)')], [`${m}.ytd`, tr('Texturas (.ytd)')], [`${m}_hi.ydr`, tr('Modelo alta definição (opcional)')]].map(([n, l]) => (
               <div key={n} className="flex items-center justify-between text-sm">
                 <span className="text-sand/75">{l}</span>
                 <span className={`font-mono text-xs ${has(n!) ? 'text-sand' : 'text-sand/35'}`}>{has(n!) ? '✓ ' + n : 'faltando'}</span>
               </div>
             ))}
             <label className="mt-1 w-fit cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
-              Escolher .ydr / .ytd
-              <input type="file" multiple accept=".ydr,.ytd" className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = '' }} />
+              {tr('Escolher .ydr / .ytd')}<input type="file" multiple accept=".ydr,.ytd" className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = '' }} />
             </label>
-            {!has(`${m}.ydr`) || !has(`${m}.ytd`) ? <p className="text-xs text-sand/75">Sem o .ydr e o .ytd a arma é criada no servidor, mas fica invisível na mão.</p> : null}
+            {!has(`${m}.ydr`) || !has(`${m}.ytd`) ? <p className="text-xs text-sand/75">{tr('Sem o .ydr e o .ytd a arma é criada no servidor, mas fica invisível na mão.')}</p> : null}
           </div>
 
           <ul className="flex flex-col gap-1 text-xs text-sand/55">
-            <li>◆ fxmanifest.lua, weapons.meta, weaponarchetypes.meta, weaponanimations.meta</li>
-            <li>◆ Script dos efeitos ({project.effects.length} efeito{project.effects.length === 1 ? '' : 's'}) visível para quem estiver perto</li>
-            <li>◆ {(project.attachments ?? []).length} anexo(s) como componentes da arma · {(project.materials ?? []).filter((m) => m.map).length} textura(s) editada(s)</li>
-            <li>◆ LEIA-ME com instalação e os trechos do ox_inventory e do qb-core</li>
+            <li>{tr('◆ fxmanifest.lua, weapons.meta, weaponarchetypes.meta, weaponanimations.meta')}</li>
+            <li>{tr('◆ Script dos efeitos (')}{project.effects.length} efeito{project.effects.length === 1 ? '' : 's'}{tr(') visível para quem estiver perto')}</li>
+            <li>◆ {(project.attachments ?? []).length} {' '}{tr('anexo(s) como componentes da arma ·')}{' '}{(project.materials ?? []).filter((m) => m.map).length} {' '}{tr('textura(s) editada(s)')}</li>
+            <li>{tr('◆ LEIA-ME com instalação e os trechos do ox_inventory e do qb-core')}</li>
           </ul>
 
           {done ? (
-            <p className="vl-cut-sm border border-wine bg-wine/[0.18] px-3 py-2 text-sm text-sand">Pronto! Salvo em <span className="break-all font-mono text-xs">{done}</span>. Extraia e coloque a pasta em resources/.</p>
+            <p className="vl-cut-sm border border-wine bg-wine/[0.18] px-3 py-2 text-sm text-sand">{tr('Pronto! Salvo em')}{' '}<span className="break-all font-mono text-xs">{done}</span>. Extraia e coloque a pasta em resources/.</p>
           ) : null}
           {error ? <p role="alert" className="text-sm text-sand">{error}</p> : null}
 
           <ShieldToggle />
           <div className="flex justify-end gap-2">
-            <SmallButton onClick={onClose}>Fechar</SmallButton>
-            <SmallButton tone="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Gerando…' : 'Exportar addon (.zip)'}<CostTag action="weapon" /></SmallButton>
+            <SmallButton onClick={onClose}>{tr('Fechar')}</SmallButton>
+            <SmallButton tone="primary" disabled={busy} onClick={() => void run()}>{busy ? tr('Gerando…') : tr('Exportar addon (.zip)')}<CostTag action="weapon" /></SmallButton>
           </div>
         </div>
       </div>
