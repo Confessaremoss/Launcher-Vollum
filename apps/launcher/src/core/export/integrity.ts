@@ -284,7 +284,9 @@ export function duplicateNames(entries: Map<string, Uint8Array>): string[] {
     if (!/\.meta$/i.test(path)) continue
     const x = dec.decode(data)
     const names = [
-      ...[...x.matchAll(/<Name>\s*((?:WEAPON|COMPONENT)_[A-Z0-9_]+)\s*<\/Name>/gi)].map((m) => m[1]!),
+      // Só definições: o primeiro <Name> de cada <Item type="CWeaponInfo"> ou "CWeaponComponent…Info".
+      // <Name> dentro de AttachPoints/Components é referência a um componente e não conta.
+      ...[...x.matchAll(/<Item\s+type="CWeapon(?:Info|Component\w*Info)"\s*>\s*<Name>\s*([A-Z0-9_]+)\s*<\/Name>/gi)].map((m) => m[1]!),
       ...(/<CVehicleModelInfo__InitDataList/.test(x) ? [...x.matchAll(/<modelName>\s*([^<\s]+)\s*<\/modelName>/gi)].map((m) => `modelo ${m[1]}`) : []),
       ...[...x.matchAll(/<handlingName>\s*([^<\s]+)\s*<\/handlingName>/gi)].map((m) => `handling ${m[1]}`),
     ]

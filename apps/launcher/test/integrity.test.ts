@@ -139,11 +139,24 @@ test('pre-flight: sintaxe do fxmanifest, nomes repetidos e tamanho de textura', 
   assert.ok(manifestSyntax("fx_version 'cerulean'\nprint('oi')\n").some((p) => /não é uma diretiva/.test(p)))
   const enc = new TextEncoder()
   const dup = duplicateNames(new Map([
-    ['a/meta/weapons.meta', enc.encode('<Item><Name>WEAPON_X</Name></Item>')],
-    ['b/meta/weapons.meta', enc.encode('<Item><Name>weapon_x</Name></Item>')],
+    ['a/meta/weapons.meta', enc.encode('<Item type="CWeaponInfo"><Name>WEAPON_X</Name></Item>')],
+    ['b/meta/weapons.meta', enc.encode('<Item type="CWeaponInfo"><Name>weapon_x</Name></Item>')],
   ]))
   assert.ok(dup.some((d) => /WEAPON_X|weapon_x/.test(d) && /mesmo hash/.test(d)))
   assert.deepEqual(textureSizeProblems('t', 1024, 512), [])
   assert.equal(textureSizeProblems('t', 1000, 512).length, 1)
   assert.equal(textureSizeProblems('t', 4096, 4096).length, 1)
+})
+
+test('pre-flight: referência a componente (AttachPoints) não conta como nome repetido', async () => {
+  const { duplicateNames } = await import('../src/core/export/integrity.ts')
+  const { buildResource } = await import('../src/animator/export/resource.ts')
+  const { newAttachment, newProject } = await import('../src/animator/types.ts')
+  const p = newProject(); p.attachments = [newAttachment('suppressor')]
+  const files = buildResource(p, [], new Map(), new Map([[p.attachments[0]!.id, [{ name: 's.ydr', data: new Uint8Array([9]) }]]]))
+  const enc = new TextEncoder()
+  const m = new Map(files.map((f) => [f.path, typeof f.data === 'string' ? enc.encode(f.data) : f.data] as [string, Uint8Array]))
+  assert.deepEqual(duplicateNames(m), [])
+  const twice = new Map([['a.meta', enc.encode('<Item type="CWeaponComponentInfo"><Name>COMPONENT_A</Name></Item><Item type="CWeaponComponentFlashLightInfo"><Name>COMPONENT_A</Name></Item>')]])
+  assert.equal(duplicateNames(twice).length, 1)
 })
