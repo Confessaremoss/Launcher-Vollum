@@ -8,6 +8,9 @@ import { newAttachment, newProject } from '../src/animator/types.ts'
 import { unzip, zip } from '../src/animator/export/zip.ts'
 import { validateExport } from '../src/core/export/integrity.ts'
 import { costOf, gate } from '../src/lib/licensing/tokens.ts'
+import { objMeshes, parseMtl, textureName } from '../src/modules/packs/obj.ts'
+import { attachProblems, defaultAttach, PRESETS } from '../src/modules/packs/plushScript.ts'
+import { animationsMeta, fxmanifest } from '../src/animator/export/resource.ts'
 import { routeAllowed } from '../src/app/moduleRegistry.ts'
 
 const enc = new TextEncoder()
@@ -119,7 +122,7 @@ test('pack de pelúcias no formato do pelucia_valorant, com .ytyp por pelúcia',
   assert.ok(warnings.some((w) => /gera o \.ytyp/.test(w)))
   assert.deepEqual(plushProblems('pel', items).errors, [])
   assert.ok(plushProblems('pel', [{ name: 'Nome-Ruim', ydr: rsc(1) }]).errors.length)
-  assert.ok(plushProblems('pel', [{ name: 'semydr' }]).errors.some((e) => /falta o \.ydr/.test(e)))
+  assert.ok(plushProblems('pel', [{ name: 'semydr' }]).errors.some((e) => /falta o modelo/.test(e)))
   const files = buildPlushPack('pel', items, new Map([['ecco_a', rsc(7)], ['ecco_b', rsc(8)]]))
   const z = zip(files)
   const m = unzip(z)
@@ -133,11 +136,57 @@ test('pack de pelúcias no formato do pelucia_valorant, com .ytyp por pelúcia',
 })
 
 test('FREE não acessa os packs nem pela rota nem pelo custo, mesmo se a API não mandar o custo', () => {
-  for (const r of ['weapon-pack', 'plush'] as const) { assert.equal(routeAllowed(r, false), false); assert.equal(routeAllowed(r, true), true) }
+  for (const r of ['plush'] as const) { assert.equal(routeAllowed(r, false), false); assert.equal(routeAllowed(r, true), true) }
   const free = { plan: 'free' as const, unlimited: true, balance: null, allowance: null, watermark: true, costs: { weapon_pack: 0 } }
   for (const a of ['weapon_pack', 'plush_pack'] as const) {
     assert.equal(costOf(free, a), 'pro')
     assert.deepEqual(gate(free, a), { ok: false, code: 'recurso_pro', have: 0, need: 0 })
     assert.deepEqual(gate({ ...free, plan: 'pro', watermark: false }, a), { ok: true })
   }
+})
+
+test('pelúcia: script de uso (config, client, comando de ajuste) e trechos de inventário', () => {
+  const items = [{ name: 'ecco_a', label: "Pelúcia 'A'", ydr: rsc(1), ytd: rsc(2), attach: defaultAttach() }]
+  const files = buildPlushPack('pel', items, new Map([['ecco_a', rsc(7)]]), 'pelucia')
+  const m = unzip(zip(files))
+  const fx = text(m, 'pel/fxmanifest.lua')
+  assert.match(fx, /shared_script 'config\.lua'/)
+  assert.match(fx, /client_script 'client\.lua'/)
+  const cfg = text(m, 'pel/config.lua')
+  assert.match(cfg, /\['ecco_a'\] = \{ modelo = 'ecco_a', label = 'Pelúcia \\'A\\'', dict = 'impexp_int-0', clip = 'mp_m_waitingforlift_base', flag = 49, bone = 24817/)
+  const cl = text(m, 'pel/client.lua')
+  for (const s of ['AttachEntityToEntity', "RegisterCommand(Config.Comando .. '_ajuste'", "exports('usarItem'", "RegisterNetEvent('pel:usar'", 'onResourceStop', 'SetEntityCollision(obj, false, false)']) assert.ok(cl.includes(s), s)
+  assert.match(text(m, 'pel/LEIA-ME.txt'), /client = \{ export = 'pel\.usarItem' \}/)
+  assert.deepEqual(validateExport('pel.zip', zip(files), 'plush_pack').errors, [])
+  assert.throws(() => buildPlushPack('pel', items, new Map([['ecco_a', rsc(7)]]), 'Comando Ruim'), /Comando/)
+  assert.ok(attachProblems('x', { ...defaultAttach(), dict: "a'); os.exit()--" }).length, 'nada de aspas no Lua')
+  assert.equal(PRESETS.every((p) => !attachProblems(p.id, { preset: p.id, ...p.attach }).length), true)
+})
+
+test('.obj: malhas por objeto/material e textura de cada material', () => {
+  const o = 'mtllib a.mtl\no corpo\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nusemtl pelo\nf 1 2 3 4\nusemtl olho\nf 1 2 3\no laco\nusemtl pelo\nf 1 2 3\n'
+  assert.deepEqual(objMeshes(o), [{ name: 'corpo', material: 'pelo', triangles: 2 }, { name: 'corpo', material: 'olho', triangles: 1 }, { name: 'laco', material: 'pelo', triangles: 1 }])
+  const mtl = parseMtl('newmtl pelo\nKd 0.8 0.2 0.1\nmap_Kd C:\\tex\\Pelo.PNG\nnewmtl olho\nKd 0 0 0\n')
+  assert.deepEqual(mtl.get('pelo'), { map: 'pelo.png', kd: [0.8, 0.2, 0.1] })
+  assert.equal(mtl.get('olho')!.map, null)
+  assert.equal(textureName('ecco', 'Pelo Macio', false), 'ecco_pelo_macio')
+  assert.equal(textureName('ecco', 'x', true), 'ecco')
+})
+
+test('arma: animações de 1ª pessoa e MP_F_Freemode da arma base, componentes antes do WEAPONINFO', () => {
+  const p = newProject()
+  p.weapon.basedOn = 'SMG'
+  const a = animationsMeta(p)
+  for (const set of ['Default', 'FirstPerson', 'FirstPersonAiming', 'FirstPersonRNG', 'FirstPersonScope', 'MP_F_Freemode']) assert.match(a, new RegExp(`<Item key="${set}">`), set)
+  assert.match(a, /<Item key="FirstPerson">\s*<Fallback>Default<\/Fallback>/)
+  assert.match(a, /<Item key="MP_F_Freemode">\s*<Fallback>Gang<\/Fallback>/)
+  assert.equal((a.match(/<WeaponSwapData ref="[^"]+" \/>/g) ?? []).length, 6, 'todas as entradas com WeaponSwapData')
+  assert.match(a, /weapons@first_person@aim_rng@generic@submachine_gun@smg@/)
+  p.weapon.basedOn = 'Pistol'
+  const pistol = animationsMeta(p)
+  assert.doesNotMatch(pistol, /MP_F_Freemode/, 'o jogo base não tem MP_F_Freemode de pistola: cai no fallback')
+  assert.match(pistol, /<Item key="FirstPersonScope">/)
+  p.attachments = [newAttachment('suppressor')]
+  const fx = fxmanifest(p, false)
+  assert.ok(fx.indexOf('WEAPONCOMPONENTSINFO_FILE') < fx.indexOf('WEAPON_METADATA_FILE') && fx.indexOf('WEAPON_METADATA_FILE') < fx.indexOf('WEAPONINFO_FILE'))
 })

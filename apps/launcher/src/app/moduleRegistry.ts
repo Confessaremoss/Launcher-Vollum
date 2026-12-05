@@ -15,7 +15,6 @@ export type AppRoute =
   | 'handling'
   | 'tattoo'
   | 'vault'
-  | 'weapon-pack'
   | 'plush'
   | 'account'
   | 'licenses'
@@ -33,7 +32,6 @@ export const CATEGORIES: NavCategory[] = [
       { route: 'weapons', label: tr('Arma e Export'), shortcut: '2' },
       { route: 'texture', label: tr('Texturas'), shortcut: '3' },
       { route: 'meta', label: tr('Meta & Inventory'), shortcut: '4' },
-      { route: 'weapon-pack', label: tr('Pack de armas') },
     ],
   },
   {
@@ -61,7 +59,7 @@ export const CATEGORIES: NavCategory[] = [
   {
     id: 'pelucias',
     label: tr('Pelúcias'),
-    tools: [{ route: 'plush', label: tr('Pack de pelúcias') }],
+    tools: [{ route: 'plush', label: tr('Estúdio de pelúcias') }],
   },
   {
     id: 'vault',

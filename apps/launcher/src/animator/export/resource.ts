@@ -2,6 +2,7 @@
 // Saída: fxmanifest.lua, meta/*.meta, client/vellum_fx.lua, fx/*.png, stream/*.ydr|ytd, LEIA-ME.txt.
 import type { Keyframe } from '../timeline'
 import type { Anchor, Attachment, Effect, Project, Vec3 } from '../types'
+import { ANIM_SETS, VANILLA_ANIMS, type AnimField, type AnimSet } from './vanillaAnims.ts'
 
 export type StreamFile = { name: string; data: Uint8Array }
 export type ResourceFile = { path: string; data: Uint8Array | string }
@@ -254,59 +255,41 @@ export function archetypesMeta(p: Project, fxModels: string[] = []): string {
 `
 }
 
-// Animações por tipo de arma, no formato do weaponanimations.meta atual do jogo (com WeaponSwapData).
-// Valores copiados das entradas Default do próprio jogo: 1 mão = WEAPON_APPISTOL, 2 mãos = WEAPON_CARBINERIFLE.
-// O formato antigo (SwapWeaponClipSetHash + sem WeaponSwapData) deixa a troca de arma sem dados de swap:
-// o jogo (b3xxx) fecha ao puxar a arma. Campos vazios ficam vazios como no original.
-type AnimSet = Record<string, string>
-const ANIM_1H: AnimSet = {
-  CoverMovementClipSetHash: '', CoverMovementExtraClipSetHash: '', CoverAlternateMovementClipSetHash: 'cover@move@ai@base@1h',
-  CoverWeaponClipSetHash: 'Cover_Wpn_APPistol', MotionClipSetHash: 'weapons@pistol@ap_pistol', MotionFilterHash: 'BothArms_filter',
-  WeaponClipSetHash: 'weapons@pistol@ap_pistol', MeleeClipSetHash: 'melee@pistol@streamed_core',
+// Animações: a arma nova recebe, em cada conjunto do jogo, as mesmas entradas da arma em que é baseada
+// (dados do weaponanimations.meta do GTA V, em vanillaAnims.ts), no modelo dos packs de arma que funcionam
+// no FiveM: Default + FirstPerson/Aiming/RNG/Scope + MP_F_Freemode. Só com o Default a 1ª pessoa cai no
+// fallback e o jogo pode fechar ao mirar/usar mira em 1ª pessoa. Todas as entradas têm WeaponSwapData
+// (sem ele o jogo b3xxx fecha ao puxar a arma).
+const SET_FALLBACK: Record<AnimSet, string> = {
+  Default: '', FirstPerson: 'Default', FirstPersonAiming: 'Default', FirstPersonRNG: 'Default', FirstPersonScope: 'Default', MP_F_Freemode: 'Gang',
 }
-const ANIM_2H: AnimSet = {
-  CoverMovementClipSetHash: 'cover@move@base@2h', CoverMovementExtraClipSetHash: 'cover@move@extra@2h', CoverAlternateMovementClipSetHash: 'cover@move@ai@base@2h',
-  CoverWeaponClipSetHash: 'Cover_Wpn_RifleLo', MotionClipSetHash: 'weapons@rifle@lo@carbine', MotionFilterHash: 'BothArms_filter',
-  WeaponClipSetHash: 'weapons@rifle@lo@carbine', WeaponClipSetStreamedHash: 'weapons@rifle@lo@carbine_str', WeaponClipSetHashStealth: 'weapons@rifle@lo@carbine@stealth',
-  FiringVariationsStandingClipSetHash: 'combat_fire_variations_rifle', AimTurnStandingClipSetHash: 'combat_aim_turns_rifle',
-  MeleeClipSetHash: 'melee@rifle@streamed_core', ShellShockedClipSetHash: 'reaction@shellshock@2h', JumpUpperbodyClipSetHash: 'MOVE_JUMP@WEAPONS@RIFLE',
-  FallUpperbodyClipSetHash: 'MOVE_FALL@WEAPONS@RIFLE', FromStrafeTransitionUpperBodyClipSetHash: 'weapons@rifle@', AimGrenadeThrowNormalClipsetHash: 'Wpn_Thrown_Grenade_Aiming_Rifle',
+/** Entradas da arma de referência num conjunto; Special Carbine usa a Carbine (o jogo base não tem as dela aqui). */
+export function vanillaAnim(set: AnimSet, baseHash: string): readonly AnimField[] | null {
+  const table = VANILLA_ANIMS[set]
+  return table[baseHash] ?? (baseHash === 'WEAPON_SPECIALCARBINE' ? table.WEAPON_CARBINERIFLE ?? null : null)
 }
-const CLIP_FIELDS = [
-  'CoverMovementClipSetHash', 'CoverMovementExtraClipSetHash', 'CoverAlternateMovementClipSetHash', 'CoverWeaponClipSetHash', 'MotionClipSetHash',
-  'MotionFilterHash', 'MotionCrouchClipSetHash', 'MotionStrafingClipSetHash', 'MotionStrafingStealthClipSetHash', 'MotionStrafingUpperBodyClipSetHash',
-  'WeaponClipSetHash', 'WeaponClipSetStreamedHash', 'WeaponClipSetHashInjured', 'WeaponClipSetHashStealth', 'WeaponClipSetHashHiCover',
-  'AlternativeClipSetWhenBlocked', 'ScopeWeaponClipSet', 'AlternateAimingStandingClipSetHash', 'AlternateAimingCrouchingClipSetHash',
-  'FiringVariationsStandingClipSetHash', 'FiringVariationsCrouchingClipSetHash', 'AimTurnStandingClipSetHash', 'AimTurnCrouchingClipSetHash',
-  'MeleeClipSetHash', 'MeleeVariationClipSetHash', 'MeleeTauntClipSetHash', 'MeleeSupportTauntClipSetHash', 'MeleeStealthClipSetHash',
-  'ShellShockedClipSetHash', 'JumpUpperbodyClipSetHash', 'FallUpperbodyClipSetHash', 'FromStrafeTransitionUpperBodyClipSetHash',
-  'SwapWeaponFilterHash', 'SwapWeaponInLowCoverFilterHash',
-] as const
 
 export function animationsMeta(p: Project): string {
   const code = weaponCode(p.weapon.code)
   const base = BASES[p.weapon.basedOn] ?? BASES['Carbine Rifle']!
-  const a = base.kind === 'pistol' ? ANIM_1H : ANIM_2H
-  const tag = (f: string) => (a[f] ? `<${f}>${a[f]}</${f}>` : `<${f} />`)
+  const field = ([tag, attr, val]: AnimField) => (attr ? `<${tag} ${attr}="${xml(val)}" />` : `<${tag}>${xml(val)}</${tag}>`)
+  const sets = ANIM_SETS.map((set) => {
+    const f = vanillaAnim(set, base.hash) ?? (set === 'Default' ? vanillaAnim('Default', 'WEAPON_CARBINERIFLE') : null)
+    if (!f) return ''
+    const fb = SET_FALLBACK[set]
+    return `    <Item key="${set}">
+      ${fb ? `<Fallback>${fb}</Fallback>` : '<Fallback />'}
+      <WeaponAnimations>
+        <Item key="${code}">
+${f.map((x) => `          ${field(x)}`).join('\n')}
+        </Item>
+      </WeaponAnimations>
+    </Item>`
+  }).filter(Boolean)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <CWeaponAnimationsSets>
   <WeaponAnimationsSets>
-    <Item key="Default">
-      <Fallback />
-      <WeaponAnimations>
-        <Item key="${code}">
-${CLIP_FIELDS.map((f) => `          ${tag(f)}`).join('\n')}
-          <AnimFireRateModifier value="1.000000" />
-          <AnimBlindFireRateModifier value="1.000000" />
-          <AnimWantingToShootFireRateModifier value="-1.000000" />
-          <UseFromStrafeUpperBodyAimNetwork value="true" />
-          <AimingDownTheBarrel value="true" />
-          <WeaponSwapData ref="SWAP_DEFAULT" />
-          ${tag('AimGrenadeThrowNormalClipsetHash')}
-          <AimGrenadeThrowAlternateClipsetHash />
-        </Item>
-      </WeaponAnimations>
-    </Item>
+${sets.join('\n')}
   </WeaponAnimationsSets>
 </CWeaponAnimationsSets>
 `
@@ -329,8 +312,8 @@ files {
   'meta/weapons.meta',${hasPictures ? "\n  'fx/*.png'," : ''}
 }
 
-data_file 'WEAPON_METADATA_FILE' 'meta/weaponarchetypes.meta'
-data_file 'WEAPON_ANIMATIONS_FILE' 'meta/weaponanimations.meta'${comps ? "\ndata_file 'WEAPONCOMPONENTSINFO_FILE' 'meta/weaponcomponents.meta'" : ''}
+${comps ? "data_file 'WEAPONCOMPONENTSINFO_FILE' 'meta/weaponcomponents.meta'\n" : ''}data_file 'WEAPON_METADATA_FILE' 'meta/weaponarchetypes.meta'
+data_file 'WEAPON_ANIMATIONS_FILE' 'meta/weaponanimations.meta'
 data_file 'WEAPONINFO_FILE' 'meta/weapons.meta'
 
 client_script 'client/vellum_fx.lua'

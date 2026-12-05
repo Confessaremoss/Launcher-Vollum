@@ -43,7 +43,6 @@ export function routeIcon(route: string, label = ''): string {
   if (route === 'livery') return 'texture'
   if (route === 'handling') return 'gauge'
   if (route === 'tattoo') return 'account'
-  if (route === 'weapon-pack') return 'weapons'
   if (route === 'plush') return 'vault'
   if (label === 'Handling & Texturas') return 'gauge'
   return route === 'overview' ? 'home' : route

@@ -774,6 +774,43 @@ async fn cw_ytyp(app: tauri::AppHandle, state: tauri::State<'_, App>, request: t
     .await
 }
 
+/// .obj → .ydr de pelúcia (PRO). Corpo = [u32 LE tamanho do JSON][JSON][texto do .obj]; x-name = nome do modelo.
+/// JSON = { textures: { material: textura }, skip: [malhas fora], yUp: bool, scale: número } (no corpo: nomes podem ter acento).
+#[tauri::command]
+async fn cw_obj_ydr(app: tauri::AppHandle, state: tauri::State<'_, App>, request: tauri::ipc::Request<'_>) -> CmdResult<tauri::ipc::Response> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    let name = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or_default().to_ascii_lowercase();
+    let valid = name.len() >= 2 && name.len() <= 63 && name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if !valid || bytes.len() < 4 || bytes.len() > 100 * 1024 * 1024 {
+        return Err(ApiError::local("rage_invalido"));
+    }
+    let n = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
+    if 4 + n > bytes.len() {
+        return Err(ApiError::local("rage_invalido"));
+    }
+    let args: serde_json::Value = serde_json::from_slice(&bytes[4..4 + n]).map_err(|_| ApiError::local("rage_invalido"))?;
+    let obj = bytes[4 + n..].to_vec();
+    require_paid(&state).await?;
+    let bytes = obj;
+    let cache = catalog_cache(&app)?;
+    blocking(move || {
+        let dir = cache.join("objydr");
+        std::fs::create_dir_all(&dir).map_err(|_| ApiError::local("explorer_pasta"))?;
+        let key = cw::digest(&[bytes.as_slice(), args.to_string().as_bytes()].concat());
+        let src = dir.join(format!("{key}.obj"));
+        std::fs::write(&src, &bytes).map_err(|_| ApiError::local("explorer_pasta"))?;
+        let out = dir.join(format!("{key}_{name}.ydr"));
+        cw::request(
+            serde_json::json!({ "cmd": "objydr", "obj": src, "out": out, "name": name, "textures": args.get("textures"), "skip": args.get("skip"), "yUp": args.get("yUp").and_then(Value::as_bool).unwrap_or(true), "scale": args.get("scale").and_then(Value::as_f64).unwrap_or(1.0) }),
+            &|_| {},
+        )?;
+        std::fs::read(&out).map(tauri::ipc::Response::new).map_err(|_| ApiError::local("explorer_arquivo"))
+    })
+    .await
+}
+
 #[tauri::command]
 async fn cw_ymt(app: tauri::AppHandle, dlc: String, components: serde_json::Value) -> CmdResult<tauri::ipc::Response> {
     let cache = catalog_cache(&app)?;
@@ -940,6 +977,7 @@ pub fn run() {
             cw_textures,
             cw_ymt,
             cw_ytyp,
+            cw_obj_ydr,
             thumb_get,
             open_workspace,
             thumb_put,
