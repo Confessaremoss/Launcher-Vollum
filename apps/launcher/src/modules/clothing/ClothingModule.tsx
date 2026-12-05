@@ -15,6 +15,7 @@ import { diffuseIndex, texturePng, ytdTextures, diffusePng, type TexInfo } from 
 import { Gallery } from '../catalog/Gallery'
 import { CharacterPreview, type Worn } from '../catalog/CharacterPreview'
 import { CostTag, ShieldToggle, TokenCoin, isPro, useTokens } from '../../app/plan'
+import { tr } from '../../i18n'
 
 const head = 'font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55'
 
@@ -138,7 +139,7 @@ export function ClothingModule() {
     const list = Array.from(files ?? [])
     const ydds = list.filter((f) => /\.ydd$/i.test(f.name))
     const ytds = list.filter((f) => /\.ytd$/i.test(f.name))
-    if (!ydds.length) return setMsg('Escolha o .ydd da peça (pode marcar as .ytd junto).')
+    if (!ydds.length) return setMsg(tr('Escolha o .ydd da peça (pode marcar as .ytd junto).'))
     const added: ClothPiece[] = []
     for (const f of ydds) {
       const parsed = parseClothName(f.name)
@@ -179,8 +180,8 @@ export function ClothingModule() {
 
   const exportAddon = async () => {
     if (!(await canExport('cloth'))) return
-    if (!collectionOk) return setMsg('Nome do pack inválido: só letras minúsculas e números, começando por letra.')
-    if (!project.pieces.length) return setMsg('Adicione pelo menos uma peça.')
+    if (!collectionOk) return setMsg(tr('Nome do pack inválido: só letras minúsculas e números, começando por letra.'))
+    if (!project.pieces.length) return setMsg(tr('Adicione pelo menos uma peça.'))
     try {
       // Cada peça precisa de pelo menos uma .ytd: sem ela o .ymt declara a textura e o jogo mostra a peça sem textura.
       const pieces: ClothPiece[] = []
@@ -225,7 +226,7 @@ export function ClothingModule() {
     if (!(await canExport('texture'))) return
     if (!tex) return
     const png = tex.png ?? await diffusePng(tex.data)
-    if (!png) return setMsg('Não foi possível ler essa textura.')
+    if (!png) return setMsg(tr('Não foi possível ler essa textura.'))
     const base = tex.name.replace(/\.ytd$/i, '')
     try { setMsg(`Salvo em ${await api.saveExport(`${base}.zip`, zip([{ path: `${base}.png`, data: png }, { path: tex.name, data: tex.data }]), 'texture')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
@@ -310,7 +311,7 @@ export function ClothingModule() {
       clothStore.set({ version: 1, collection: meta.collection, pieces } satisfies ClothProject)
       setSelId(pieces[0]?.id ?? null)
       setMsg(`Projeto aberto: ${pieces.length} peças.`)
-    } catch { setMsg('Arquivo inválido. Use o _projeto.zip salvo pelo Cloth Studio.') }
+    } catch { setMsg(tr('Arquivo inválido. Use o _projeto.zip salvo pelo Cloth Studio.')) }
   }
 
   const fileInput = (label: string, accept: string, multiple: boolean, on: (f: FileList | null) => void, cls = btn()) => (
@@ -324,11 +325,11 @@ export function ClothingModule() {
   return (
     <div className="flex h-full min-w-0 flex-col">
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-sand/10 px-3">
-        <span className="whitespace-nowrap text-[13px] font-semibold text-sand">Cloth Studio</span>
+        <span className="whitespace-nowrap text-[13px] font-semibold text-sand">{tr('Cloth Studio')}</span>
         <span className="ml-auto flex items-center gap-1.5">
           <TokenCoin />
           {fileInput('Abrir projeto', '.zip', false, (f) => { const x = f?.[0]; if (x) void openProject(x) }, `${btn('ghost')}`)}
-          <button type="button" className={`${btn('ghost')}`} onClick={() => void saveProject()} disabled={!project.pieces.length}>Salvar projeto</button>
+          <button type="button" className={`${btn('ghost')}`} onClick={() => void saveProject()} disabled={!project.pieces.length}>{tr('Salvar projeto')}</button>
         </span>
       </header>
       {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
@@ -336,7 +337,7 @@ export function ClothingModule() {
       <div className="flex min-h-0 flex-1">
         <aside onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addFiles(e.dataTransfer.files) }}
           className="flex w-[clamp(316px,23vw,440px)] shrink-0 flex-col border-r border-sand/10 bg-ink-900">
-          <StepHeader n={1} right={<span className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">Galeria</span>}>Escolher peça</StepHeader>
+          <StepHeader n={1} right={<span className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">{tr('Galeria')}</span>}>{tr('Escolher peça')}</StepHeader>
           <div className="flex h-8 shrink-0 border-b border-sand/10" role="tablist">
             {([['project', 'Projeto'], ['library', 'Biblioteca GTA V']] as const).map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={left === k} onClick={() => setLeft(k)} className={`shrink-0 whitespace-nowrap px-3 text-xs transition-colors ${left === k ? 'text-sand shadow-[inset_0_-1px_0_#FFFFFF]' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
@@ -346,8 +347,8 @@ export function ClothingModule() {
             <Gallery activeKeys={new Set(library.map((l) => l.item.ydd.path))} onPick={(i, ctrl) => void pickLibrary(i, ctrl)}
               footer={(
                 <div className="flex flex-col gap-1.5 border-t border-sand/10 p-2">
-                  <p className="flex h-6 items-center gap-1 text-[11px] text-sand/35"><kbd className="inline-flex h-4 items-center vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/75">Ctrl</kbd>+ clique para combinar peças no personagem</p>
-                  <button type="button" disabled={!library.length} onClick={() => void addLibraryToPack()} className={`${btn('accent')} w-full`}>Adicionar ao pack</button>
+                  <p className="flex h-6 items-center gap-1 text-[11px] text-sand/35"><kbd className="inline-flex h-4 items-center vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/75">{tr('Ctrl')}</kbd>{tr('+ clique para combinar peças no personagem')}</p>
+                  <button type="button" disabled={!library.length} onClick={() => void addLibraryToPack()} className={`${btn('accent')} w-full`}>{tr('Adicionar ao pack')}</button>
                 </div>
               )} />
           ) : (
@@ -355,8 +356,7 @@ export function ClothingModule() {
               <ul className="min-h-0 flex-1 overflow-y-auto py-1">
                 {project.pieces.length === 0 ? (
                   <li className="mx-3 mt-2 border border-dashed border-sand/20 px-3 py-6 text-center text-xs leading-relaxed text-sand/55">
-                    Arraste o .ydd e as .ytd para cá, use o botão abaixo ou pegue uma peça na Biblioteca GTA V.
-                  </li>
+                    {tr('Arraste o .ydd e as .ytd para cá, use o botão abaixo ou pegue uma peça na Biblioteca GTA V.')}</li>
                 ) : null}
                 {project.pieces.map((p) => {
                   const on = p.id === selId && !library.length
@@ -366,15 +366,15 @@ export function ClothingModule() {
                       <button type="button" onClick={(e) => pickPiece(p, e.ctrlKey || e.metaKey)}
                         className={`flex h-9 w-full min-w-0 items-center gap-2 border-l-2 px-3 text-left text-xs ${on ? 'border-wine bg-wine/[0.18] text-sand' : combined ? 'border-sand/40 bg-sand/5 text-sand' : 'border-transparent text-sand/75 hover:bg-sand/5 hover:text-sand'}`}>
                         <span className="min-w-0 flex-1 truncate">{SLOT_LABEL[p.slot]} #{pad3(numbers.get(p.id) ?? 0)}</span>
-                        <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-sand/35">{p.gender === 'mp_m_freemode_01' ? 'Masculino' : 'Feminino'}</span>
+                        <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-sand/35">{p.gender === 'mp_m_freemode_01' ? tr('Masculino') : tr('Feminino')}</span>
                       </button>
                     </li>
                   )
                 })}
               </ul>
               <div className="flex flex-col gap-1.5 border-t border-sand/10 p-2">
-                <p className="text-[10px] text-sand/35">Ctrl + clique para combinar peças no personagem.</p>
-                {fileInput('+ Adicionar Peça (.ydd + .ytd)', '.ydd,.ytd', true, (f) => void addFiles(f), `${btn()} w-full`)}
+                <p className="text-[10px] text-sand/35">{tr('Ctrl + clique para combinar peças no personagem.')}</p>
+                {fileInput(tr('+ Adicionar Peça (.ydd + .ytd)'), '.ydd,.ytd', true, (f) => void addFiles(f), `${btn()} w-full`)}
               </div>
             </>
           )}
@@ -382,29 +382,29 @@ export function ClothingModule() {
 
         <CharacterPreview gender={gender} worn={worn} setMsg={setMsg} onFace={setFace}
           onPieceRoot={(r) => { pieceRoot.current = r; setRootVersion((v) => v + 1) }}
-          toolbarExtra={<button type="button" aria-pressed={uvOpen} onClick={() => setUvOpen((u) => !u)} className={`${btn(uvOpen ? 'active' : 'secondary')}`}>Editar UV</button>}
+          toolbarExtra={<button type="button" aria-pressed={uvOpen} onClick={() => setUvOpen((u) => !u)} className={`${btn(uvOpen ? 'active' : 'secondary')}`}>{tr('Editar UV')}</button>}
           overlay={uvOpen ? (
             <div className="absolute inset-y-0 left-0 flex w-1/2 flex-col border-r border-sand/10 bg-ink-900">
-              <p className="flex h-7 shrink-0 items-center px-2 font-mono text-[10px] text-sand/55">UV map {face !== null ? `· face ${face}` : '· clique numa face no 3D'}</p>
-              <div className="grid min-h-0 flex-1 place-items-center p-2"><canvas ref={uvCanvas} width={1024} height={1024} className="aspect-square max-h-full max-w-full vl-cut-sm border border-sand/20 bg-ink-800" aria-label="Mapa UV" /></div>
+              <p className="flex h-7 shrink-0 items-center px-2 font-mono text-[10px] text-sand/55">{tr('UV map')}{' '}{face !== null ? `· face ${face}` : tr('· clique numa face no 3D')}</p>
+              <div className="grid min-h-0 flex-1 place-items-center p-2"><canvas ref={uvCanvas} width={1024} height={1024} className="aspect-square max-h-full max-w-full vl-cut-sm border border-sand/20 bg-ink-800" aria-label={tr('Mapa UV')} /></div>
             </div>
-          ) : watching ? <span className="absolute right-3 top-10 flex items-center gap-1.5 border border-wine bg-ink-900 px-2 py-1 text-[11px] text-sand"><span aria-hidden="true" className="size-1.5 bg-wine" />live-sync com o editor</span> : null} />
+          ) : watching ? <span className="absolute right-3 top-10 flex items-center gap-1.5 border border-wine bg-ink-900 px-2 py-1 text-[11px] text-sand"><span aria-hidden="true" className="size-1.5 bg-wine" />{tr('live-sync com o editor')}</span> : null} />
 
         <aside className="flex w-[clamp(260px,19vw,340px)] shrink-0 flex-col border-l border-sand/10 bg-ink-900 text-xs max-[1240px]:w-[260px]">
-          <StepHeader n={3}>Peça · Variações · Exportar</StepHeader>
+          <StepHeader n={3}>{tr('Peça · Variações · Exportar')}</StepHeader>
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
-            <p className={head}>Projeto (<span className="tabular-nums">{project.pieces.length}</span>)</p>
+            <p className={head}>{tr('Projeto (')}<span className="tabular-nums">{project.pieces.length}</span>)</p>
             {sel ? (
               <>
-                <input value={sel.name} onChange={(e) => setPiece(sel.id, (p) => ({ ...p, name: e.target.value }))} aria-label="Nome da peça"
+                <input value={sel.name} onChange={(e) => setPiece(sel.id, (p) => ({ ...p, name: e.target.value }))} aria-label={tr('Nome da peça')}
                   className="h-7 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-sm text-sand outline-none focus:border-sand" />
-                <p className="truncate text-sand/55">{SLOT_LABEL[sel.slot]} #{pad3(numbers.get(sel.id) ?? 0)} · {sel.gender === 'mp_m_freemode_01' ? 'Masculino' : 'Feminino'}</p>
+                <p className="truncate text-sand/55">{SLOT_LABEL[sel.slot]} #{pad3(numbers.get(sel.id) ?? 0)} · {sel.gender === 'mp_m_freemode_01' ? tr('Masculino') : tr('Feminino')}</p>
                 <div className="flex gap-1">
-                  <button type="button" className={`${btn()} flex-1`} onClick={duplicate}>Duplicar <kbd className="inline-flex h-4 items-center vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/55">Ctrl J</kbd></button>
-                  <button type="button" className={`${btn('ghost')}`} onClick={() => { update((p) => ({ ...p, pieces: p.pieces.filter((x) => x.id !== sel.id) })); setSelId(null) }}>Remover</button>
+                  <button type="button" className={`${btn()} flex-1`} onClick={duplicate}>{tr('Duplicar')}{' '}<kbd className="inline-flex h-4 items-center vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/55">{tr('Ctrl J')}</kbd></button>
+                  <button type="button" className={`${btn('ghost')}`} onClick={() => { update((p) => ({ ...p, pieces: p.pieces.filter((x) => x.id !== sel.id) })); setSelId(null) }}>{tr('Remover')}</button>
                 </div>
 
-                <p className={`${head} mt-2 flex justify-between`}><span>Variações (.ytd)</span><span className="tabular-nums">{sel.textures.length}</span></p>
+                <p className={`${head} mt-2 flex justify-between`}><span>{tr('Variações (.ytd)')}</span><span className="tabular-nums">{sel.textures.length}</span></p>
                 <div className="flex flex-wrap gap-1">
                   {sel.textures.map((t, i) => (
                     <button key={t.id} type="button" title={t.name} onClick={() => setTexIndex(i)}
@@ -412,54 +412,53 @@ export function ClothingModule() {
                       {letter(i).toUpperCase()}{t.png ? <span aria-hidden="true" title="editada" className="absolute right-0.5 top-0.5 size-1 bg-sand" /> : null}
                     </button>
                   ))}
-                  <label className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center vl-cut-sm border border-dashed border-sand/20 text-sand/55 hover:border-sand/[0.38] hover:text-sand" title="Nova variação (.ytd)">
+                  <label className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center vl-cut-sm border border-dashed border-sand/20 text-sand/55 hover:border-sand/[0.38] hover:text-sand" title={tr('Nova variação (.ytd)')}>
                     +<input type="file" accept=".ytd" multiple className="hidden" onChange={(e) => { void addVariation(e.target.files); e.target.value = '' }} />
                   </label>
                 </div>
                 <div className="flex gap-1">
-                  <button type="button" className={btn()} disabled={texIndex === 0} onClick={() => moveVariation(-1)} title="Mover para a esquerda (a ordem vira a, b, c)" aria-label="Mover variação para a esquerda">‹</button>
-                  <button type="button" className={btn()} disabled={!sel.textures[texIndex + 1]} onClick={() => moveVariation(1)} title="Mover para a direita" aria-label="Mover variação para a direita">›</button>
-                  <button type="button" className={`${btn()} flex-1`} disabled={!tex} onClick={duplicateVariation}>Duplicar</button>
-                  <button type="button" className={`${btn()} flex-1`} disabled={!tex} onClick={() => { setPiece(sel.id, (p) => ({ ...p, textures: p.textures.filter((_, i) => i !== texIndex) })); setTexIndex((k) => Math.max(0, k - 1)) }}>Excluir</button>
+                  <button type="button" className={btn()} disabled={texIndex === 0} onClick={() => moveVariation(-1)} title={tr('Mover para a esquerda (a ordem vira a, b, c)')} aria-label={tr('Mover variação para a esquerda')}>‹</button>
+                  <button type="button" className={btn()} disabled={!sel.textures[texIndex + 1]} onClick={() => moveVariation(1)} title={tr('Mover para a direita')} aria-label={tr('Mover variação para a direita')}>›</button>
+                  <button type="button" className={`${btn()} flex-1`} disabled={!tex} onClick={duplicateVariation}>{tr('Duplicar')}</button>
+                  <button type="button" className={`${btn()} flex-1`} disabled={!tex} onClick={() => { setPiece(sel.id, (p) => ({ ...p, textures: p.textures.filter((_, i) => i !== texIndex) })); setTexIndex((k) => Math.max(0, k - 1)) }}>{tr('Excluir')}</button>
                 </div>
                 {tex ? (
                   <div className="flex min-w-0 items-center gap-2 vl-cut-sm border border-sand/10 bg-ink-800 p-2">
                     <span aria-hidden="true" className="h-7 w-7 shrink-0 border border-sand/10 bg-vp" />
                     <div className="flex min-w-0 flex-col">
-                      <span className="text-[10px] text-sand/55">Textura ativa · {letter(texIndex).toUpperCase()}</span>
+                      <span className="text-[10px] text-sand/55">{tr('Textura ativa ·')}{' '}{letter(texIndex).toUpperCase()}</span>
                       <span className="truncate font-mono text-[11px] tabular-nums text-sand" title={`${tex.name}${activeTex ? ` · ${activeTex.width}×${activeTex.height} · ${activeTex.format}` : ''}`}>
                         {tex.name.replace(/\.ytd$/i, '')}{activeTex ? ` · ${activeTex.width}×${activeTex.height}` : ''}
                       </span>
                     </div>
                   </div>
-                ) : <p className="text-sand/35">Sem textura vinculada.</p>}
+                ) : <p className="text-sand/35">{tr('Sem textura vinculada.')}</p>}
                 <div className="grid grid-cols-2 gap-1">
                   {fileInput('Vincular arquivo', '.ytd', false, (f) => void linkFile(f), `${btn()} w-full`)}
-                  <button type="button" className={`${btn()} w-full`} disabled={!tex?.png} onClick={() => setPiece(sel.id, (p) => ({ ...p, textures: p.textures.map((t, i) => (i === texIndex ? { ...t, png: undefined } : t)) }))} title="Volta para o .ytd original">Desvincular arquivo</button>
+                  <button type="button" className={`${btn()} w-full`} disabled={!tex?.png} onClick={() => setPiece(sel.id, (p) => ({ ...p, textures: p.textures.map((t, i) => (i === texIndex ? { ...t, png: undefined } : t)) }))} title={tr('Volta para o .ytd original')}>{tr('Desvincular arquivo')}</button>
                 </div>
-                <button type="button" className={`${btn('accent')} w-full`} disabled={!tex} onClick={() => { if (!pro) { window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' })); return } void editTexture() }}>Editar PSD (live-sync Ctrl+S){pro ? null : <span className="font-mono text-[10px] opacity-75">· PRO</span>}</button>
+                <button type="button" className={`${btn('accent')} w-full`} disabled={!tex} onClick={() => { if (!pro) { window.dispatchEvent(new CustomEvent('vellum:upgrade', { detail: 'recurso_pro' })); return } void editTexture() }}>{tr('Editar PSD (live-sync Ctrl+S)')}{pro ? null : <span className="font-mono text-[10px] opacity-75">{tr('· PRO')}</span>}</button>
 
-                <p className={`${head} mt-2`}>Exportar</p>
+                <p className={`${head} mt-2`}>{tr('Exportar')}</p>
                 <div className="flex flex-col gap-1">
-                  <button type="button" className={`${btn()} w-full`} disabled={!tex} onClick={() => void exportTexture()}>Textura<CostTag action="texture" /></button>
-                  <button type="button" className={`${btn()} w-full`} onClick={() => void exportUv()}>UV map<CostTag action="texture" /></button>
-                  <button type="button" className={`${btn()} w-full`} onClick={() => void exportObj()}>OBJ<CostTag action="cloth" /></button>
+                  <button type="button" className={`${btn()} w-full`} disabled={!tex} onClick={() => void exportTexture()}>{tr('Textura')}<CostTag action="texture" /></button>
+                  <button type="button" className={`${btn()} w-full`} onClick={() => void exportUv()}>{tr('UV map')}<CostTag action="texture" /></button>
+                  <button type="button" className={`${btn()} w-full`} onClick={() => void exportObj()}>{tr('OBJ')}<CostTag action="cloth" /></button>
                 </div>
               </>
-            ) : <p className="text-sand/35">Escolha uma peça do projeto.</p>}
+            ) : <p className="text-sand/35">{tr('Escolha uma peça do projeto.')}</p>}
           </div>
           <div className="flex flex-col gap-2 border-t border-sand/10 p-3">
             <label className="flex flex-col gap-1 text-sand/55">
-              Nome do Pack (Prefixo)
-              <input value={project.collection} onChange={(e) => update((p) => ({ ...p, collection: e.target.value }))} aria-invalid={!collectionOk}
+              {tr('Nome do Pack (Prefixo)')}<input value={project.collection} onChange={(e) => update((p) => ({ ...p, collection: e.target.value }))} aria-invalid={!collectionOk}
                 className={`h-7 vl-cut-sm border bg-ink-800 px-2 font-mono text-xs text-sand outline-none ${collectionOk ? 'border-sand/20 focus:border-sand' : 'border-wine-hover shadow-[inset_2px_0_0_#FFFFFF]'}`} />
-              <span className={`text-[10px] ${collectionOk ? 'text-sand/35' : 'text-sand'}`}>só letras minúsculas e números, começando por letra</span>
+              <span className={`text-[10px] ${collectionOk ? 'text-sand/35' : 'text-sand'}`}>{tr('só letras minúsculas e números, começando por letra')}</span>
             </label>
             <ShieldToggle />
             <button type="button" onClick={() => void exportAddon()} disabled={!project.pieces.length} className={`${btn('primary', 'lg')} w-full`}>
-              Exportar addon ZIP<CostTag action="cloth" />
+              {tr('Exportar addon ZIP')}<CostTag action="cloth" />
             </button>
-            <p className="text-center font-mono text-[10px] text-sand/35">fxmanifest · .meta · .ymt · stream/</p>
+            <p className="text-center font-mono text-[10px] text-sand/35">{tr('fxmanifest · .meta · .ymt · stream/')}</p>
           </div>
         </aside>
       </div>

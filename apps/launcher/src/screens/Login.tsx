@@ -2,6 +2,8 @@ import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } fr
 import { api } from '../api'
 import { errorMessage } from '../messages'
 import { StudioBackdrop, VellumLogo, Wordmark } from '../ui'
+import { tr } from '../i18n'
+import { LanguageSelect } from '../i18n/LanguageSelect'
 
 const KEY_FORMAT = /^VLM-?[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}$/i
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -26,14 +28,14 @@ function saveEmail(email: string | null) {
 
 const COPY: Record<Mode, { title: string; hint: string; action: string; busy: string }> = {
   register: {
-    title: 'Primeiro acesso',
-    hint: 'Pegue sua key grátis com /key no Discord do VELLUM e vincule ao seu e-mail.',
+    title: tr('Primeiro acesso'),
+    hint: tr('Pegue sua key grátis com /key no Discord do VELLUM e vincule ao seu e-mail.'),
     action: 'Registrar e entrar',
     busy: 'Vinculando…',
   },
   login: {
-    title: 'Entrar',
-    hint: 'Use o e-mail e a key que você já vinculou.',
+    title: tr('Entrar'),
+    hint: tr('Use o e-mail e a key que você já vinculou.'),
     action: 'Entrar',
     busy: 'Validando…',
   },
@@ -87,55 +89,55 @@ export function Login({ onDone, email: initialEmail = '' }: { onDone: () => void
   return (
     <div className="relative grid h-full place-items-center overflow-hidden bg-ink px-4">
       <StudioBackdrop />
+      <LanguageSelect className="absolute right-4 top-4 z-10" />
       <div className="vl-rise relative flex w-[min(420px,92%)] flex-col gap-6">
         <div className="flex flex-col items-center gap-5">
           <VellumLogo className="h-14 w-auto" />
-          <Wordmark size="lg" sub="FiveM 3D & Asset Suite" />
+          <Wordmark size="lg" sub={tr('FiveM 3D & Asset Suite')} />
         </div>
 
         <div key={shake} className={`vl-cut-lg flex flex-col gap-5 border border-line bg-ink-800 p-6 ${shake ? 'vl-shake' : ''}`}>
-          <div role="tablist" aria-label="Acesso" className="vl-cut-sm relative grid h-8 grid-cols-2 border border-line bg-ink-900 p-0.5">
+          <div role="tablist" aria-label={tr('Acesso')} className="vl-cut-sm relative grid h-8 grid-cols-2 border border-line bg-ink-900 p-0.5">
             <span aria-hidden="true" className={`vl-cut-sm absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] bg-sand transition-transform duration-200 ease-[cubic-bezier(0.2,0.7,0.2,1)] ${mode === 'login' ? 'translate-x-full' : ''}`} />
             {(['register', 'login'] as const).map((m) => (
               <button key={m} type="button" role="tab" aria-selected={mode === m} disabled={busy} onClick={() => switchMode(m)}
                 className={`relative z-10 text-xs font-medium transition-colors duration-200 ${mode === m ? 'text-ink' : 'text-mute hover:text-sand'}`}>
-                {m === 'register' ? 'Registrar' : 'Entrar'}
+                {m === 'register' ? tr('Registrar') : tr('Entrar')}
               </button>
             ))}
           </div>
 
           <div key={mode} className="vl-tab-in flex flex-col gap-1" style={{ ['--vl-dx' as string]: mode === 'login' ? '8px' : '-8px' }}>
-            <h1 className="text-sm font-semibold text-sand">{initialEmail ? 'Ativar key neste PC' : copy.title}</h1>
-            <p className="text-xs text-mute">{initialEmail ? 'Esta sessão não tem key ativa neste PC. Ative uma key para continuar.' : copy.hint}</p>
+            <h1 className="text-sm font-semibold text-sand">{initialEmail ? tr('Ativar key neste PC') : copy.title}</h1>
+            <p className="text-xs text-mute">{initialEmail ? tr('Esta sessão não tem key ativa neste PC. Ative uma key para continuar.') : copy.hint}</p>
           </div>
 
           <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
-            <Input label="E-mail" type="email" autoComplete="email" value={email} onChange={setEmail} placeholder="voce@email.com" maxLength={254}
+            <Input label={tr('E-mail')} type="email" autoComplete="email" value={email} onChange={setEmail} placeholder={tr('voce@email.com')} maxLength={254}
               invalid={email.length > 0 && !emailOk} disabled={busy} />
-            <Input label="Key" type={showKey ? 'text' : 'password'} value={key} onChange={(v) => setKey(formatKey(v))} placeholder="VLM-XXXX-XXXX-XXXX-XXXX" autoComplete="off" spellCheck={false} mono
+            <Input label={tr('Key')} type={showKey ? 'text' : 'password'} value={key} onChange={(v) => setKey(formatKey(v))} placeholder={tr('VLM-XXXX-XXXX-XXXX-XXXX')} autoComplete="off" spellCheck={false} mono
               invalid={key.length > 0 && !keyOk} disabled={busy}
-              action={<button type="button" onClick={() => setShowKey((v) => !v)} aria-pressed={showKey} className="vl-cut-sm h-9 shrink-0 border border-line bg-ink-900 px-2.5 text-[11px] text-mute transition-colors hover:border-mute hover:text-sand">{showKey ? 'Ocultar' : 'Mostrar'}</button>} />
+              action={<button type="button" onClick={() => setShowKey((v) => !v)} aria-pressed={showKey} className="vl-cut-sm h-9 shrink-0 border border-line bg-ink-900 px-2.5 text-[11px] text-mute transition-colors hover:border-mute hover:text-sand">{showKey ? tr('Ocultar') : tr('Mostrar')}</button>} />
 
             <div className="flex items-center justify-between gap-3">
               <label className="flex cursor-pointer items-center gap-2 text-xs text-mute hover:text-sand">
                 <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} disabled={busy} className="size-3.5 accent-sand" />
-                Lembrar sessão neste PC
-              </label>
-              <button type="button" onClick={() => setLost((v) => !v)} aria-expanded={lost} className="text-[11px] text-mute underline-offset-2 hover:text-sand hover:underline">Perdi minha key</button>
+                {tr('Lembrar sessão neste PC')}</label>
+              <button type="button" onClick={() => setLost((v) => !v)} aria-expanded={lost} className="text-[11px] text-mute underline-offset-2 hover:text-sand hover:underline">{tr('Perdi minha key')}</button>
             </div>
             {lost ? (
               <div className="vl-pop vl-cut-sm border border-line bg-ink-900 px-2.5 py-2 text-[11px] leading-snug text-mute">
-                <p>Por segurança a key não fica guardada em texto em lugar nenhum: nem o VELLUM consegue mostrá-la de novo.</p>
-                <p className="mt-1">Key grátis: o <span className="font-mono text-sand">/key</span> no Discord mostra quando você pegou (1 por conta). Key comprada ou perdida, fale com o suporte no Discord para o admin resetar.</p>
+                <p>{tr('Por segurança a key não fica guardada em texto em lugar nenhum: nem o VELLUM consegue mostrá-la de novo.')}</p>
+                <p className="mt-1">{tr('Key grátis: o')}{' '}<span className="font-mono text-sand">/key</span> {' '}{tr('no Discord mostra quando você pegou (1 por conta). Key comprada ou perdida, fale com o suporte no Discord para o admin resetar.')}</p>
               </div>
             ) : null}
 
             {mode === 'register' ? (
-              <p className="text-[11px] leading-snug text-mute">Na primeira entrada a key fica presa a este PC e a este e-mail. Uma key grátis por conta do Discord.</p>
+              <p className="text-[11px] leading-snug text-mute">{tr('Na primeira entrada a key fica presa a este PC e a este e-mail. Uma key grátis por conta do Discord.')}</p>
             ) : null}
 
             {error ? <p role="alert" className="vl-pop vl-cut-sm border border-mute bg-ink-800 px-2.5 py-1.5 text-xs text-sand">{error}</p> : null}
-            {ok ? <p role="status" className="vl-pop vl-cut-sm border border-sand/60 bg-ink-800 px-2.5 py-1.5 text-xs text-sand">✓ {mode === 'register' ? 'Key vinculada. Entrando…' : 'Tudo certo. Entrando…'}</p> : null}
+            {ok ? <p role="status" className="vl-pop vl-cut-sm border border-sand/60 bg-ink-800 px-2.5 py-1.5 text-xs text-sand">✓ {mode === 'register' ? tr('Key vinculada. Entrando…') : tr('Tudo certo. Entrando…')}</p> : null}
 
             <button type="submit" disabled={!valid || busy}
               className="vl-cut-sm relative h-9 w-full overflow-hidden border border-sand bg-sand text-xs font-medium text-ink transition-[background-color,opacity,transform] duration-150 hover:bg-sand/85 disabled:opacity-40">
@@ -145,7 +147,7 @@ export function Login({ onDone, email: initialEmail = '' }: { onDone: () => void
           </form>
         </div>
 
-        <p className="text-center text-[11px] text-mute">Sem key? Use <span className="font-mono text-sand">/key</span> no Discord do VELLUM.</p>
+        <p className="text-center text-[11px] text-mute">{tr('Sem key? Use')}{' '}<span className="font-mono text-sand">/key</span> {' '}{tr('no Discord do VELLUM.')}</p>
       </div>
     </div>
   )

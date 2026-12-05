@@ -14,6 +14,7 @@ import { FULL_ARMOR, buildPack, materialFor, needsPro } from './packer'
 import { windowIndex } from './armorScript'
 import { VehicleViewer, type CamView, type ViewMode } from './viewer'
 import { CostTag, isPro, ShieldToggle, useTokens } from '../../app/plan'
+import { tr } from '../../i18n'
 
 type Tab = 'structure' | 'remove' | 'armor' | 'export'
 // Otimizar fica fora até existir implementação real (sem botão morto).
@@ -25,9 +26,9 @@ const TABS: Array<[Tab, string]> = [['structure', 'Estrutura'], ['remove', 'Remo
  */
 const FULL = FULL_ARMOR
 const ARMOR: Array<[string, number, string]> = [
-  ['Original', 0, 'Vidro quebrável padrão (120)'], ['16 tiros', 16, 'Vidro forte nativo (122)'], ['32 tiros', 32, '123 + contador do script'],
-  ['64 tiros', 64, '123 + contador do script'], ['96 tiros', 96, '123 + contador do script'], ['128 tiros', 128, '123 + contador do script'],
-  ['Full blindado', FULL, 'À prova de bala (123)'],
+  ['Original', 0, tr('Vidro quebrável padrão (120)')], ['16 tiros', 16, tr('Vidro forte nativo (122)')], ['32 tiros', 32, tr('123 + contador do script')],
+  ['64 tiros', 64, tr('123 + contador do script')], ['96 tiros', 96, tr('123 + contador do script')], ['128 tiros', 128, tr('123 + contador do script')],
+  [tr('Full blindado'), FULL, tr('À prova de bala (123)')],
 ]
 const levelLabel = (level: number) => (level === 0 ? 'original' : level === FULL ? 'full' : `${level} tiros`)
 const MAT_NAME: Record<number, string> = { 120: 'fraco', 121: 'médio', 122: 'forte', 123: 'à prova de bala' }
@@ -247,7 +248,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   return (
     <div className="flex h-full min-w-0 flex-col">
       <header className="flex h-11 shrink-0 items-center gap-3 border-b border-sand/10 px-3">
-        <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-sand">Vehicle Editor</span>
+        <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-sand">{tr('Vehicle Editor')}</span>
         {vehicle ? <span className="min-w-0 truncate font-mono text-[11px] tabular-nums text-sand/55" title={vehicle.yft.name}>{vehicle.yft.name} · {parts.length} malhas</span> : null}
         <nav className="ml-auto flex h-full shrink-0" role="tablist">
           {TABS.map(([k, l]) => (
@@ -262,31 +263,31 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
 
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-[clamp(208px,14vw,288px)] shrink-0 flex-col border-r border-sand/10 bg-ink-900 text-xs">
-          <StepHeader n={1} right={<span className="font-mono text-[10px] tabular-nums text-sand/35">{parts.length}</span>}>Hierarquia / objeto</StepHeader>
+          <StepHeader n={1} right={<span className="font-mono text-[10px] tabular-nums text-sand/35">{parts.length}</span>}>{tr('Hierarquia / objeto')}</StepHeader>
           <div className="p-2">
             <label className="flex h-7 items-center gap-1.5 vl-cut-sm border border-sand/20 bg-ink-800 px-2 focus-within:border-sand">
               <Icon name="search" className="h-3.5 w-3.5 text-sand/35" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar peça ou osso…" aria-label="Buscar" className="min-w-0 flex-1 bg-transparent text-sand outline-none placeholder:text-sand/35" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('Buscar peça ou osso…')} aria-label={tr('Buscar')} className="min-w-0 flex-1 bg-transparent text-sand outline-none placeholder:text-sand/35" />
             </label>
           </div>
           <div className="grid grid-cols-2 gap-px border-y border-sand/10 bg-sand/10">
-            <div className="bg-ink-900 px-3 py-2"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Rodas detectadas</p><p className="font-mono text-sm tabular-nums text-sand">{wheels.length}</p></div>
-            <div className="bg-ink-900 px-3 py-2"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Vidros detectados</p><p className="font-mono text-sm tabular-nums text-sand">{glass.length}</p></div>
+            <div className="bg-ink-900 px-3 py-2"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Rodas detectadas')}</p><p className="font-mono text-sm tabular-nums text-sand">{wheels.length}</p></div>
+            <div className="bg-ink-900 px-3 py-2"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Vidros detectados')}</p><p className="font-mono text-sm tabular-nums text-sand">{glass.length}</p></div>
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto py-1" role="tree">
-            {!vehicle ? <li className="px-3 py-2 text-sand/35">Nenhum veículo aberto.</li> : null}
+            {!vehicle ? <li className="px-3 py-2 text-sand/35">{tr('Nenhum veículo aberto.')}</li> : null}
             {shown.map(([bone, list]) => (
               <li key={bone}>
                 <div className="group flex h-[30px] items-center gap-1.5 px-3 text-sand/75">
                   <button type="button" onDoubleClick={() => isolateNames(list)} onClick={() => viewer.current?.focusMany(list)} title={`${bone}: clique foca, duplo clique isola`}
                     className={`min-w-0 flex-1 truncate text-left font-mono ${WHEEL.test(bone) || GLASS.test(bone) ? 'text-sand' : ''}`}>{bone}</button>
                   <span className="font-mono text-[10px] tabular-nums text-sand/35">{list.length}</span>
-                  <button type="button" onClick={() => toggle(list)} title={list.every((n) => hidden.has(n)) ? 'Exibir' : 'Ocultar'} aria-label={`Ocultar ou exibir ${bone}`} className="shrink-0 text-sand/35 hover:text-sand"><Icon name="eye" className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => toggle(list)} title={list.every((n) => hidden.has(n)) ? tr('Exibir') : tr('Ocultar')} aria-label={`Ocultar ou exibir ${bone}`} className="shrink-0 text-sand/35 hover:text-sand"><Icon name="eye" className="h-3.5 w-3.5" /></button>
                 </div>
                 {list.map((n) => (
                   <button key={n} type="button" onClick={() => pickRef.current(n)} onDoubleClick={() => viewer.current?.focus(n)}
                     className={`flex h-[26px] w-full items-center gap-1.5 pl-6 pr-3 text-left font-mono text-[11px] ${selected === n ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FFFFFF]' : marked.has(n) ? 'text-sand' : hidden.has(n) ? 'text-sand/35 line-through' : 'text-sand/55 hover:text-sand'}`}>
-                    {marked.has(n) ? <span aria-label="marcada para remoção" className="size-1.5 shrink-0 bg-wine" /> : null}
+                    {marked.has(n) ? <span aria-label={tr('marcada para remoção')} className="size-1.5 shrink-0 bg-wine" /> : null}
                     <span className="min-w-0 flex-1 truncate" title={n}>{n.split('#')[1] ?? n}</span>
                     <span className="tabular-nums text-sand/35">{parts.find((p) => p.name === n)?.tris ?? 0}△</span>
                   </button>
@@ -296,31 +297,31 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
           </ul>
           {wheels.length ? (
             <div className="border-t border-sand/10">
-              <p className="flex h-7 items-center px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Rodas reais</p>
+              <p className="flex h-7 items-center px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Rodas reais')}</p>
               <div className="flex flex-wrap gap-1 px-3 pb-2">{wheels.map((w) => <span key={w} className="inline-flex h-4 items-center vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/75">{w}</span>)}</div>
             </div>
           ) : null}
         </aside>
 
-        <section className="flex min-w-[360px] flex-1 flex-col" aria-label="Preview 3D">
+        <section className="flex min-w-[360px] flex-1 flex-col" aria-label={tr('Preview 3D')}>
           <div className="flex h-9 shrink-0 items-center gap-2 overflow-hidden border-b border-sand/10 bg-ink-800 px-2 text-xs">
-            <div className={segGroup} role="group" aria-label="Modo">{MODES.map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)} className={segItem(mode === k)}>{l}</button>)}</div>
-            <div className={`${segGroup} max-[1440px]:hidden`} role="group" aria-label="Câmera">{CAMS.map(([k, l]) => <button key={k} type="button" onClick={() => viewer.current?.view(k)} className={segItem(false)}>{l}</button>)}</div>
+            <div className={segGroup} role="group" aria-label={tr('Modo')}>{MODES.map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)} className={segItem(mode === k)}>{l}</button>)}</div>
+            <div className={`${segGroup} max-[1440px]:hidden`} role="group" aria-label={tr('Câmera')}>{CAMS.map(([k, l]) => <button key={k} type="button" onClick={() => viewer.current?.view(k)} className={segItem(false)}>{l}</button>)}</div>
             {(['grid', 'bounds', 'pivots'] as const).map((k) => (
-              <button key={k} type="button" aria-pressed={helpers[k]} onClick={() => setHelpers((h) => ({ ...h, [k]: !h[k] }))} className={btn(helpers[k] ? 'active' : 'secondary')}>{k === 'grid' ? 'Grid' : k === 'bounds' ? 'Bounds' : 'Pivôs'}</button>
+              <button key={k} type="button" aria-pressed={helpers[k]} onClick={() => setHelpers((h) => ({ ...h, [k]: !h[k] }))} className={btn(helpers[k] ? 'active' : 'secondary')}>{k === 'grid' ? tr('Grid') : k === 'bounds' ? 'Bounds' : 'Pivôs'}</button>
             ))}
             <span className="min-w-0 flex-1" />
-            <button type="button" className={btn()} disabled={!selected} onClick={isolatePart} title="Mostra só a peça selecionada (todas as malhas do osso) e enquadra · I">Isolar peça</button>
-            <button type="button" className={btn()} disabled={!selected} onClick={() => selected && viewer.current?.focus(selected)} title="Enquadra a malha selecionada · F">Focar</button>
-            <button type="button" className={btn(isolated ? 'active' : 'secondary')} disabled={!hidden.size} onClick={showAll} title="Mostra todas as peças de novo · Esc">Mostrar tudo</button>
-            <button type="button" disabled={!vehicle} onClick={() => onOpen('livery')} className={btn('accent')}><Icon name="texture" className="h-3.5 w-3.5" />Abrir Texture Studio (Livery & UV)</button>
+            <button type="button" className={btn()} disabled={!selected} onClick={isolatePart} title={tr('Mostra só a peça selecionada (todas as malhas do osso) e enquadra · I')}>{tr('Isolar peça')}</button>
+            <button type="button" className={btn()} disabled={!selected} onClick={() => selected && viewer.current?.focus(selected)} title={tr('Enquadra a malha selecionada · F')}>{tr('Focar')}</button>
+            <button type="button" className={btn(isolated ? 'active' : 'secondary')} disabled={!hidden.size} onClick={showAll} title={tr('Mostra todas as peças de novo · Esc')}>{tr('Mostrar tudo')}</button>
+            <button type="button" disabled={!vehicle} onClick={() => onOpen('livery')} className={btn('accent')}><Icon name="texture" className="h-3.5 w-3.5" />{tr('Abrir Texture Studio (Livery & UV)')}</button>
           </div>
           <div className="relative min-h-0 flex-1">
             <div ref={host} className="absolute inset-0 bg-vp" />
             {!vehicle ? (
               <div className="absolute inset-0 grid place-items-center">
                 <div className="flex w-[min(420px,90%)] flex-col items-center gap-3 border border-dashed border-sand/20 bg-ink-900 p-6 text-center text-xs text-sand/55">
-                  <p className="text-sm font-semibold text-sand">Carregue um veículo</p>
+                  <p className="text-sm font-semibold text-sand">{tr('Carregue um veículo')}</p>
                   <p>.yft + .ytd (os .meta são opcionais), a pasta do resource ou o .zip do addon.</p>
                   {step ? (
                     <ol className="flex w-full flex-col gap-1 text-left font-mono text-[11px]">
@@ -332,12 +333,10 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                   ) : (
                     <div className="flex flex-wrap justify-center gap-2">
                       <label className={`${btn('primary', 'lg')} cursor-pointer`}>
-                        <Icon name="upload" className="h-3.5 w-3.5" />Arquivos ou .zip
-                        <input type="file" multiple accept=".yft,.ytd,.meta,.zip" className="hidden" onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
+                        <Icon name="upload" className="h-3.5 w-3.5" />{tr('Arquivos ou .zip')}<input type="file" multiple accept=".yft,.ytd,.meta,.zip" className="hidden" onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
                       </label>
-                      <label className={`${btn('secondary', 'lg')} cursor-pointer`} title="Pasta do resource (lê todas as subpastas: stream/, data/...)">
-                      <Icon name="folder" className="h-3.5 w-3.5" />Pasta
-                      <input type="file" multiple className="hidden" {...{ webkitdirectory: '', directory: '' }} onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
+                      <label className={`${btn('secondary', 'lg')} cursor-pointer`} title={tr('Pasta do resource (lê todas as subpastas: stream/, data/...)')}>
+                      <Icon name="folder" className="h-3.5 w-3.5" />{tr('Pasta')}<input type="file" multiple className="hidden" {...{ webkitdirectory: '', directory: '' }} onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
                     </label>
                     </div>
                   )}
@@ -351,12 +350,11 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
           <div className="flex flex-col gap-2 border-b border-sand/10 p-3">
             <div className="flex gap-1">
               <label className={`${btn('primary')} min-w-0 flex-1 cursor-pointer`}>
-                {vehicle ? 'Trocar veículo' : 'Carregar veículo'}
+                {vehicle ? tr('Trocar veículo') : tr('Carregar veículo')}
                 <input type="file" multiple accept=".yft,.ytd,.meta,.zip" className="hidden" onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
               </label>
-              <label className={`${btn()} cursor-pointer`} title="Pasta do resource (lê todas as subpastas: stream/, data/...)">
-                      <Icon name="folder" className="h-3.5 w-3.5" />Pasta
-                      <input type="file" multiple className="hidden" {...{ webkitdirectory: '', directory: '' }} onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
+              <label className={`${btn()} cursor-pointer`} title={tr('Pasta do resource (lê todas as subpastas: stream/, data/...)')}>
+                      <Icon name="folder" className="h-3.5 w-3.5" />{tr('Pasta')}<input type="file" multiple className="hidden" {...{ webkitdirectory: '', directory: '' }} onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
                     </label>
             </div>
             <div className="grid grid-cols-3 gap-px border border-sand/10 bg-sand/10">
@@ -366,77 +364,76 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
             </div>
             {vehicle && texReport ? (
               <div className="vl-cut border border-line bg-ink-800 px-2 py-1.5 text-[11px] leading-snug text-mute">
-                <p className="break-words"><span className="font-mono uppercase tracking-[0.12em] text-sand/70">Texturas · </span>{texReport}</p>
-                <button type="button" className="mt-1 text-[10px] text-sand/60 underline-offset-2 hover:text-sand hover:underline" onClick={() => setTexDetail((d) => !d)}>{texDetail ? 'ocultar diagnóstico' : 'ver diagnóstico'}</button>
+                <p className="break-words"><span className="font-mono uppercase tracking-[0.12em] text-sand/70">{tr('Texturas ·')}{' '}</span>{texReport}</p>
+                <button type="button" className="mt-1 text-[10px] text-sand/60 underline-offset-2 hover:text-sand hover:underline" onClick={() => setTexDetail((d) => !d)}>{texDetail ? tr('ocultar diagnóstico') : tr('ver diagnóstico')}</button>
                 {texDetail ? <ul className="mt-1 max-h-40 overflow-y-auto font-mono text-[10px] text-sand/60">{vehicle.texLog.map((l, i) => <li key={i} className="break-words">{l}</li>)}</ul> : null}
               </div>
             ) : null}
             <div className="grid grid-cols-2 gap-1">
-              <button type="button" className={btn()} disabled={at === 0} onClick={() => setAt((a) => Math.max(0, a - 1))}>Desfazer</button>
-              <button type="button" className={btn()} disabled={at >= history.length - 1} onClick={() => setAt((a) => Math.min(history.length - 1, a + 1))}>Refazer</button>
-              <button type="button" className={btn()} disabled={!vehicle} onClick={() => void saveProject()}>Salvar projeto</button>
-              <label className={`${btn()} cursor-pointer`} title="Abre um projeto salvo (.zip)">
-                Reabrir
-                <input type="file" accept=".zip" className="hidden" onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
+              <button type="button" className={btn()} disabled={at === 0} onClick={() => setAt((a) => Math.max(0, a - 1))}>{tr('Desfazer')}</button>
+              <button type="button" className={btn()} disabled={at >= history.length - 1} onClick={() => setAt((a) => Math.min(history.length - 1, a + 1))}>{tr('Refazer')}</button>
+              <button type="button" className={btn()} disabled={!vehicle} onClick={() => void saveProject()}>{tr('Salvar projeto')}</button>
+              <label className={`${btn()} cursor-pointer`} title={tr('Abre um projeto salvo (.zip)')}>
+                {tr('Reabrir')}<input type="file" accept=".zip" className="hidden" onChange={(e) => { void open(e.target.files); e.target.value = '' }} />
               </label>
             </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
           {tab === 'structure' ? (
             <>
-          <div className="flex h-7 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Peça selecionada</div>
+          <div className="flex h-7 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Peça selecionada')}</div>
           {selected ? (() => {
             const p = parts.find((x) => x.name === selected)
             return (
               <dl className="grid grid-cols-[minmax(72px,40%)_minmax(0,1fr)] gap-x-2 gap-y-1.5 p-3">
-                <dt className="text-sand/55">Malha</dt><dd className="truncate font-mono text-sand" title={selected}>{selected}</dd>
-                <dt className="text-sand/55">Osso</dt><dd className="truncate font-mono text-sand">{p?.bone || '—'}</dd>
-                <dt className="text-sand/55">Triângulos</dt><dd className="font-mono tabular-nums text-sand">{p?.tris ?? 0}</dd>
-                <dt className="text-sand/55">Texturas</dt><dd className="flex flex-wrap gap-1">{p?.textures.length ? p.textures.map((t) => <span key={t} className="inline-flex h-4 max-w-full items-center truncate vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/75" title={t}>{t}</span>) : <span className="text-sand/35">—</span>}</dd>
-                <dt className="text-sand/55">Tipo</dt><dd className="font-mono text-sand">{p && isGlassPart(p) ? 'vidro' : p && isWheelPart(p) ? 'roda' : 'carroceria/peça'}</dd>
+                <dt className="text-sand/55">{tr('Malha')}</dt><dd className="truncate font-mono text-sand" title={selected}>{selected}</dd>
+                <dt className="text-sand/55">{tr('Osso')}</dt><dd className="truncate font-mono text-sand">{p?.bone || '—'}</dd>
+                <dt className="text-sand/55">{tr('Triângulos')}</dt><dd className="font-mono tabular-nums text-sand">{p?.tris ?? 0}</dd>
+                <dt className="text-sand/55">{tr('Texturas')}</dt><dd className="flex flex-wrap gap-1">{p?.textures.length ? p.textures.map((t) => <span key={t} className="inline-flex h-4 max-w-full items-center truncate vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/75" title={t}>{t}</span>) : <span className="text-sand/35">—</span>}</dd>
+                <dt className="text-sand/55">{tr('Tipo')}</dt><dd className="font-mono text-sand">{p && isGlassPart(p) ? 'vidro' : p && isWheelPart(p) ? 'roda' : 'carroceria/peça'}</dd>
                 <dd className="col-span-2 grid grid-cols-2 gap-1 pt-1">
-                  <button type="button" className={btn()} onClick={() => toggle([selected])}>{hidden.has(selected) ? 'Exibir' : 'Ocultar'}</button>
-                  <button type="button" className={btn()} onClick={() => viewer.current?.focus(selected)} title="Focar (F)">Focar</button>
-                  <button type="button" className={btn()} onClick={isolate} title="Só esta malha">Isolar malha</button>
-                  <button type="button" className={btn()} onClick={isolatePart} title="Todas as malhas do osso (I)">Isolar peça</button>
-                  <button type="button" className={`${btn()} col-span-2`} disabled={!hidden.size} onClick={showAll} title="Esc">Mostrar tudo</button>
+                  <button type="button" className={btn()} onClick={() => toggle([selected])}>{hidden.has(selected) ? tr('Exibir') : tr('Ocultar')}</button>
+                  <button type="button" className={btn()} onClick={() => viewer.current?.focus(selected)} title={tr('Focar (F)')}>{tr('Focar')}</button>
+                  <button type="button" className={btn()} onClick={isolate} title={tr('Só esta malha')}>{tr('Isolar malha')}</button>
+                  <button type="button" className={btn()} onClick={isolatePart} title={tr('Todas as malhas do osso (I)')}>{tr('Isolar peça')}</button>
+                  <button type="button" className={`${btn()} col-span-2`} disabled={!hidden.size} onClick={showAll} title={tr('Esc')}>{tr('Mostrar tudo')}</button>
                 </dd>
               </dl>
             )
-          })() : <p className="p-3 text-sand/35">Clique numa peça no 3D ou na hierarquia.</p>}
+          })() : <p className="p-3 text-sand/35">{tr('Clique numa peça no 3D ou na hierarquia.')}</p>}
               {info ? (
                 <>
-                  <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">LODs do .yft</div>
-                  <ul className="p-3 font-mono text-[11px] tabular-nums text-sand/75">{info.lods.map((l) => <li key={`${l.drawable}${l.lod}`} className="flex justify-between"><span>{l.drawable ? `extra ${l.drawable} · ` : ''}{l.lod}</span><span>{l.models} modelos · {l.geometries} geometrias</span></li>)}</ul>
+                  <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('LODs do .yft')}</div>
+                  <ul className="p-3 font-mono text-[11px] tabular-nums text-sand/75">{info.lods.map((l) => <li key={`${l.drawable}${l.lod}`} className="flex justify-between"><span>{l.drawable ? `extra ${l.drawable} · ` : ''}{l.lod}</span><span>{l.models} {' '}{tr('modelos ·')}{' '}{l.geometries} geometrias</span></li>)}</ul>
                 </>
               ) : null}
             </>
           ) : null}
           {tab === 'remove' ? (
             <>
-              <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Remover peças / logos</div>
+              <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Remover peças / logos')}</div>
               <div className="flex flex-col gap-2 p-3">
-                <div className={segGroup} role="group" aria-label="O que marcar">
-                  <button type="button" aria-pressed={removeMode === 'logo'} onClick={() => setRemoveMode('logo')} className={segItem(removeMode === 'logo')}>Logo / Badge</button>
-                  <button type="button" aria-pressed={removeMode === 'part'} onClick={() => setRemoveMode('part')} className={segItem(removeMode === 'part')}>Peça inteira</button>
+                <div className={segGroup} role="group" aria-label={tr('O que marcar')}>
+                  <button type="button" aria-pressed={removeMode === 'logo'} onClick={() => setRemoveMode('logo')} className={segItem(removeMode === 'logo')}>{tr('Logo / Badge')}</button>
+                  <button type="button" aria-pressed={removeMode === 'part'} onClick={() => setRemoveMode('part')} className={segItem(removeMode === 'part')}>{tr('Peça inteira')}</button>
                 </div>
-                <p className="text-[11px] leading-snug text-sand/55">Clique no 3D ou na lista para marcar. Na exportação a geometria sai do High e as equivalentes (mesmo osso, shader e texturas, mesma posição) saem do Med, Low e VLow.</p>
-                <p className="font-mono text-[11px] tabular-nums text-sand">{marked.size} marcada(s)</p>
+                <p className="text-[11px] leading-snug text-sand/55">{tr('Clique no 3D ou na lista para marcar. Na exportação a geometria sai do High e as equivalentes (mesmo osso, shader e texturas, mesma posição) saem do Med, Low e VLow.')}</p>
+                <p className="font-mono text-[11px] tabular-nums text-sand">{marked.size} {' '}{tr('marcada(s)')}</p>
                 <ul className="flex max-h-48 flex-col overflow-y-auto">{[...marked].map((n) => <li key={n} className="flex h-6 items-center gap-1.5 font-mono text-[11px] text-sand/75"><span className="size-1.5 shrink-0 bg-wine" /><span className="min-w-0 flex-1 truncate" title={n}>{n}</span><button type="button" className="text-sand/35 hover:text-sand" onClick={() => setMarked((m) => { const x = new Set(m); x.delete(n); return x })} aria-label={`Desmarcar ${n}`}>×</button></li>)}</ul>
-                <button type="button" className={btn()} disabled={!marked.size} onClick={() => setMarked(new Set())}>Limpar marcações</button>
+                <button type="button" className={btn()} disabled={!marked.size} onClick={() => setMarked(new Set())}>{tr('Limpar marcações')}</button>
               </div>
             </>
           ) : null}
           {tab === 'armor' ? (
             <>
-              <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Armor editor · vidros</div>
+              <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Armor editor · vidros')}</div>
               <div className="flex flex-col gap-2 p-3">
-                {!info ? <p className="text-sand/35">Lendo a física do .yft…</p> : null}
+                {!info ? <p className="text-sand/35">{tr('Lendo a física do .yft…')}</p> : null}
                 <div className="grid grid-cols-2 gap-1.5">
-                  <button type="button" className={`${btn()} col-span-2 h-7 shrink-0 whitespace-nowrap px-2.5 text-xs`} disabled={!glassRows.length} onClick={autoGlass} title="Seleciona os vidros (window_*, windscreen*) pela física do .yft">Detectar + selecionar</button>
-                  <button type="button" className={`${btn()} h-7 whitespace-nowrap px-2.5 text-xs`} disabled={!glassSel.size} onClick={() => setGlassSel(new Set())} title="Limpa a seleção de vidros">Desmarcar</button>
-                  <button type="button" className={`${btn()} h-7 whitespace-nowrap px-2.5 text-xs`} disabled={!glassSel.size} onClick={() => setHiddenSet(new Set(parts.filter((p) => !glassRows.some((g) => glassSel.has(g.child) && g.bone === p.bone)).map((p) => p.name)))} title="Esconde tudo menos os vidros selecionados">Isolar</button>
-                  <button type="button" aria-pressed={manualGlass} className={`${btn(manualGlass ? 'active' : 'secondary')} col-span-2 h-7 whitespace-nowrap px-2.5 text-xs`} disabled={!glassRows.length} onClick={() => setManualGlass((m) => !m)} title="Clique num vidro no viewport para marcar/desmarcar">Seleção manual{manualGlass ? ' · ativa' : ''}</button>
+                  <button type="button" className={`${btn()} col-span-2 h-7 shrink-0 whitespace-nowrap px-2.5 text-xs`} disabled={!glassRows.length} onClick={autoGlass} title={tr('Seleciona os vidros (window_*, windscreen*) pela física do .yft')}>{tr('Detectar + selecionar')}</button>
+                  <button type="button" className={`${btn()} h-7 whitespace-nowrap px-2.5 text-xs`} disabled={!glassSel.size} onClick={() => setGlassSel(new Set())} title={tr('Limpa a seleção de vidros')}>{tr('Desmarcar')}</button>
+                  <button type="button" className={`${btn()} h-7 whitespace-nowrap px-2.5 text-xs`} disabled={!glassSel.size} onClick={() => setHiddenSet(new Set(parts.filter((p) => !glassRows.some((g) => glassSel.has(g.child) && g.bone === p.bone)).map((p) => p.name)))} title={tr('Esconde tudo menos os vidros selecionados')}>{tr('Isolar')}</button>
+                  <button type="button" aria-pressed={manualGlass} className={`${btn(manualGlass ? 'active' : 'secondary')} col-span-2 h-7 whitespace-nowrap px-2.5 text-xs`} disabled={!glassRows.length} onClick={() => setManualGlass((m) => !m)} title={tr('Clique num vidro no viewport para marcar/desmarcar')}>{tr('Seleção manual')}{manualGlass ? tr(' · ativa') : ''}</button>
                 </div>
                 <ul className="flex max-h-56 flex-col overflow-y-auto border border-sand/10">
                   {glassRows.map((g) => (
@@ -448,43 +445,43 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                       </label>
                     </li>
                   ))}
-                  {info && !glassRows.length ? <li className="px-2 py-2 text-sand/35">Sem colisões editáveis neste .yft.</li> : null}
+                  {info && !glassRows.length ? <li className="px-2 py-2 text-sand/35">{tr('Sem colisões editáveis neste .yft.')}</li> : null}
                 </ul>
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">1 · Escolha o nível</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('1 · Escolha o nível')}</p>
                 <div className="grid grid-cols-2 gap-1">
                   {ARMOR.map(([l, level, hint]) => (
-                    <button key={level} type="button" aria-pressed={pendingLevel === level} className={`${btn(pendingLevel === level ? 'active' : level === FULL ? 'accent' : 'secondary')} ${level === FULL ? 'col-span-2' : ''}`} onClick={() => setPendingLevel(level)} title={hint}>{l}{level >= 32 && !pro ? <span className="font-mono text-[10px] opacity-75">PRO</span> : null}</button>
+                    <button key={level} type="button" aria-pressed={pendingLevel === level} className={`${btn(pendingLevel === level ? 'active' : level === FULL ? 'accent' : 'secondary')} ${level === FULL ? 'col-span-2' : ''}`} onClick={() => setPendingLevel(level)} title={hint}>{l}{level >= 32 && !pro ? <span className="font-mono text-[10px] opacity-75">{tr('PRO')}</span> : null}</button>
                   ))}
                 </div>
                 <div className="grid h-7 grid-cols-[minmax(72px,38%)_1fr_44px] items-center gap-2">
-                  <span className="text-sand/55">Ajuste fino</span>
-                  <input type="range" min={1} max={128} step={1} value={fine} onChange={(e) => { setFine(Number(e.target.value)); setPendingLevel(Number(e.target.value)) }} className="vl-range" style={{ '--p': `${((fine - 1) / 127) * 100}%` } as unknown as CSSProperties} aria-label="Tiros" />
+                  <span className="text-sand/55">{tr('Ajuste fino')}</span>
+                  <input type="range" min={1} max={128} step={1} value={fine} onChange={(e) => { setFine(Number(e.target.value)); setPendingLevel(Number(e.target.value)) }} className="vl-range" style={{ '--p': `${((fine - 1) / 127) * 100}%` } as unknown as CSSProperties} aria-label={tr('Tiros')} />
                   <span className="text-right font-mono tabular-nums text-sand">{fine}</span>
                 </div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">2 · Aplique nos vidros selecionados</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('2 · Aplique nos vidros selecionados')}</p>
                 <button type="button" className={`${btn('primary')} w-full`} disabled={pendingLevel === null || !glassSel.size} onClick={applyArmor}>
-                  {pendingLevel === null ? 'Escolha um nível' : !glassSel.size ? 'Selecione os vidros' : `Aplicar ${levelLabel(pendingLevel)} em ${glassSel.size} vidro(s)`}
-                  {pendingLevel !== null && materialFor(pendingLevel) === 123 && !pro ? <span className="font-mono text-[10px] opacity-75">PRO</span> : null}
+                  {pendingLevel === null ? tr('Escolha um nível') : !glassSel.size ? tr('Selecione os vidros') : `Aplicar ${levelLabel(pendingLevel)} em ${glassSel.size} vidro(s)`}
+                  {pendingLevel !== null && materialFor(pendingLevel) === 123 && !pro ? <span className="font-mono text-[10px] opacity-75">{tr('PRO')}</span> : null}
                 </button>
                 <div className="flex flex-col gap-0.5 border border-sand/10 p-2 font-mono text-[11px] tabular-nums">
-                  <span className="text-sand/55">Aplicado (vai no export):</span>
-                  {armor.size ? [...armor].map(([child, level]) => <span key={child} className="text-sand">{glassRows.find((g) => g.child === child)?.bone ?? `filho ${child}`} → {levelLabel(level)}</span>) : <span className="text-sand/35">nenhuma blindagem</span>}
+                  <span className="text-sand/55">{tr('Aplicado (vai no export):')}</span>
+                  {armor.size ? [...armor].map(([child, level]) => <span key={child} className="text-sand">{glassRows.find((g) => g.child === child)?.bone ?? `filho ${child}`} → {levelLabel(level)}</span>) : <span className="text-sand/35">{tr('nenhuma blindagem')}</span>}
                 </div>
-                {finiteWithoutCounter.length ? <p className="border-l-2 border-wine bg-wine/[0.18] px-2 py-1.5 text-[11px] text-sand/75">Sem índice de vidro no jogo para {finiteWithoutCounter.length} vidro(s): ficam à prova de bala (123), sem contar tiros.</p> : null}
-                <p className="text-[11px] leading-snug text-sand/35">Original = 120, 16 tiros = 122 (vidro forte nativo), Full = 123. Os outros níveis gravam 123 e o pacote leva client/server vellum_armor.lua que conta os tiros por vidro e estilhaça no número escolhido. Atual: {[...new Set(glassRows.flatMap((g) => g.materials))].map((m) => `${m}${MAT_NAME[m] ? ` (${MAT_NAME[m]})` : ''}`).join(', ') || '—'}.</p>
+                {finiteWithoutCounter.length ? <p className="border-l-2 border-wine bg-wine/[0.18] px-2 py-1.5 text-[11px] text-sand/75">{tr('Sem índice de vidro no jogo para')}{' '}{finiteWithoutCounter.length} {' '}{tr('vidro(s): ficam à prova de bala (123), sem contar tiros.')}</p> : null}
+                <p className="text-[11px] leading-snug text-sand/35">{tr('Original = 120, 16 tiros = 122 (vidro forte nativo), Full = 123. Os outros níveis gravam 123 e o pacote leva client/server vellum_armor.lua que conta os tiros por vidro e estilhaça no número escolhido. Atual:')}{' '}{[...new Set(glassRows.flatMap((g) => g.materials))].map((m) => `${m}${MAT_NAME[m] ? ` (${MAT_NAME[m]})` : ''}`).join(', ') || '—'}.</p>
               </div>
             </>
           ) : null}
           {tab === 'export' ? (
             <>
-              <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Build vehicle</div>
+              <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Build vehicle')}</div>
               <ul className="flex flex-col gap-1 p-3 text-[11px]">
                 {([
                   ['Modelo', !!vehicle, vehicle?.yft.name ?? ''],
                   ['Rodas', wheels.length > 0, `${wheels.length} detectada(s)`],
                   ['Vidros', glass.length > 0, `${glass.length} detectado(s)`],
-                  ['Armor config', finiteWithoutCounter.length === 0, armor.size ? `${armor.size} vidro(s): ${[...new Set([...armor.values()].map(levelLabel))].join(', ')}` : 'sem mudança'],
-                  ['Peças com osso', noBone === 0, noBone ? `${noBone} malha(s) sem osso` : `${parts.length} malha(s)`],
+                  ['Armor config', finiteWithoutCounter.length === 0, armor.size ? `${armor.size} vidro(s): ${[...new Set([...armor.values()].map(levelLabel))].join(', ')}` : tr('sem mudança')],
+                  [tr('Peças com osso'), noBone === 0, noBone ? `${noBone} malha(s) sem osso` : `${parts.length} malha(s)`],
                   ['Handling', !!vehicleStore.handling(), vehicleStore.handling()?.fromPack ? 'handling.meta do pacote' : 'handling.meta novo (aba Handling)'],
                   ['Materiais/texturas', (vehicle?.view.length ?? 0) > 0, `${vehicle?.view.length ?? 0} textura(s)`],
                   ['Remoções', true, marked.size ? `${marked.size} malha(s)` : 'nenhuma'],
@@ -494,13 +491,13 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                 ))}
               </ul>
               {vehicle?.hi ? <p className="mx-3 border-l-2 border-wine bg-wine/[0.18] px-2 py-1.5 text-[11px] text-sand/75">{pro ? `${vehicle.hi.name} recebe as mesmas remoções e vidros (casados por osso, shader e posição).` : `FREE: ${vehicle.hi.name} vai sem edição (a peça removida pode voltar de perto). Editar o _hi.yft é PRO.`}</p> : null}
-              <div className="flex flex-col gap-2 p-3"><ShieldToggle /><button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={!vehicle || exporting} onClick={() => void exportVehicle()}>{exporting ? 'Gravando…' : 'Exportar pacote FiveM (.zip)'}<CostTag action={vehicle && needsPro(vehicle, vehicleStore.edits()) && (pro || [...armor.values()].some((l) => materialFor(l) === 123)) ? 'vehicle_pro' : 'vehicle'} /></button></div>
+              <div className="flex flex-col gap-2 p-3"><ShieldToggle /><button type="button" className={`${btn('primary', 'lg')} w-full`} disabled={!vehicle || exporting} onClick={() => void exportVehicle()}>{exporting ? tr('Gravando…') : tr('Exportar pacote FiveM (.zip)')}<CostTag action={vehicle && needsPro(vehicle, vehicleStore.edits()) && (pro || [...armor.values()].some((l) => materialFor(l) === 123)) ? 'vehicle_pro' : 'vehicle'} /></button></div>
             </>
           ) : null}
           </div>
           {vehicle?.metas.length ? (
             <>
-              <div className="flex h-7 items-center border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Metas</div>
+              <div className="flex h-7 items-center border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Metas')}</div>
               <ul className="p-3">{vehicle.metas.map((m) => <li key={m.name} className="truncate font-mono text-[11px] text-sand/75" title={m.name}>{m.name}</li>)}</ul>
             </>
           ) : null}

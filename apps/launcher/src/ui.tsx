@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { btn } from './app/buttons'
+import { tr } from './i18n'
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`vl-cut relative border border-line bg-ink-800 p-3.5 ${className}`}>{children}</section>
@@ -89,7 +90,7 @@ export function Wordmark({ size = 'sm', sub }: { size?: 'sm' | 'lg'; sub?: strin
   return (
     <span className="inline-flex min-w-0 items-center">
       <span className="flex min-w-0 flex-col justify-center">
-        <span className={`whitespace-nowrap font-medium uppercase text-sand ${big ? 'font-mono text-[30px] leading-none tracking-[0.62em]' : 'text-[12px] leading-none tracking-[0.4em]'}`}>Vellum</span>
+        <span className={`whitespace-nowrap font-medium uppercase text-sand ${big ? 'font-mono text-[30px] leading-none tracking-[0.62em]' : 'text-[12px] leading-none tracking-[0.4em]'}`}>{tr('Vellum')}</span>
         {sub ? <span className={`truncate font-mono uppercase text-sand/55 ${big ? 'mt-2 text-[10px] tracking-[0.32em]' : 'mt-1 text-[8.5px] tracking-[0.22em]'}`}>{sub}</span> : null}
       </span>
     </span>

@@ -2,6 +2,7 @@
 // ocultar e vincular o anexo a um osso da arma.
 import { useState } from 'react'
 import { GTA_BONES, type Attachment } from './types'
+import { tr } from '../i18n'
 
 export function Outliner({ model, bones, parts, animated, attachments, selectedPart, selectedAttach, hidden, onSelectPart, onSelectAttach, onRename, onBone, onToggleHidden }: {
   model: string | null
@@ -31,8 +32,8 @@ export function Outliner({ model, bones, parts, animated, attachments, selectedP
   )
 
   return (
-    <div role="tree" aria-label="Outliner" className="flex flex-col border-b border-sand/10">
-      <p className="flex h-7 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Outliner</p>
+    <div role="tree" aria-label={tr('Outliner')} className="flex flex-col border-b border-sand/10">
+      <p className="flex h-7 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Outliner')}</p>
       <p className="flex h-[30px] items-center gap-1.5 px-3 font-mono text-xs text-sand">
         <span aria-hidden="true" className="size-1.5 shrink-0 bg-wine" /><span className="truncate" title={model ?? undefined}>{model ?? 'nenhuma arma aberta'}</span>
       </p>
@@ -50,27 +51,27 @@ export function Outliner({ model, bones, parts, animated, attachments, selectedP
       {open.attach && attachments.map((a) => (
         <div key={a.id} className={`${row} group pl-7 ${selectedAttach === a.id ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FFFFFF]' : 'text-sand/75 hover:bg-sand/5'}`}>
           {renaming === a.id ? (
-            <input autoFocus defaultValue={a.name} aria-label="Novo nome"
+            <input autoFocus defaultValue={a.name} aria-label={tr('Novo nome')}
               onBlur={(e) => { onRename(a.id, e.target.value.trim() || a.name); setRenaming(null) }}
               onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setRenaming(null) }}
               className="h-5 min-w-0 flex-1 border border-wine bg-black px-1 text-[11px] text-sand outline-none" />
           ) : (
-            <button type="button" onClick={() => onSelectAttach(selectedAttach === a.id ? null : a.id)} onDoubleClick={() => setRenaming(a.id)} title="Clique seleciona · duplo clique renomeia"
+            <button type="button" onClick={() => onSelectAttach(selectedAttach === a.id ? null : a.id)} onDoubleClick={() => setRenaming(a.id)} title={tr('Clique seleciona · duplo clique renomeia')}
               className={`min-w-0 flex-1 truncate text-left ${hidden.has(a.id) ? 'line-through opacity-50' : ''}`}>
               {a.name}
             </button>
           )}
-          <select value={a.bone} onChange={(e) => onBone(a.id, e.target.value)} aria-label={`Osso de ${a.name}`} title="Vincular ao osso"
+          <select value={a.bone} onChange={(e) => onBone(a.id, e.target.value)} aria-label={`Osso de ${a.name}`} title={tr('Vincular ao osso')}
             className="h-5 w-20 vl-cut-sm border border-sand/20 bg-ink-800 text-[10px] text-sand/75">
             {GTA_BONES.map((b) => <option key={b} value={b}>{b}</option>)}
           </select>
-          <button type="button" onClick={() => onToggleHidden(a.id)} aria-pressed={!hidden.has(a.id)} title={hidden.has(a.id) ? 'Mostrar' : 'Ocultar'}
+          <button type="button" onClick={() => onToggleHidden(a.id)} aria-pressed={!hidden.has(a.id)} title={hidden.has(a.id) ? tr('Mostrar') : tr('Ocultar')}
             className="w-12 text-right text-[10px] text-sand/35 hover:text-sand">
             {hidden.has(a.id) ? 'mostrar' : 'ocultar'}
           </button>
         </div>
       ))}
-      {open.attach && attachments.length === 0 ? <p className="pl-7 text-[11px] text-sand/35">Adicione na aba Anexos.</p> : null}
+      {open.attach && attachments.length === 0 ? <p className="pl-7 text-[11px] text-sand/35">{tr('Adicione na aba Anexos.')}</p> : null}
     </div>
   )
 }

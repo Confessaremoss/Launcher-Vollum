@@ -5,6 +5,7 @@ import { GtaSetup } from './screens/GtaSetup'
 import { getGtaPath, gtaSetupSkipped } from './app/environment'
 import { Login } from './screens/Login'
 import { Splash } from './Splash'
+import { tr } from './i18n'
 
 type Stage = 'loading' | 'login' | 'app'
 
@@ -47,7 +48,7 @@ export function App() {
 
   const banner = build?.testMode ? (
     <div className="bg-wine px-3 py-0.5 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-sand">
-      MODO DE TESTE · servidores locais ({build.siteUrl})
+      {tr('MODO DE TESTE · servidores locais (')}{build.siteUrl})
     </div>
   ) : null
 

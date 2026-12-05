@@ -17,6 +17,7 @@ import { diffuseIndex, texturePng, ytdTextures, type TexInfo } from '../clothing
 import { Gallery } from '../catalog/Gallery'
 import { CharacterPreview, type Worn } from '../catalog/CharacterPreview'
 import { resetBodyCache } from '../clothing/body'
+import { tr } from '../../i18n'
 
 type Progress = { step: string; done: number; total: number; found: number }
 type Loaded = { item: CatalogEntry; ydd: Uint8Array; ytd?: Uint8Array; tex: number }
@@ -39,11 +40,11 @@ export function AssetExplorerModule() {
 
   const scan = useCallback(async () => {
     const gta = getGtaPath()
-    if (!gta) return setMsg('Configure a pasta do GTA V na barra de status do Início.')
+    if (!gta) return setMsg(tr('Configure a pasta do GTA V na barra de status do Início.'))
     setRunning(true)
     setErrors([])
     setMsg(null)
-    setProgress({ step: 'Lendo as chaves do executável do GTA V', done: 0, total: 1, found: 0 })
+    setProgress({ step: tr('Lendo as chaves do executável do GTA V'), done: 0, total: 1, found: 0 })
     const stop = await listen<Progress>('scan-progress', (e) => setProgress(e.payload)).catch(() => () => {})
     try {
       await api.explorer.loadKeys(gta)
@@ -145,14 +146,14 @@ export function AssetExplorerModule() {
   return (
     <div className="flex h-full min-w-0 flex-col">
       <header className="flex h-11 shrink-0 items-center gap-3 border-b border-sand/10 px-3">
-        <span className="whitespace-nowrap text-[13px] font-semibold text-sand">VELLUM Explorer</span>
-        <span className="hidden truncate font-mono text-[11px] text-sand/35 md:inline">roupas nativas do GTA V</span>
+        <span className="whitespace-nowrap text-[13px] font-semibold text-sand">{tr('VELLUM Explorer')}</span>
+        <span className="hidden truncate font-mono text-[11px] text-sand/35 md:inline">{tr('roupas nativas do GTA V')}</span>
       </header>
       {progress ? (
         <div role="status" className="border-b border-sand/10 px-3 py-2 text-xs text-sand">
           <div className="flex items-center gap-3">
-            <span className="min-w-0 flex-1 truncate">Indexando {progress.step} ({Math.min(progress.done + 1, progress.total)}/{progress.total})</span>
-            <span className="shrink-0 font-mono text-sand/55">{progress.found.toLocaleString('pt-BR')} arquivos de roupa</span>
+            <span className="min-w-0 flex-1 truncate">{tr('Indexando')}{' '}{progress.step} ({Math.min(progress.done + 1, progress.total)}/{progress.total})</span>
+            <span className="shrink-0 font-mono text-sand/55">{progress.found.toLocaleString('pt-BR')} {' '}{tr('arquivos de roupa')}</span>
           </div>
           <div className="mt-1.5 h-px w-full bg-sand/10"><div className="h-px bg-wine transition-[width]" style={{ width: `${pct}%` }} /></div>
         </div>
@@ -160,24 +161,24 @@ export function AssetExplorerModule() {
       {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
       {errors.length ? (
         <details className="border-b border-sand/10 px-3 py-1.5 text-xs text-sand">
-          <summary className="cursor-pointer">{errors.length} archive(s) com erro</summary>
+          <summary className="cursor-pointer">{errors.length} {' '}{tr('archive(s) com erro')}</summary>
           <ul className="mt-1 max-h-32 overflow-y-auto font-mono text-[10px] text-sand/55">{errors.map((e) => <li key={e} className="break-all">{e}</li>)}</ul>
         </details>
       ) : null}
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-[clamp(316px,23vw,440px)] shrink-0 flex-col border-r border-sand/10 bg-ink-900">
-          <StepHeader n={1} right={<span className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">Galeria</span>}>Escolher peça</StepHeader>
+          <StepHeader n={1} right={<span className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/35">{tr('Galeria')}</span>}>{tr('Escolher peça')}</StepHeader>
           <Gallery version={version} activeKeys={new Set(worn.map((w) => w.item.ydd.path))} onPick={(i, ctrl) => void pick(i, ctrl)}
             footer={(
               <div className="flex flex-col gap-1.5 border-t border-sand/10 p-2">
                 <p className="flex h-6 items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">
-                  <span className="shrink-0">Personagem</span><span className="truncate normal-case tracking-normal text-sand/35"><kbd className="mr-1 inline-flex h-4 items-center vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/75">Ctrl</kbd>+ clique para combinar peças</span>
+                  <span className="shrink-0">{tr('Personagem')}</span><span className="truncate normal-case tracking-normal text-sand/35"><kbd className="mr-1 inline-flex h-4 items-center vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/75">{tr('Ctrl')}</kbd>{tr('+ clique para combinar peças')}</span>
                 </p>
                 {worn.length ? (
                   <ul className="flex flex-wrap gap-1">
                     {worn.map((w) => (
                       <li key={w.item.ydd.path}>
-                        <button type="button" onClick={() => setWorn((x) => x.filter((y) => y !== w))} title="Tirar do personagem"
+                        <button type="button" onClick={() => setWorn((x) => x.filter((y) => y !== w))} title={tr('Tirar do personagem')}
                           className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-800 px-1.5 text-[11px] text-sand/75 hover:border-sand/[0.38] hover:text-sand">
                           {SLOT_LABEL[w.item.slot as Slot]} <span className="font-mono tabular-nums">#{pad3(w.item.drawable)}</span> <span aria-hidden="true" className="text-sand/35">×</span>
                         </button>
@@ -185,8 +186,8 @@ export function AssetExplorerModule() {
                     ))}
                   </ul>
                 ) : null}
-                <button type="button" onClick={() => void scan()} disabled={running} className={`${btn('accent')} w-full`}>Biblioteca original do GTA V</button>
-                <button type="button" onClick={() => void importDump()} disabled={running} className={`${btn()} w-full`}>Importar pasta de roupas</button>
+                <button type="button" onClick={() => void scan()} disabled={running} className={`${btn('accent')} w-full`}>{tr('Biblioteca original do GTA V')}</button>
+                <button type="button" onClick={() => void importDump()} disabled={running} className={`${btn()} w-full`}>{tr('Importar pasta de roupas')}</button>
               </div>
             )} />
         </aside>
@@ -194,21 +195,21 @@ export function AssetExplorerModule() {
         <CharacterPreview gender={gender} worn={wornForViewer} setMsg={setMsg} onPieceRoot={(r) => { root.current = r }} />
 
         <aside className="flex w-[clamp(260px,19vw,340px)] shrink-0 flex-col border-l border-sand/10 bg-ink-900 text-xs max-[1240px]:w-[260px]">
-          <StepHeader n={3}>Peça</StepHeader>
+          <StepHeader n={3}>{tr('Peça')}</StepHeader>
           {current ? (
             <>
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                 <div className="flex flex-col gap-2 p-3">
                   <p className="truncate font-mono text-sm font-semibold text-sand" title={current.item.ydd.name}>{current.item.ydd.name.replace(/\.ydd$/i, '')}</p>
                   <dl className="grid grid-cols-[minmax(72px,40%)_minmax(0,1fr)] gap-x-2 gap-y-1.5">
-                    <dt className="text-sand/55">Código</dt><dd className="truncate font-mono tabular-nums text-sand">#{pad3(current.item.drawable)}</dd>
-                    <dt className="text-sand/55">Categoria</dt><dd className="truncate text-sand">{SLOT_LABEL[current.item.slot as Slot]} [{current.item.slot}]</dd>
-                    <dt className="text-sand/55">Gênero</dt><dd className="truncate text-sand">{current.item.gender === 'mp_m_freemode_01' ? 'Masculino' : 'Feminino'}</dd>
-                    <dt className="text-sand/55">Pack</dt><dd className="truncate font-mono text-sand" title={current.item.pack}>{current.item.pack === current.item.gender ? 'base' : current.item.pack}</dd>
+                    <dt className="text-sand/55">{tr('Código')}</dt><dd className="truncate font-mono tabular-nums text-sand">#{pad3(current.item.drawable)}</dd>
+                    <dt className="text-sand/55">{tr('Categoria')}</dt><dd className="truncate text-sand">{SLOT_LABEL[current.item.slot as Slot]} [{current.item.slot}]</dd>
+                    <dt className="text-sand/55">{tr('Gênero')}</dt><dd className="truncate text-sand">{current.item.gender === 'mp_m_freemode_01' ? tr('Masculino') : tr('Feminino')}</dd>
+                    <dt className="text-sand/55">{tr('Pack')}</dt><dd className="truncate font-mono text-sand" title={current.item.pack}>{current.item.pack === current.item.gender ? 'base' : current.item.pack}</dd>
                   </dl>
                 </div>
                 <div className="flex h-7 shrink-0 items-center justify-between border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">
-                  <span>Variações (.ytd)</span><span className="tabular-nums">{current.item.ytds.length}</span>
+                  <span>{tr('Variações (.ytd)')}</span><span className="tabular-nums">{current.item.ytds.length}</span>
                 </div>
                 <div className="flex flex-col gap-2 p-3">
                   {current.item.ytds.length ? (
@@ -220,27 +221,27 @@ export function AssetExplorerModule() {
                         </button>
                       ))}
                     </div>
-                  ) : <p className="text-sand/35">Sem .ytd para esta peça.</p>}
+                  ) : <p className="text-sand/35">{tr('Sem .ytd para esta peça.')}</p>}
                   {texList[diffuseIndex(texList)] ? (
                     <div className="flex min-w-0 items-center gap-2 vl-cut-sm border border-sand/10 bg-ink-800 p-2">
                       <span aria-hidden="true" className="h-7 w-7 shrink-0 border border-sand/10 bg-vp" />
                       <div className="flex min-w-0 flex-col">
-                        <span className="text-[10px] text-sand/55">Textura ativa · {String.fromCharCode(65 + current.tex)}</span>
+                        <span className="text-[10px] text-sand/55">{tr('Textura ativa ·')}{' '}{String.fromCharCode(65 + current.tex)}</span>
                         <span className="truncate font-mono text-[11px] tabular-nums text-sand" title={`${texList[diffuseIndex(texList)]!.name} · ${texList[diffuseIndex(texList)]!.width}×${texList[diffuseIndex(texList)]!.height} · ${texList[diffuseIndex(texList)]!.format}`}>{texList[diffuseIndex(texList)]!.name} · {texList[diffuseIndex(texList)]!.width}×{texList[diffuseIndex(texList)]!.height}</span>
                       </div>
                     </div>
                   ) : null}
                 </div>
-                <div className="flex h-7 shrink-0 items-center border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Próximo passo</div>
+                <div className="flex h-7 shrink-0 items-center border-y border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Próximo passo')}</div>
                 <div className="p-3">
-                  <button type="button" onClick={() => void sendToStudio()} className={`${btn()} w-full`}>Enviar ao Cloth Studio</button>
+                  <button type="button" onClick={() => void sendToStudio()} className={`${btn()} w-full`}>{tr('Enviar ao Cloth Studio')}</button>
                 </div>
               </div>
               <div className="shrink-0 border-t border-sand/10 p-3">
-                <button type="button" onClick={() => void exportPiece()} className={`${btn('primary', 'lg')} w-full`}><Icon name="download" className="h-3.5 w-3.5" />Exportar (.ydd/.ytd, .obj, UV)</button>
+                <button type="button" onClick={() => void exportPiece()} className={`${btn('primary', 'lg')} w-full`}><Icon name="download" className="h-3.5 w-3.5" />{tr('Exportar (.ydd/.ytd, .obj, UV)')}</button>
               </div>
             </>
-          ) : <p className="p-3 text-sand/35">Clique numa roupa da galeria.</p>}
+          ) : <p className="p-3 text-sand/35">{tr('Clique numa roupa da galeria.')}</p>}
         </aside>
       </div>
     </div>

@@ -11,6 +11,7 @@ import { MiniViewer } from '../../core/viewport/MiniViewer'
 import type { Gender, Slot } from '../clothing/names'
 import { ARMS_LABEL, SLOT_ANCHOR, autoArms, coveredBody, fullArmsGlb, hasGameLegs, loadBody, loadLegFrame, type Arms } from '../clothing/body'
 import { diffuse, modelGlb } from '../clothing/texture'
+import { tr } from '../../i18n'
 
 export type Worn = { id: string; slot: Slot; ydd: Uint8Array; ytd?: Uint8Array; png?: Uint8Array }
 
@@ -165,22 +166,20 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
   }
 
   return (
-    <section className="flex min-w-[360px] flex-1 flex-col" aria-label="Preview 3D">
+    <section className="flex min-w-[360px] flex-1 flex-col" aria-label={tr('Preview 3D')}>
       {/* Barra do viewport: sem rolagem horizontal. Grupos fixos à esquerda; luz, cores e braços no
           popover Estúdio; Print à direita. Até 1440px o rótulo do passo some. */}
       <div className="flex h-9 shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap border-b border-sand/10 bg-ink-800 px-2 text-xs text-sand/55">
         <span className="hidden shrink-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55 min-[1441px]:inline-flex">
-          <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center vl-cut-sm bg-wine font-mono text-[10px] font-medium text-sand">2</span>Ver no personagem
-        </span>
-        <div className={segGroup} role="group" aria-label="Modo">
-          <button type="button" aria-pressed={onBody} onClick={() => setOnBody(true)} className={segItem(onBody)}>No Personagem</button>
-          <button type="button" aria-pressed={!onBody} onClick={() => setOnBody(false)} className={segItem(!onBody)}>Peça Isolada</button>
+          <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center vl-cut-sm bg-wine font-mono text-[10px] font-medium text-sand">2</span>{tr('Ver no personagem')}</span>
+        <div className={segGroup} role="group" aria-label={tr('Modo')}>
+          <button type="button" aria-pressed={onBody} onClick={() => setOnBody(true)} className={segItem(onBody)}>{tr('No Personagem')}</button>
+          <button type="button" aria-pressed={!onBody} onClick={() => setOnBody(false)} className={segItem(!onBody)}>{tr('Peça Isolada')}</button>
         </div>
-        <button type="button" role="switch" aria-checked={spin} onClick={() => setSpin((s) => !s)} title="Girar (Espaço)" className="inline-flex h-7 shrink-0 items-center gap-1.5 px-1 text-xs text-sand/75 hover:text-sand">
+        <button type="button" role="switch" aria-checked={spin} onClick={() => setSpin((s) => !s)} title={tr('Girar (Espaço)')} className="inline-flex h-7 shrink-0 items-center gap-1.5 px-1 text-xs text-sand/75 hover:text-sand">
           <span aria-hidden="true" className={`relative h-3 w-6 vl-cut-sm border ${spin ? 'border-wine bg-wine' : 'border-sand/20 bg-ink-900'}`}><span className={`absolute top-[1px] h-2 w-2 bg-sand transition-[left] duration-150 ${spin ? 'left-[13px]' : 'left-[1px]'}`} /></span>
-          Girar
-        </button>
-        <div className={segGroup} role="group" aria-label="Câmera">
+          {tr('Girar')}</button>
+        <div className={segGroup} role="group" aria-label={tr('Câmera')}>
           {([['front', 'Frente'], ['back', 'Costas'], ['side', 'Lado']] as const).map(([k, l]) => (
             <button key={k} type="button" onClick={() => view(k)} className={segItem(false)}>{l}</button>
           ))}
@@ -188,51 +187,46 @@ export function CharacterPreview({ gender, worn, setMsg, onPieceRoot, onFace, to
         {toolbarExtra}
         <span className="min-w-0 flex-1" />
         <details className="relative shrink-0">
-          <summary title="Estúdio: iluminação, cores e braços" aria-label="Estúdio" className={`${btn('secondary', 'icon')} cursor-pointer list-none`}>
+          <summary title={tr('Estúdio: iluminação, cores e braços')} aria-label={tr('Estúdio')} className={`${btn('secondary', 'icon')} cursor-pointer list-none`}>
             <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.5}><path d="M2 4h12M2 8h12M2 12h12" /><path d="M5 2.5v3M10 6.5v3M7 10.5v3" /></svg>
           </summary>
           <div className="absolute right-0 top-8 z-30 flex w-64 flex-col gap-2 border border-sand/10 bg-ink-900 p-3 text-xs text-sand/75">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Estúdio</p>
-            <label className="grid grid-cols-[72px_1fr] items-center gap-2">Iluminação
-              <input type="range" min={0.3} max={2.5} step={0.05} value={light} onChange={(e) => setLight(Number(e.target.value))} aria-label="Iluminação" className="vl-range" style={{ '--p': `${((light - 0.3) / 2.2) * 100}%` } as unknown as CSSProperties} />
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{tr('Estúdio')}</p>
+            <label className="grid grid-cols-[72px_1fr] items-center gap-2">{tr('Iluminação')}<input type="range" min={0.3} max={2.5} step={0.05} value={light} onChange={(e) => setLight(Number(e.target.value))} aria-label={tr('Iluminação')} className="vl-range" style={{ '--p': `${((light - 0.3) / 2.2) * 100}%` } as unknown as CSSProperties} />
             </label>
-            <label className="grid grid-cols-[72px_1fr] items-center gap-2" title="Cor do personagem (cabeça, tronco, braços, mãos, pernas e pés)">Cor
-              <input type="color" value={mannequin} onChange={(e) => setMannequin(e.target.value)} className="h-6 w-8 cursor-pointer vl-cut-sm border border-sand/20 bg-ink-800" />
+            <label className="grid grid-cols-[72px_1fr] items-center gap-2" title={tr('Cor do personagem (cabeça, tronco, braços, mãos, pernas e pés)')}>{tr('Cor')}<input type="color" value={mannequin} onChange={(e) => setMannequin(e.target.value)} className="h-6 w-8 cursor-pointer vl-cut-sm border border-sand/20 bg-ink-800" />
             </label>
-            <label className="grid grid-cols-[72px_1fr] items-center gap-2" title="Cor de fundo">Fundo
-              <input type="color" value={bg} onChange={(e) => setBg(e.target.value)} className="h-6 w-8 cursor-pointer vl-cut-sm border border-sand/20 bg-ink-800" />
+            <label className="grid grid-cols-[72px_1fr] items-center gap-2" title={tr('Cor de fundo')}>{tr('Fundo')}<input type="color" value={bg} onChange={(e) => setBg(e.target.value)} className="h-6 w-8 cursor-pointer vl-cut-sm border border-sand/20 bg-ink-800" />
             </label>
-            <div className="grid grid-cols-[72px_1fr] items-center gap-2">Manequim
-              <span className="flex min-w-0 items-center gap-1">
-                <label className={`${btn()} min-w-0 flex-1 cursor-pointer`} title="Seu corpo .obj ou .glb (fica só neste PC)">
-                  <span className="truncate">{custom ? custom.name : 'Carregar .obj/.glb'}</span>
+            <div className="grid grid-cols-[72px_1fr] items-center gap-2">{tr('Manequim')}<span className="flex min-w-0 items-center gap-1">
+                <label className={`${btn()} min-w-0 flex-1 cursor-pointer`} title={tr('Seu corpo .obj ou .glb (fica só neste PC)')}>
+                  <span className="truncate">{custom ? custom.name : tr('Carregar .obj/.glb')}</span>
                   <input type="file" accept=".obj,.glb" className="hidden" onChange={(e) => { void pickMannequin(e.target.files?.[0]); e.target.value = '' }} />
                 </label>
-                {custom && custom.name !== 'mannequin_male.obj' ? <button type="button" className={btn('secondary', 'icon')} title="Voltar ao manequim padrão" aria-label="Voltar ao manequim padrão" onClick={() => void clearMannequin(gender).then(() => getMannequin(gender)).then(() => setGenderTick((t) => t + 1))}>×</button> : null}
+                {custom && custom.name !== 'mannequin_male.obj' ? <button type="button" className={btn('secondary', 'icon')} title={tr('Voltar ao manequim padrão')} aria-label={tr('Voltar ao manequim padrão')} onClick={() => void clearMannequin(gender).then(() => getMannequin(gender)).then(() => setGenderTick((t) => t + 1))}>×</button> : null}
               </span>
             </div>
-            <label className="grid grid-cols-[72px_1fr] items-center gap-2" title="Torso/braços (uppr) do personagem">Braços
-              <select value={arms} onChange={(e) => setArms(e.target.value as Arms)} disabled={!onBody} className="h-7 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-xs text-sand disabled:opacity-40">
+            <label className="grid grid-cols-[72px_1fr] items-center gap-2" title={tr('Torso/braços (uppr) do personagem')}>{tr('Braços')}<select value={arms} onChange={(e) => setArms(e.target.value as Arms)} disabled={!onBody} className="h-7 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-xs text-sand disabled:opacity-40">
                 {(Object.keys(ARMS_LABEL) as Arms[]).map((a) => <option key={a} value={a}>{a === 'auto' && armsUsed ? `Auto (${ARMS_LABEL[armsUsed]})` : ARMS_LABEL[a]}</option>)}
               </select>
             </label>
           </div>
         </details>
-        <button type="button" disabled={!ready} onClick={() => void print()} title="Print PNG (sem fundo)" aria-label="Print PNG" className={btn('secondary', 'icon')}>
+        <button type="button" disabled={!ready} onClick={() => void print()} title={tr('Print PNG (sem fundo)')} aria-label={tr('Print PNG')} className={btn('secondary', 'icon')}>
           <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.5}><path d="M2 5h3l1-2h4l1 2h3v8H2z" /><circle cx="8" cy="9" r="2.5" /></svg>
         </button>
       </div>
       <div className="relative flex min-h-0 flex-1">
         <div ref={host} className="relative min-w-0 flex-1 bg-vp" />
-        {!worn.length ? <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-sand/35">Clique numa peça para vestir · Ctrl + clique para combinar</p> : null}
-        {loading ? <span className="absolute right-3 top-3 vl-cut-sm border border-sand/20 bg-ink-800/80 px-2 py-1 text-[11px] text-sand/75">carregando…</span> : null}
+        {!worn.length ? <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-sand/35">{tr('Clique numa peça para vestir · Ctrl + clique para combinar')}</p> : null}
+        {loading ? <span className="absolute right-3 top-3 vl-cut-sm border border-sand/20 bg-ink-800/80 px-2 py-1 text-[11px] text-sand/75">{tr('carregando…')}</span> : null}
         {noBody && onBody && worn.length ? (
-          <p className="absolute left-3 top-3 max-w-sm vl-cut-sm border border-sand/20 bg-ink-800/85 px-3 py-2 text-[11px] text-sand/75">Manequim provisório. Carregue a Biblioteca original do GTA V para usar o corpo real.</p>
+          <p className="absolute left-3 top-3 max-w-sm vl-cut-sm border border-sand/20 bg-ink-800/85 px-3 py-2 text-[11px] text-sand/75">{tr('Manequim provisório. Carregue a Biblioteca original do GTA V para usar o corpo real.')}</p>
         ) : null}
-        {texError && worn.length ? <p className="absolute bottom-3 left-3 max-w-md border border-wine-hover bg-ink-900 px-3 py-1.5 text-[11px] text-sand shadow-[inset_2px_0_0_#FFFFFF]">Textura não aplicada: {texError}</p> : null}
+        {texError && worn.length ? <p className="absolute bottom-3 left-3 max-w-md border border-wine-hover bg-ink-900 px-3 py-1.5 text-[11px] text-sand shadow-[inset_2px_0_0_#FFFFFF]">{tr('Textura não aplicada:')}{' '}{texError}</p> : null}
         {overlay}
       </div>
-      <p className="truncate border-t border-sand/10 px-3 py-1 text-[10px] text-sand/35">Arrastar gira · scroll zoom · botão do meio move · Shift + meio sobe/desce</p>
+      <p className="truncate border-t border-sand/10 px-3 py-1 text-[10px] text-sand/35">{tr('Arrastar gira · scroll zoom · botão do meio move · Shift + meio sobe/desce')}</p>
     </section>
   )
 }

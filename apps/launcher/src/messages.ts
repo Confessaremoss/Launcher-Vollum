@@ -1,3 +1,4 @@
+import { tr } from './i18n/index.ts'
 /** Mensagens para os códigos de erro da API do Launcher e do núcleo Rust. */
 export const MESSAGES: Record<string, string> = {
   codigo_invalido: 'O pedido de conexão venceu ou não vale mais. Tente de novo.',
@@ -76,10 +77,11 @@ export function isLauncherError(e: unknown): e is LauncherError {
 export class UserError extends Error {}
 
 export function errorMessage(e: unknown): string {
-  if (e instanceof UserError && e.message) return e.message
+  // tr(): textos fixos saem no idioma escolhido; mensagens montadas com valores ficam no texto-fonte.
+  if (e instanceof UserError && e.message) return tr(e.message)
   if (isLauncherError(e) && MESSAGES[e.code]) {
     const detail = (e as { detail?: unknown }).detail
-    return typeof detail === 'string' && detail ? `${MESSAGES[e.code]} (${detail})` : MESSAGES[e.code]!
+    return typeof detail === 'string' && detail ? `${tr(MESSAGES[e.code]!)} (${detail})` : tr(MESSAGES[e.code]!)
   }
-  return MESSAGES.erro_desconhecido!
+  return tr(MESSAGES.erro_desconhecido!)
 }
