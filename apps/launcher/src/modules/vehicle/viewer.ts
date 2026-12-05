@@ -6,6 +6,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { diffuseOf, wrapUvTriangles } from './textureSources'
 
 export type ViewMode = 'solid' | 'texture' | 'wire' | 'xray'
+/** Slot especial do Texture Studio: todas as malhas. */
+export const ALL = '*'
 export type CamView = 'front' | 'back' | 'left' | 'right' | 'top' | 'reset'
 
 /** Textura difusa de uma malha: a primeira que não é normal/specular. */
@@ -284,6 +286,8 @@ export class VehicleViewer {
 
   /** Malhas que usam o slot (como difusa ou em qualquer parâmetro do shader). */
   private usesSlot(mesh: THREE.Mesh, slot: string): boolean {
+    // '*' = todas as malhas (UV do carro inteiro, mesmo sem textura no shader).
+    if (slot === ALL) return true
     const s = slot.toLowerCase()
     return String(mesh.userData.slot ?? '') === s || mesh.userData.livery === s || ((mesh.userData.textures as string[] | undefined) ?? []).includes(s)
   }

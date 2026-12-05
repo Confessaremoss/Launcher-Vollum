@@ -145,7 +145,8 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   /** Projeto = arquivos originais + o que está oculto, num .zip (Reabrir lê de volta). */
   const saveProject = async () => {
     if (!vehicle) return
-    const files = [vehicle.yft, ...(vehicle.ytd ? [vehicle.ytd] : []), ...vehicle.metas].map((f) => ({ path: `${vehicle.name}/${f.name}`, data: f.data }))
+    // Todos os arquivos do carro (antes: sem _hi.yft, +hi.ytd e os outros .ytd, que sumiam ao reabrir).
+    const files = [vehicle.yft, ...(vehicle.hi ? [vehicle.hi] : []), ...(vehicle.ytd ? [vehicle.ytd] : []), ...vehicle.extras, ...vehicle.metas].map((f) => ({ path: `${vehicle.name}/${f.name}`, data: f.data }))
     files.push({ path: `${vehicle.name}/vellum-vehicle.json`, data: new TextEncoder().encode(JSON.stringify({ version: 1, hidden: [...hidden] }, null, 2)) })
     try { setMsg(`Projeto salvo em ${await api.saveExport(`${vehicle.name}_vellum.zip`, zip(files), 'project')}`) } catch (e) { setMsg(errorMessage(e)) }
   }

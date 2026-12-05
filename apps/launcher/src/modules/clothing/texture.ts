@@ -1,5 +1,6 @@
 // Modelos e texturas das roupas: primeiro pelo sidecar (CodeWalker), senão pelo leitor Rust antigo.
 import { api } from '../../api'
+import { errorMessage } from '../../messages'
 
 export type TexInfo = { name: string; width: number; height: number; format: string; levels: number; png: string | null; pngAlpha?: string | null; dds: string | null; error?: string | null }
 
@@ -11,6 +12,20 @@ export async function modelGlb(model: Uint8Array, ytd?: Uint8Array, ext: 'ydd' |
     return { glb: toBuffer(await api.cw.model(model, ext)), yUp: true }
   } catch (e) {
     try { return { glb: toBuffer(await api.ydrToGlb(model, ytd)), yUp: false } } catch { throw e }
+  }
+}
+
+/**
+ * Igual a ytdTextures, mas devolve o motivo quando não sai nada (sidecar e leitor nativo falharam),
+ * para a tela explicar em vez de ficar vazia (ex.: .ytd criptografado pelo CFX Escrow).
+ */
+export async function ytdTexturesDetailed(ytd: Uint8Array): Promise<{ list: TexInfo[]; error: string | null }> {
+  try {
+    return { list: await api.cw.textures(ytd), error: null }
+  } catch (e) {
+    const info = await api.explorer.ytdInfo(ytd).catch(() => [])
+    if (info.length) return { list: info.map((t) => ({ ...t, png: null, dds: null })), error: null }
+    return { list: [], error: errorMessage(e) }
   }
 }
 

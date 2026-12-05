@@ -9,8 +9,8 @@ import { errorMessage } from '../../messages'
 import { StepHeader } from '../../ui'
 import { editedYtd } from './packer'
 import { vehicleStore, viewTexturePng } from './store'
-import { VehicleViewer } from './viewer'
-import { diffuseOf } from './textureSources'
+import { ALL, VehicleViewer } from './viewer'
+import { buildSlots, type Slot } from './textureSources'
 import { CostTag, ShieldToggle } from '../../app/plan'
 
 type Show = 'both' | 'tex' | 'uv'
@@ -58,9 +58,10 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
 
   // Todas as texturas do 3D (+hi, .ytd, outros .ytd, embutidas); só as do .ytd do carro são regravadas no export.
   const textures = vehicle?.view ?? []
+  // Lista = texturas dos dicionários + nomes que os shaders pedem (mesmo sem imagem): o UV sempre aparece.
+  const slots = useMemo<Slot[]>(() => vehicle ? buildSlots(vehicle.parts, vehicle.view) : [], [vehicle])
+  const allUv = useMemo(() => (vehicle?.parts ?? []).length, [vehicle])
   const editable = useMemo(() => new Set((vehicle?.ytd ? vehicle.textures : []).map((t) => t.name.toLowerCase())), [vehicle])
-  // Slots que alguma malha usa como difusa ou livery.
-  const used = useMemo(() => new Set((vehicle?.parts ?? []).flatMap((p) => [diffuseOf(p), p.samplers?.DiffuseSampler2?.toLowerCase() ?? null]).filter(Boolean) as string[]), [vehicle])
 
   useEffect(() => {
     if (!host.current) return
@@ -89,7 +90,11 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
       if (!off) setThumbs((old) => { for (const u of old.values()) URL.revokeObjectURL(u); return urls })
       if (slot) { setChans(v.uvChannels(slot)); setUv(v.uvTriangles(slot, channel)) }
     })()
-    if (!slot && vehicle.view.length) setSlot((vehicle.view.find((t) => LIVERY.test(t.name)) ?? vehicle.view.find((t) => used.has(t.name.toLowerCase())) ?? vehicle.view[0]!).name)
+    // Carro novo: o slot antigo não existe mais. Escolhe livery > textura em uso com imagem > todas as malhas.
+    const list = buildSlots(vehicle.parts, vehicle.view)
+    if (!slot || (slot !== ALL && !list.some((x) => x.name.toLowerCase() === slot.toLowerCase()))) {
+      setSlot((list.find((x) => x.tex && LIVERY.test(x.name)) ?? list.find((x) => x.tex && x.meshes > 0) ?? null)?.name ?? ALL)
+    }
     return () => { off = true }
   }, [vehicle]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -104,18 +109,20 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     console.info(`[VELLUM][uv] ${slot}: ${c.meshes} malha(s), canais ${[c.uv0 ? 'UV0' : '', c.uv1 ? 'UV1' : ''].filter(Boolean).join('+') || 'nenhum'}, ${tris.length / 6} triângulos (${ch === 'auto' ? 'auto' : `UV${ch}`})`)
   }, [slot, vehicle, channel])
 
-  const current = textures.find((t) => t.name === slot)
+  const currentSlot = slots.find((x) => x.name === slot) ?? null
+  const current = currentSlot?.tex ?? undefined
+  // Canvas: com textura usa o tamanho dela; sem imagem (ou "todas as malhas"), 1024x1024 só com o UV.
   const replacedPng = slot ? replaced.get(slot.toLowerCase()) : undefined
 
   // Canvas: textura (com xadrez por baixo) + wireframe UV.
   useEffect(() => {
     const c = canvas.current
-    if (!c || !current) return
+    if (!c || !slot) return
     let off = false
     void (async () => {
-      const png = replacedPng ?? (vehicle ? await viewTexturePng(vehicle, current) : null)
-      const w = current.width || 1024
-      const h = current.height || 1024
+      const png = replacedPng ?? (vehicle && current ? await viewTexturePng(vehicle, current) : null)
+      const w = current?.width || 1024
+      const h = current?.height || 1024
       c.width = w
       c.height = h
       const g = c.getContext('2d')!
@@ -129,7 +136,7 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
       if (show !== 'tex') drawUv(g, uv, w, h, show === 'uv' ? '#FFFFFF' : 'rgba(255,255,255,0.85)', Math.max(1, w / 1024))
     })()
     return () => { off = true }
-  }, [current, uv, show, replacedPng])
+  }, [slot, current, uv, show, replacedPng])
 
   const put = async (file: File | undefined) => {
     if (!file || !slot) return
@@ -152,21 +159,30 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(false) }
   }
 
+  /** Por que não há UV para o slot: sem malha que use, ou malhas sem coordenada UV no canal. */
+  const uvEmptyReason = () => {
+    if (!slot) return 'Escolha uma textura à esquerda.'
+    if (!chans.meshes) return slot === ALL ? 'O modelo não tem malhas legíveis.' : `Nenhuma malha do .yft usa ${slot} como difusa ou livery.`
+    if (!chans.uv0 && !chans.uv1) return `As ${chans.meshes} malha(s) que usam ${slot === ALL ? 'o carro' : slot} não têm coordenadas UV no arquivo (TexCoord0/1 ausentes ou em formato não suportado).`
+    if (channel === 1 && !chans.uv1) return 'Estas malhas não têm UV1 (livery). Use Auto ou UV0.'
+    return 'Nenhum triângulo UV neste canal.'
+  }
+
   /** Template UV transparente na resolução escolhida (ou na da textura), para editar no Photoshop. */
   const downloadUv = async () => {
     if (!(await canExport('texture'))) return
-    if (!slot || !current) return
-    if (!uv.length) { setMsg(`Nenhuma malha usa ${slot} com coordenadas UV: não há mapa para exportar.`); return }
+    if (!slot) return
+    if (!uv.length) { setMsg(uvEmptyReason()); return }
     // Na resolução da textura, mantém a proporção dela (texturas 2048x1024 existem).
-    const w = res === 'tex' ? current.width || 2048 : res
-    const h = res === 'tex' ? current.height || 2048 : res
+    const w = res === 'tex' ? current?.width || 2048 : res
+    const h = res === 'tex' ? current?.height || 2048 : res
     const c = document.createElement('canvas')
     c.width = w
     c.height = h
     drawUv(c.getContext('2d')!, uv, w, h, '#000000', Math.max(1, Math.round(Math.max(w, h) / 1024)))
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'))
     if (!blob) { setMsg('O navegador não gerou o PNG do UV map.'); return }
-    try { setMsg(`UV map ${w}×${h} salvo em ${await api.saveExport(`${slot}_uv_${w}x${h}.png`, new Uint8Array(await blob.arrayBuffer()), 'texture')}`) } catch (e) { setMsg(errorMessage(e)) }
+    try { setMsg(`UV map ${w}×${h} salvo em ${await api.saveExport(`${slot === ALL ? vehicle?.name ?? 'veiculo' : slot}_uv_${w}x${h}.png`, new Uint8Array(await blob.arrayBuffer()), 'texture')}`) } catch (e) { setMsg(errorMessage(e)) }
   }
 
   /** .ytd com só as texturas trocadas regravadas (BCn com mipmaps); as outras ficam com os bytes originais. */
@@ -204,24 +220,45 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
       {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-[clamp(208px,14vw,288px)] shrink-0 flex-col border-r border-sand/10 bg-ink-900 text-xs">
-          <StepHeader n={1} right={<span className="font-mono text-[10px] tabular-nums text-sand/35">{textures.length}</span>}>Texturas do carro</StepHeader>
+          <StepHeader n={1} right={<span className="font-mono text-[10px] tabular-nums text-sand/35">{textures.length}/{slots.length}</span>}>Texturas do carro</StepHeader>
           <ul className="min-h-0 flex-1 overflow-y-auto py-1">
-            {textures.length === 0 ? <li className="px-3 py-2 text-sand/35">Nenhuma textura encontrada.</li> : null}
-            {textures.map((t) => (
-              <li key={t.name}>
-                <button type="button" onClick={() => setSlot(t.name)}
-                  className={`flex min-h-[44px] w-full items-center gap-2 px-3 py-1.5 text-left ${slot === t.name ? 'bg-wine/[0.18] shadow-[inset_2px_0_0_#FFFFFF]' : 'hover:bg-sand/5'}`}>
-                  <span className="relative h-8 w-8 shrink-0 overflow-hidden border border-sand/10 bg-vp">
-                    {thumbs.get(t.name) ? <img src={thumbs.get(t.name)} alt="" className="h-full w-full object-cover" /> : null}
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className={`truncate font-mono text-[11px] ${LIVERY.test(t.name) ? 'text-sand' : 'text-sand/75'}`} title={t.name}>{t.name}</span>
-                    <span className="truncate font-mono text-[10px] tabular-nums text-sand/35" title={t.source}>{t.width}×{t.height} · {t.format}{used.has(t.name.toLowerCase()) ? ' · em uso' : ''}{editable.has(t.name.toLowerCase()) ? '' : ` · ${t.source}`}</span>
-                  </span>
-                  {LIVERY.test(t.name) ? <span className="inline-flex h-4 shrink-0 items-center vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand">LIVERY</span> : null}
-                </button>
+            {/* Sempre disponível: UV do carro inteiro, mesmo sem nenhuma textura legível. */}
+            <li>
+              <button type="button" onClick={() => setSlot(ALL)}
+                className={`flex min-h-[36px] w-full items-center gap-2 px-3 py-1.5 text-left ${slot === ALL ? 'bg-wine/[0.18] shadow-[inset_2px_0_0_#FFFFFF]' : 'hover:bg-sand/5'}`}>
+                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-sand">Todas as malhas (UV)</span>
+                <span className="font-mono text-[10px] tabular-nums text-sand/35">{allUv}</span>
+              </button>
+            </li>
+            {textures.length === 0 ? (
+              <li className="mx-3 my-2 border border-sand/10 bg-ink-800 px-2 py-1.5 text-[11px] leading-snug text-sand/55">
+                <p className="text-sand/75">Nenhuma imagem de textura foi lida.</p>
+                {(vehicle.texLog ?? []).slice(0, 6).map((l, i) => <p key={i} className="mt-1 break-words font-mono text-[10px]">{l}</p>)}
+                <p className="mt-1">O UV continua disponível acima e em cada nome que o shader pede.</p>
               </li>
-            ))}
+            ) : null}
+            {slots.map((x) => {
+              const t = x.tex
+              return (
+                <li key={x.name}>
+                  <button type="button" onClick={() => setSlot(x.name)}
+                    className={`flex min-h-[44px] w-full items-center gap-2 px-3 py-1.5 text-left ${slot === x.name ? 'bg-wine/[0.18] shadow-[inset_2px_0_0_#FFFFFF]' : 'hover:bg-sand/5'}`}>
+                    <span className="relative h-8 w-8 shrink-0 overflow-hidden border border-sand/10 bg-vp">
+                      {thumbs.get(x.name) ? <img src={thumbs.get(x.name)} alt="" className="h-full w-full object-cover" /> : t ? null : <span aria-hidden="true" className="absolute inset-0 grid place-items-center font-mono text-[10px] text-sand/35">—</span>}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className={`truncate font-mono text-[11px] ${LIVERY.test(x.name) ? 'text-sand' : t ? 'text-sand/75' : 'text-sand/45'}`} title={x.name}>{x.name}</span>
+                      {t ? (
+                        <span className="truncate font-mono text-[10px] tabular-nums text-sand/35" title={t.source}>{t.width}×{t.height} · {t.format}{x.meshes ? ` · ${x.meshes} malha(s)` : ''}{editable.has(x.name.toLowerCase()) ? '' : ` · ${t.source}`}{t.error ? ` · ${t.error}` : ''}</span>
+                      ) : (
+                        <span className="truncate font-mono text-[10px] tabular-nums text-sand/35" title={x.reason ?? ''}>sem imagem · {x.meshes} malha(s) · {x.reason}</span>
+                      )}
+                    </span>
+                    {LIVERY.test(x.name) ? <span className="inline-flex h-4 shrink-0 items-center vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand">LIVERY</span> : null}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         </aside>
 
@@ -244,10 +281,11 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
             <span className="font-mono text-[11px] tabular-nums text-sand/55">{chans.meshes} malha(s) · {[chans.uv0 ? 'UV0' : '', chans.uv1 ? 'UV1' : ''].filter(Boolean).join('+') || 'sem UV'} · {uv.length / 6} triângulos</span>
           </div>
           <div className="min-h-0 flex-1 overflow-auto bg-vp p-4">
-            {current ? (
-              <canvas ref={canvas} className="mx-auto block border border-sand/10" style={{ width: `${Math.round(Math.min(current.width || 1024, 1024) * zoom)}px`, imageRendering: zoom > 2 ? 'pixelated' : 'auto' }} />
+            {slot ? (
+              <canvas ref={canvas} className="mx-auto block border border-sand/10" style={{ width: `${Math.round(Math.min(current?.width || 1024, 1024) * zoom)}px`, imageRendering: zoom > 2 ? 'pixelated' : 'auto' }} />
             ) : <p className="text-xs text-sand/35">Escolha uma textura à esquerda.</p>}
-            {current && uv.length === 0 ? <p className="mt-2 text-center text-xs text-sand/55">Nenhuma malha do .yft usa {slot} como textura difusa.</p> : null}
+            {slot && !current && slot !== ALL ? <p className="mt-2 text-center text-xs text-sand/55">Sem imagem para {slot}: {currentSlot?.reason ?? 'textura não encontrada'}. O UV abaixo é real.</p> : null}
+            {slot && uv.length === 0 ? <p role="status" className="mt-2 text-center text-xs text-sand/75">{uvEmptyReason()}</p> : null}
           </div>
         </section>
 
@@ -257,10 +295,10 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
           <div className="flex h-7 shrink-0 items-center border-b border-sand/10 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Slot selecionado</div>
           <div className="flex flex-col gap-2 p-3">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-sand" title={slot ?? ''}>{slot ?? '—'}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-sand" title={slot ?? ''}>{slot === ALL ? 'Todas as malhas' : slot ?? '—'}</span>
               {slot && LIVERY.test(slot) ? <span className="inline-flex h-4 shrink-0 items-center vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand">LIVERY NATIVA</span> : null}
             </div>
-            <label className={`${btn('primary')} w-full cursor-pointer ${!slot || busy ? 'pointer-events-none opacity-40' : ''}`}>
+            <label className={`${btn('primary')} w-full cursor-pointer ${!slot || slot === ALL || busy ? 'pointer-events-none opacity-40' : ''}`}>
               <Icon name="upload" className="h-3.5 w-3.5" />Colocar textura
               <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { void put(e.target.files?.[0]); e.target.value = '' }} />
             </label>
