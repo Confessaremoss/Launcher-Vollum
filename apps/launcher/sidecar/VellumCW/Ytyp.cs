@@ -1,7 +1,7 @@
 // .ytyp de pelúcia/prop: um CBaseArchetypeDef por modelo, no mesmo formato do pack de referência
 // (pelucia_valorant): lodDist 90, hdTextureDist 60, ASSET_TYPE_DRAWABLE, textureDictionary/clipDictionary
 // com o nome do modelo e flags 0x200 quando há .ycd (o valor que o pack de referência usa).
-// Entrada: { cmd:"ytyp", out, name, file?(ydr), clip?(bool), bbMin?, bbMax?, bsCentre?, bsRadius? }
+// Entrada: { cmd:"ytyp", out, name, tex?(dicionário de textura; padrão = name), file?(ydr), clip?(bool), bbMin?, bbMax?, bsCentre?, bsRadius? }
 // Sem "file", usa a caixa recebida (selftest). Saída: { ok, bbMin, bbMax, bsCentre, bsRadius }.
 using System;
 using System.Globalization;
@@ -18,6 +18,18 @@ namespace VellumCW;
 
 public static class Ytyp
 {
+    /// Ossos do .ydr (o jogo prende componentes e efeitos neles; sem esqueleto a arma não tem gun_root).
+    public static object Bones(string file)
+    {
+        var data = File.ReadAllBytes(file);
+        if (data.Length < 16 || BitConverter.ToUInt32(data, 0) != 0x37435352) return new { ok = false, error = $"{Path.GetFileName(file)} não é RSC7" };
+        var d = Convert.LoadRes<YdrFile>(data)?.Drawable;
+        if (d == null) return new { ok = false, error = $"{Path.GetFileName(file)}: .ydr sem drawable" };
+        var bones = d.Skeleton?.Bones?.Items?.Where(b => b != null).Select(b => b.Name ?? "").ToArray() ?? Array.Empty<string>();
+        var geoms = d.DrawableModels?.High?.Sum(m => m?.Geometries?.Length ?? 0) ?? 0;
+        return new { ok = true, skeleton = d.Skeleton != null, bones, geometries = geoms };
+    }
+
     static readonly Regex NameRe = new("^[a-z][a-z0-9_]{1,62}$");
     static string F(float v) => v.ToString("0.######", CultureInfo.InvariantCulture);
     static string V(string tag, Vector3 v) => $"<{tag} x=\"{F(v.X)}\" y=\"{F(v.Y)}\" z=\"{F(v.Z)}\" />";
@@ -29,6 +41,9 @@ public static class Ytyp
         var outFile = (string)req["out"];
         var file = (string)req["file"];
         bool clip = req["clip"] != null && (bool)req["clip"];
+        // Dicionário de textura do archetype: tem que existir no stream (sem ele o modelo não carrega).
+        var tex = ((string)req["tex"] ?? name).Trim().ToLowerInvariant();
+        if (!NameRe.IsMatch(tex)) return new { ok = false, error = $"textura \"{tex}\" inválida" };
         if (!NameRe.IsMatch(name)) return new { ok = false, error = "nome inválido (minúsculas, números e _, começando por letra)" };
         if (string.IsNullOrEmpty(outFile)) return new { ok = false, error = "faltou out" };
 
@@ -67,7 +82,7 @@ public static class Ytyp
       <bsRadius value=""{F(radius)}"" />
       <hdTextureDist value=""60"" />
       <name>{n}</name>
-      <textureDictionary>{n}</textureDictionary>
+      <textureDictionary>{SecurityElement.Escape(tex)}</textureDictionary>
       <clipDictionary>{(clip ? n : "")}</clipDictionary>
       <drawableDictionary />
       <physicsDictionary />
@@ -89,7 +104,7 @@ public static class Ytyp
         var back = Convert.LoadRes<YtypFile>(bytes);
         var a = back?.AllArchetypes?.FirstOrDefault();
         var h = JenkHash.GenHash(name);
-        if (a == null || a.Hash.Hash != h || a.TextureDict.Hash != h || (clip ? a.ClipDict.Hash != h : a.ClipDict.Hash != 0))
+        if (a == null || a.Hash.Hash != h || a.TextureDict.Hash != JenkHash.GenHash(tex) || (clip ? a.ClipDict.Hash != h : a.ClipDict.Hash != 0))
             return new { ok = false, error = $"{name}: .ytyp gerado não confere ao reler" };
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outFile)));

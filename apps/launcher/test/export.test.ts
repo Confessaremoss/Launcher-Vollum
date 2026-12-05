@@ -94,19 +94,25 @@ test('unzip lê o que o zip grava', async () => {
   assert.deepEqual([...files.get('c.bin')!], [1, 2, 3])
 })
 
-test('objeto 3D .ydr do efeito vai para o stream, archetype e client.lua', async () => {
+test('objeto 3D .ydr do efeito vai para o stream como prop (.ytyp + DLC_ITYP_REQUEST), fora do weaponarchetypes', async () => {
   const p = newProject()
   p.weapon.code = 'WEAPON_TESTE'
   const e = newEffect('pictures')
   if (e.kind !== 'pictures') throw new Error()
   e.model = 'caveira.ydr'
   p.effects = [e]
-  const files = buildResource(p, [], new Map(), new Map(), new Map(), new Map([[e.id, new Uint8Array([9])]]))
+  const ydr = new Map([[e.id, new Uint8Array([9])]])
+  // Sem o .ytyp gerado o objeto não entra (nunca vai registrado como modelo de arma).
+  const bare = buildResource(p, [], new Map(), new Map(), new Map(), ydr)
+  assert.ok(!bare.some((f) => /_fx1\.ydr$/.test(f.path)))
+  const model = bare.length ? 'w_vl_teste_fx1' : ''
+  const files = buildResource(p, [], new Map(), new Map(), new Map(), ydr, new Map([[model, new Uint8Array([7])]]))
   const paths = files.map((f) => f.path)
-  assert.ok(paths.some((x) => /stream\/.*_fx1\.ydr$/.test(x)))
+  assert.ok(paths.some((x) => /stream\/.*_fx1\.ydr$/.test(x)) && paths.some((x) => /stream\/.*_fx1\.ytyp$/.test(x)))
   const lua = String(files.find((f) => f.path.endsWith('vellum_fx.lua'))!.data)
   assert.match(lua, /model = `[a-z0-9_]+_fx1`/)
-  assert.match(String(files.find((f) => f.path.endsWith('weaponarchetypes.meta'))!.data), /_fx1<\/modelName>/)
+  assert.doesNotMatch(String(files.find((f) => f.path.endsWith('weaponarchetypes.meta'))!.data), /_fx1/)
+  assert.match(String(files.find((f) => f.path.endsWith('fxmanifest.lua'))!.data), /data_file 'DLC_ITYP_REQUEST' 'stream\/w_vl_teste_fx1\.ytyp'/)
 })
 
 test('efeitos: rastro com limite de pontos e objetos 3D apagados ao largar/parar', async () => {

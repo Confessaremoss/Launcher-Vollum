@@ -7,7 +7,7 @@ import { pictureCanvas } from '../pictures'
 import { attachmentFiles, effectModels } from '../store'
 import { Stage } from '../engine'
 import type { Project } from '../types'
-import { buildResource, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
+import { buildResource, effectModelsOf, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
 import { readInputs } from '../../modules/packs/input'
 import { buildWeaponPack, findResources, PACK_NAME, type SourceResource } from '../../modules/packs/weaponPack'
 import { zip } from './zip'
@@ -96,7 +96,27 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
       }
       const effectYdr = new Map<string, Uint8Array>()
       for (const [id, m] of effectModels) if (m.ydr) effectYdr.set(id, m.ydr)
-      const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures, effectYdr)
+      // Pré-voo contra crash ao puxar a arma: a arma precisa de esqueleto com gun_root, e cada anexo precisa do
+      // osso onde é preso. Faltando, o export para aqui e diz qual osso falta (não gera um .zip que derruba o jogo).
+      const weaponYdr = nextStreams.find((x) => x.name === `${m}.ydr`)
+      if (weaponYdr) {
+        const info = await api.cw.ydrBones(weaponYdr.data)
+        const have = new Set(info.bones.map((b) => b.toLowerCase()))
+        const missing: string[] = []
+        if (!info.skeleton || !have.has('gun_root')) missing.push('gun_root')
+        for (const a of project.attachments ?? []) if (a.bone && !have.has(a.bone.toLowerCase())) missing.push(`${a.bone} (${a.name})`)
+        if (missing.length) {
+          setError(`${m}.ydr: ${tr('faltam ossos no esqueleto da arma')}: ${[...new Set(missing)].join(', ')}. ${tr('Crie esses ossos no Sollumz (armature da arma) e exporte o .ydr de novo; sem eles o jogo fecha ao puxar a arma.')}`)
+          return
+        }
+      }
+      // Objetos 3D de efeito são props: registrados num .ytyp próprio (CBaseArchetypeDef), não como arma.
+      const fxYtyp = new Map<string, Uint8Array>()
+      const ytdNames = new Set(nextStreams.filter((x) => x.name.endsWith('.ytd')).map((x) => x.name.replace(/\.ytd$/, '')))
+      for (const x of effectModelsOf(project, effectYdr)) {
+        fxYtyp.set(x.model, await api.cw.ytyp(effectYdr.get(x.e.id)!, x.model, false, ytdNames.has(m) ? m : undefined))
+      }
+      const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures, effectYdr, fxYtyp)
       if (!extras.length) {
         setDone(await api.saveExport(`${resourceName(code)}.zip`, zip(files), 'weapon'))
         return

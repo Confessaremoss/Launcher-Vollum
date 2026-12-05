@@ -190,3 +190,11 @@ test('arma: animações de 1ª pessoa e MP_F_Freemode da arma base, componentes 
   const fx = fxmanifest(p, false)
   assert.ok(fx.indexOf('WEAPONCOMPONENTSINFO_FILE') < fx.indexOf('WEAPON_METADATA_FILE') && fx.indexOf('WEAPON_METADATA_FILE') < fx.indexOf('WEAPONINFO_FILE'))
 })
+
+test('arma: txdName do anexo sem .ytd próprio aponta para o .ytd da arma', async () => {
+  const { archetypesMeta, modelName } = await import('../src/animator/export/resource.ts')
+  const p = newProject()
+  p.attachments = [newAttachment('suppressor')]
+  const m = modelName(p.weapon.code)
+  assert.equal((archetypesMeta(p, new Set([m])).match(new RegExp(`<txdName>${m}</txdName>`, 'g')) ?? []).length, 2)
+})

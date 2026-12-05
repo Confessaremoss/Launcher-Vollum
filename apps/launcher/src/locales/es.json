@@ -919,5 +919,8 @@
  "Gira a câmera · zoom": "Gira la cámara · zoom",
  "Pendurar nas costas (mochila)": "Colgar en la espalda (mochila)",
  "Pendurar na cintura (chaveiro)": "Colgar en la cintura (llavero)",
- "Estúdio de pelúcias: .glb, .fbx e .ydd, seleção por clique, G/R/S, esqueleto, pivô e pendurar com balanço.": "Estudio de peluches: .glb, .fbx y .ydd, selección con clic, G/R/S, esqueleto, pivote y colgar con balanceo."
+ "Estúdio de pelúcias: .glb, .fbx e .ydd, seleção por clique, G/R/S, esqueleto, pivô e pendurar com balanço.": "Estudio de peluches: .glb, .fbx y .ydd, selección con clic, G/R/S, esqueleto, pivote y colgar con balanceo.",
+ "faltam ossos no esqueleto da arma": "faltan huesos en el esqueleto del arma",
+ "Crie esses ossos no Sollumz (armature da arma) e exporte o .ydr de novo; sem eles o jogo fecha ao puxar a arma.": "Crea esos huesos en Sollumz (armature del arma) y exporta el .ydr de nuevo; sin ellos el juego se cierra al sacar el arma.",
+ "Arma: efeitos 3D viram prop (.ytyp), txd sempre válido e checagem de ossos antes do export. Blindagem confere o .yft regravado. Pelúcia exporta com o servidor atual.": "Arma: efectos 3D pasan a prop (.ytyp), txd siempre válido y chequeo de huesos antes de exportar. El blindaje verifica el .yft regrabado. El peluche exporta con el servidor actual."
 }

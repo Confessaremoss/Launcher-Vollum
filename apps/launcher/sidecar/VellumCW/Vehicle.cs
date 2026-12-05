@@ -69,6 +69,29 @@ public static class VehicleEdit
         else m.BoundsData = new[] { oldBounds.Length > 0 ? oldBounds[0] : BoundOf(keep[0]) }.Concat(keep.Select(BoundOf)).ToArray();
     }
 
+    /// Retrato do que o jogo precisa para spawnar o carro: geometrias/vértices por LOD, ossos, física
+    /// (filhos, colisão e materiais), janelas de vidro, luzes e cloth. Comparado antes/depois de gravar.
+    static string Shape(FragType f)
+    {
+        var sb = new System.Text.StringBuilder();
+        var ds = Drawables(f);
+        sb.Append($"drawables={ds.Count};");
+        for (int di = 0; di < ds.Count; di++)
+        {
+            var lods = Lods(ds[di]);
+            for (int li = 0; li < lods.Length; li++)
+                sb.Append($"d{di}l{li}=").Append(string.Join(",", (lods[li] ?? Array.Empty<DrawableModel>()).Select(m => string.Join("+", m?.Geometries?.Select(g => g?.VerticesCount ?? 0) ?? Array.Empty<ushort>())))).Append(';');
+        }
+        sb.Append($"bones={f.Drawable?.Skeleton?.Bones?.Items?.Length ?? 0};");
+        var lod1 = f.PhysicsLODGroup?.PhysicsLOD1;
+        sb.Append($"kids={lod1?.Children?.data_items?.Length ?? 0};");
+        var comp = lod1?.Bound as BoundComposite;
+        sb.Append($"bounds={comp?.Children?.data_items?.Length ?? 0}:").Append(string.Join(",", comp?.Children?.data_items?.Select(b => b is BoundGeometry g ? $"{g.Materials?.Length ?? 0}/{string.Join(".", g.Materials?.Select(x => (int)(byte)x.Type).Distinct() ?? Array.Empty<int>())}" : b?.GetType().Name ?? "-") ?? Array.Empty<string>())).Append(';');
+        sb.Append($"glass={f.GlassWindows?.data_items?.Length ?? 0};vglass={f.VehicleGlassWindows?.ItemCount ?? 0}/{f.VehicleGlassWindows?.TotalLength ?? 0};");
+        sb.Append($"lights={f.LightAttributes?.data_items?.Length ?? 0};cloths={f.Cloths?.data_items?.Length ?? 0};");
+        return sb.ToString();
+    }
+
     /// Estrutura para o editor: geometrias por LOD e filhos da física (vidros e colisões).
     public static object Info(string file)
     {
@@ -189,14 +212,29 @@ public static class VehicleEdit
             glass++;
         }
 
+        var expected = Shape(frag);
         var bytes = yft.Save();
         if (bytes == null || bytes.Length < 16 || BitConverter.ToUInt32(bytes, 0) != 0x37435352)
             return new { ok = false, error = "a gravação do .yft não gerou um recurso RSC7 válido" };
+        // Fail-closed: relê o que foi gravado e compara com o que foi editado na memória. Se a regravação
+        // perdeu ou mudou qualquer parte que o jogo usa para spawnar (LOD, vértices, ossos, física, vidros,
+        // luzes), o arquivo NÃO sai: o carro não puxaria no jogo.
+        string got;
+        try
+        {
+            var check = Convert.LoadRes<YftFile>(bytes)?.Fragment;
+            if (check?.Drawable == null) throw new Exception("sem drawable");
+            got = Shape(check);
+        }
+        catch (Exception e) { return new { ok = false, error = $"o .yft gravado não relê: {e.Message}" }; }
+        if (got != expected)
+        {
+            var a = expected.Split(';'); var b = got.Split(';');
+            var diff = a.Zip(b, (x, y) => x == y ? null : $"{x} → {y}").FirstOrDefault(x => x != null) ?? $"{a.Length} → {b.Length} partes";
+            return new { ok = false, error = $"{Path.GetFileName(file)}: o CodeWalker regravou o .yft diferente do editado ({diff}). Exporte sem essa blindagem/remoção e mande o .yft para o suporte." };
+        }
         Directory.CreateDirectory(Path.GetDirectoryName(outFile));
         File.WriteAllBytes(outFile, bytes);
-        // Confere relendo o que foi gravado.
-        try { var check = Convert.LoadRes<YftFile>(bytes); if (check?.Fragment?.Drawable == null) throw new Exception("sem drawable"); }
-        catch (Exception e) { return new { ok = false, error = $"o .yft gravado não relê: {e.Message}" }; }
         return new { ok = true, file = outFile, removed, glass, bytes = bytes.Length };
     }
 }
