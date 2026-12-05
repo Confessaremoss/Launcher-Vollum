@@ -11,7 +11,7 @@ import { errorMessage } from '../../messages'
 import { Handling, template } from '../vehicle/handling'
 import { vehicleStore } from '../vehicle/store'
 import { CLASSES, FIELDS, TABS, upgraded, type ClassId, type Field, type Tab } from './fields'
-import { at, drag, fmtLap, gearTop, LAP_METERS, redlineKmh, summarize, wheelForce, type Params, type Run, type Summary } from './model'
+import { at, braking, drag, fmtLap, forceCurve, lateralG, LAP_METERS, sanityCheck, summarize, type Params, type Run, type Summary } from './model'
 
 type Source = ClassId | 'vehicle' | 'file'
 const ALL_KEYS = Object.values(FIELDS).flat()
@@ -19,7 +19,7 @@ const cls = (id: ClassId) => CLASSES.find((c) => c.id === id)!
 const CARD = 'vl-cut-sm border border-sand/10 bg-ink-900'
 const MONO_LABEL = 'font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55'
 const ord = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`
-const SAND = '#FFFFFF', WINE = '#FFFFFF', DIM = 'rgba(236,211,181,0.35)', FAINT = 'rgba(236,211,181,0.08)'
+const SAND = '#FFFFFF', WINE = '#FFFFFF', DIM = 'rgba(255,255,255,0.35)', FAINT = 'rgba(255,255,255,0.08)'
 
 function xmlFromParams(name: string, p: Params): string {
   const h = new Handling(template(name), name)
@@ -65,6 +65,8 @@ export function HandlingLab() {
   const [upgradedOn, setUpgradedOn] = useState(false)
   const [tour, setTour] = useState<number | null>(null)
   const beforeUpgrade = useRef<string | null>(null)
+  // Setup B: segundo handling.meta para comparar no gráfico, nas métricas e no drag race.
+  const [setupB, setSetupB] = useState<{ name: string; xml: string } | null>(null)
 
   const handling = useMemo(() => { try { return new Handling(xml, name) } catch { return null } }, [xml, name])
   const classId: ClassId = source === 'vehicle' || source === 'file' ? nearestClass(handling ? paramsOf(handling, {}) : {}) : source
@@ -73,6 +75,9 @@ export function HandlingLab() {
   const sim = useMemo(() => summarize(params), [params])
   const refStock = useMemo(() => summarize(klass.base), [klass])
   const refUp = useMemo(() => summarize(upgraded(klass.base)), [klass])
+  const paramsB = useMemo(() => { if (!setupB) return null; try { return paramsOf(new Handling(setupB.xml, setupB.name), klass.base) } catch { return null } }, [setupB, klass])
+  const simB = useMemo(() => (paramsB ? summarize(paramsB) : null), [paramsB])
+  const checks = useMemo(() => sanityCheck(params, xml), [params, xml])
 
   // Com o carro do Vehicle Editor como fonte, as edições também vão para o pacote de lá.
   useEffect(() => {
@@ -103,6 +108,16 @@ export function HandlingLab() {
       const h = new Handling(text, '')
       load(text, h.name || file.name.replace(/\.[^.]+$/, ''), 'file')
       setMsg(`${file.name}: ${h.name || 'CHandlingData'} carregado.`)
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'handling.meta inválido.') }
+  }
+
+  const uploadB = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const text = await file.text()
+      const h = new Handling(text, '')
+      setSetupB({ name: h.name || file.name.replace(/\.[^.]+$/, ''), xml: text })
+      setMsg(`Setup B: ${h.name || file.name} carregado para comparar.`)
     } catch (e) { setMsg(e instanceof Error ? e.message : 'handling.meta inválido.') }
   }
 
@@ -161,6 +176,15 @@ export function HandlingLab() {
                 onClick={() => { beforeUpgrade.current = xml; applyParams(upgraded(params)); setUpgradedOn(true) }} title="Aproximação: motor +20%, turbo +10%, transmissão e freios">Fully upgraded</button>
               <button type="button" className={`${btn()} ml-auto`} disabled={xml === original} onClick={() => { setXml(original); beforeUpgrade.current = null; setUpgradedOn(false) }}>Reset</button>
             </div>
+            <div className="flex items-center gap-1.5 border-t border-sand/10 pt-2.5">
+              <span className="shrink-0 font-semibold text-sand">Setup B</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-sand/55" title={setupB?.name}>{setupB ? setupB.name : 'nenhum'}</span>
+              <button type="button" className={btn()} disabled={!handling} title="Guarda o setup atual como B para comparar enquanto edita" onClick={() => handling && setSetupB({ name: `${name} (B)`, xml: handling.xml() })}>Save as B</button>
+              <label className={`${btn()} cursor-pointer`} title="Importar outro handling.meta como B">Import B
+                <input type="file" accept=".meta,.xml" className="hidden" onChange={(e) => { void uploadB(e.target.files?.[0]); e.target.value = '' }} />
+              </label>
+              {setupB ? <button type="button" className={btn('ghost')} onClick={() => setSetupB(null)} aria-label="Remover setup B">×</button> : null}
+            </div>
           </div>
           <nav className="flex flex-wrap gap-1 border-b border-sand/10 px-4 py-3" role="tablist" aria-label="Categorias">
             {TABS.map(([k, l]) => (
@@ -178,24 +202,35 @@ export function HandlingLab() {
             <button type="button" className={`${btn('primary', 'lg')} h-10 w-full text-sm`} disabled={!handling || busy} onClick={() => void download()}>
               {busy ? 'Gerando…' : 'Download resource (.zip)'}<CostTag action="handling" />
             </button>
-            <button type="button" className={`${btn('secondary', 'lg')} h-10 w-full text-sm`} disabled={!handling}
-              onClick={() => void navigator.clipboard.writeText(itemXml()).then(() => setMsg('Item CHandlingData copiado.')).catch(() => setMsg('Não foi possível copiar.'))}>Copy handling.meta</button>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className={`${btn('secondary', 'lg')} h-10 text-sm`} disabled={!handling} title="Só o bloco <Item type=&quot;CHandlingData&quot;>, para colar num handling.meta com vários carros"
+                onClick={() => void navigator.clipboard.writeText(itemXml()).then(() => setMsg('Bloco <Item type="CHandlingData"> copiado: cole dentro de <HandlingData> do seu pack.')).catch(() => setMsg('Não foi possível copiar.'))}>Copy &lt;Item&gt;</button>
+              <button type="button" className={`${btn('secondary', 'lg')} h-10 text-sm`} disabled={!handling}
+                onClick={() => void navigator.clipboard.writeText(handling ? `${free ? '<!-- Created with VELLUM Free -->\n' : ''}${handling.xml()}` : '').then(() => setMsg('handling.meta completo copiado.')).catch(() => setMsg('Não foi possível copiar.'))}>Copy full .meta</button>
+            </div>
           </div>
         </aside>
 
         {/* Área principal */}
         <main className="min-w-0 flex-1 overflow-y-auto p-4">
+          {checks.length ? (
+            <div role="alert" className="mb-4 flex flex-col gap-1 vl-cut-sm border border-sand/40 bg-ink-800 px-3 py-2 text-xs text-sand">
+              <span className={MONO_LABEL}>Physics sanity check</span>
+              {checks.map((c, i) => <p key={i} className="flex gap-2"><span aria-hidden="true" className="font-mono text-sand/75">{c.level === 'error' ? '✕' : '!'}</span><span>{c.text}</span></p>)}
+            </div>
+          ) : null}
           <div className="grid grid-cols-4 gap-4">
-            <Metric title="Top speed" value={sim.top.kmh.toFixed(0)} unit="km/h" sub={`in ${ord(sim.top.gear)} gear`} />
-            <Metric title="0-100 km/h" value={sim.run.t100 !== null ? sim.run.t100.toFixed(2) : '—'} unit="s" sub={`${sim.run.shiftsBefore100} shift${sim.run.shiftsBefore100 === 1 ? '' : 's'} before 100`} />
-            <Metric title="Quarter mile" value={sim.run.quarter ? sim.run.quarter.t.toFixed(2) : '—'} unit="s" sub={sim.run.quarter ? `trap ${sim.run.quarter.trapKmh.toFixed(0)} km/h` : 'não completa'} />
-            <Metric title="Lap estimate" value={fmtLap(sim.lap)} sub={`${klass.label}, upgraded ${fmtLap(refUp.lap)}`} />
+            <Metric title="Top speed" value={sim.top.kmh.toFixed(0)} unit="km/h" sub={`in ${ord(sim.top.gear)} gear${simB ? ` · B ${simB.top.kmh.toFixed(0)}` : ''}`} />
+            <Metric title="0-100 km/h" value={sim.run.t100 !== null ? sim.run.t100.toFixed(2) : '—'} unit="s" sub={`${sim.run.shiftsBefore100} shift${sim.run.shiftsBefore100 === 1 ? '' : 's'} before 100${simB ? ` · B ${simB.run.t100?.toFixed(2) ?? '—'}` : ''}`} />
+            <Metric title="Quarter mile" value={sim.run.quarter ? sim.run.quarter.t.toFixed(2) : '—'} unit="s" sub={sim.run.quarter ? `trap ${sim.run.quarter.trapKmh.toFixed(0)} km/h${simB ? ` · B ${simB.run.quarter?.t.toFixed(2) ?? '—'}` : ''}` : 'não completa'} />
+            <Metric title="Lap estimate" value={fmtLap(sim.lap)} sub={simB ? `B ${fmtLap(simB.lap)}` : `${klass.label}, upgraded ${fmtLap(refUp.lap)}`} />
           </div>
           <div className="mt-4 grid grid-cols-2 gap-4">
             <FullThrottle sim={sim} />
-            <ForceChart p={params} sim={sim} />
-            <SpeedChart run={sim.run} refRun={refStock.run} refLabel={`${klass.label} stock`} />
-            <DragRace run={sim.run} />
+            <ForceChart p={params} sim={sim} pB={paramsB} />
+            <SpeedChart run={sim.run} refRun={simB?.run ?? refStock.run} refLabel={simB ? `Setup B · ${setupB?.name}` : `${klass.label} stock`} />
+            <DragRace run={sim.run} runB={simB?.run ?? null} nameB={setupB?.name ?? null} />
+            <BrakeGrip p={params} pB={paramsB} />
           </div>
           <p className="mt-4 max-w-[900px] text-[11px] leading-relaxed text-sand/35">
             Model: wheel force = fInitialDriveForce × 8.8 × gear ratio (1st +60%); torque flat to 80 % rpm, 55 % at redline; redline in top gear = 1.32 × fInitialDriveMaxFlatVel km/h;
@@ -362,31 +397,75 @@ function Legend({ items }: { items: Array<{ text: string; kind: 'line' | 'dash' 
   )
 }
 
-function ForceChart({ p, sim }: { p: Params; sim: Summary }) {
-  const xMax = Math.ceil((redlineKmh(p) * 1.05) / 50) * 50
-  const yMax = Math.max(4, Math.ceil(wheelForce(p, 1, 0.5) + 1))
-  // Força na marcha em uso (um trecho por marcha) e o número de cada marcha.
-  const segs: Array<{ pts: string; g: number; lx: number; ly: number }> = []
-  for (let g = 1; g <= sim.gears; g++) {
-    const v0 = g === 1 ? 0 : gearTop(p, g - 1), v1 = gearTop(p, g)
-    const pts: string[] = []
-    for (let i = 0; i <= 30; i++) { const v = v0 + ((v1 - v0) * i) / 30; pts.push(`${sx(v * 3.6, xMax)},${sy(wheelForce(p, g, Math.max(0.5, v)), yMax)}`) }
-    const mid = (v0 + v1) / 2
-    segs.push({ pts: pts.join(' '), g, lx: sx(mid * 3.6, xMax), ly: sy(wheelForce(p, g, Math.max(0.5, mid)), yMax) - 5 })
+/** Catmull-Rom → Bézier cúbica: curva suave passando por todos os pontos, sem quinas. */
+function smoothPath(pts: Array<[number, number]>): string {
+  if (pts.length < 2) return ''
+  let d = `M${pts[0]![0].toFixed(1)},${pts[0]![1].toFixed(1)}`
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)]!, p1 = pts[i]!, p2 = pts[i + 1]!, p3 = pts[Math.min(pts.length - 1, i + 2)]!
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]
+    d += ` C${c1[0]!.toFixed(1)},${c1[1]!.toFixed(1)} ${c2[0]!.toFixed(1)},${c2[1]!.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`
   }
-  const dragPts = Array.from({ length: 61 }, (_, i) => { const v = (xMax / 3.6) * (i / 60); return `${sx(v * 3.6, xMax)},${sy(Math.min(yMax, drag(p, v)), yMax)}` }).join(' ')
+  return d
+}
+
+function ForceChart({ p, sim, pB }: { p: Params; sim: Summary; pB: Params | null }) {
+  // Amostra contínua a cada 2 km/h, de 0 até a final, na marcha engatada em cada velocidade.
+  const curve = useMemo(() => forceCurve(p, 2), [p])
+  const curveB = useMemo(() => (pB ? forceCurve(pB, 2) : null), [pB])
+  const topB = curveB?.at(-1)?.kmh ?? 0
+  const xMax = Math.max(50, Math.ceil((Math.max(sim.top.kmh, topB) * 1.08) / 50) * 50)
+  const yMax = Math.max(4, Math.ceil(Math.max(...curve.map((c) => c.force), ...(curveB ?? []).map((c) => c.force)) + 1))
+  const toPts = (c: Array<{ kmh: number; force: number }>) => c.map((x) => [sx(x.kmh, xMax), sy(Math.min(yMax, x.force), yMax)] as [number, number])
+  const dragPts = Array.from({ length: 61 }, (_, i) => { const v = (xMax / 3.6) * (i / 60); return [sx(v * 3.6, xMax), sy(Math.min(yMax, drag(p, Math.max(0.5, v))), yMax)] as [number, number] })
+  // Número de cada marcha no meio do trecho em que ela está engatada.
+  const labels: Array<{ g: number; x: number; y: number }> = []
+  for (let i = 0; i < curve.length;) {
+    let j = i
+    while (j + 1 < curve.length && curve[j + 1]!.gear === curve[i]!.gear) j++
+    const mid = curve[Math.floor((i + j) / 2)]!
+    labels.push({ g: mid.gear, x: sx(mid.kmh, xMax), y: sy(Math.min(yMax, mid.force), yMax) - 6 })
+    i = j + 1
+  }
   const tx = sx(sim.top.kmh, xMax)
   return (
     <Card title="Wheel force vs. drag" right="where they cross is your top speed">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Força na roda por marcha e arrasto">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Força na roda e arrasto por velocidade">
         <Axes xMax={xMax} yMax={yMax} xUnit="km/h" yUnit="m/s²" xTicks={ticksOf(xMax, 4)} yTicks={ticksOf(yMax, 4)} />
-        {segs.map((s) => <polyline key={s.g} points={s.pts} fill="none" stroke={SAND} strokeWidth="1.5" />)}
-        {segs.map((s) => <text key={`l${s.g}`} x={s.lx} y={s.ly} textAnchor="middle" fontSize="8" fill={SAND} className="font-mono">{s.g}</text>)}
-        <polyline points={dragPts} fill="none" stroke="rgba(236,211,181,0.6)" strokeWidth="1.2" strokeDasharray="3 3" />
+        {curveB ? <path d={smoothPath(toPts(curveB))} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="1.3" strokeDasharray="5 3" /> : null}
+        <path d={smoothPath(toPts(curve))} fill="none" stroke={SAND} strokeWidth="1.6" />
+        {labels.map((l) => <text key={`l${l.g}`} x={l.x} y={l.y} textAnchor="middle" fontSize="8" fill={SAND} className="font-mono">{l.g}</text>)}
+        <path d={smoothPath(dragPts)} fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="1.2" strokeDasharray="3 3" />
         <line x1={tx} x2={tx} y1={PAD.t} y2={H - PAD.b} stroke={WINE} strokeWidth="1.5" />
         <text x={tx - 4} y={PAD.t + 8} textAnchor="end" fontSize="8" fill={SAND} className="font-mono">{sim.top.kmh.toFixed(0)} km/h</text>
       </svg>
-      <Legend items={[{ text: 'Wheel force, gear in use', kind: 'line' }, { text: 'Drag + rolling', kind: 'dash', color: 'rgba(236,211,181,0.6)' }, { text: 'Top speed', kind: 'dot', color: WINE }]} />
+      <Legend items={[{ text: 'Wheel force, gear in use', kind: 'line' }, ...(curveB ? [{ text: 'Setup B', kind: 'dash' as const, color: 'rgba(255,255,255,0.45)' }] : []), { text: 'Drag + rolling', kind: 'dash', color: 'rgba(255,255,255,0.6)' }, { text: 'Top speed', kind: 'dot', color: WINE }]} />
+    </Card>
+  )
+}
+
+/** Frenagem 100–0 e aderência lateral máxima (abas Grip e Brakes). */
+function BrakeGrip({ p, pB }: { p: Params; pB: Params | null }) {
+  const b = braking(p)
+  const bB = pB ? braking(pB) : null
+  const lat = [60, 120, 180].map((k) => ({ k, g: lateralG(p, k), gB: pB ? lateralG(pB, k) : null }))
+  return (
+    <Card title="Braking & G-force" right="from Grip and Brakes">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-1">
+          <span className={MONO_LABEL}>100–0 km/h</span>
+          <span className="font-mono text-[28px] font-semibold leading-none tabular-nums text-sand">{b.meters.toFixed(1)}<span className="ml-1 text-xs font-normal text-sand/55">m</span></span>
+          <span className="font-mono text-[11px] tabular-nums text-sand/55">{b.decelG.toFixed(2)} G · limited by {b.limitedBy}{bB ? ` · B ${bB.meters.toFixed(1)} m` : ''}</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className={MONO_LABEL}>Max lateral grip</span>
+          {lat.map((l) => (
+            <span key={l.k} className="flex justify-between font-mono text-[12px] tabular-nums text-sand"><span className="text-sand/55">{l.k} km/h</span><span>{l.g.toFixed(2)} G{l.gB !== null ? <span className="ml-2 text-sand/45">B {l.gB.toFixed(2)}</span> : null}</span></span>
+          ))}
+        </div>
+      </div>
+      <p className="text-[11px] leading-snug text-sand/35">Brake decel = min(fBrakeForce × 8, fTractionCurveMax × 0.55 g). Lateral = fTractionCurveMax × 0.5, plus fDownforceModifier with speed. Estimates.</p>
     </Card>
   )
 }
@@ -403,14 +482,14 @@ function SpeedChart({ run, refRun, refLabel }: { run: Run; refRun: Run; refLabel
     <Card title="Speed over distance" right="1000 m from standstill">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Velocidade por distância">
         <Axes xMax={1000} yMax={yMax} xUnit="m" yUnit="km/h" xTicks={[0, 250, 500, 750, 1000]} yTicks={ticksOf(yMax, 4)} />
-        <polyline points={line(refRun)} fill="none" stroke="rgba(236,211,181,0.45)" strokeWidth="1.3" />
+        <polyline points={line(refRun)} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="1.3" />
         <polyline points={line(run)} fill="none" stroke={SAND} strokeWidth="1.8" />
-        {refRun.shifts.filter((s) => s.x <= 1000).map((s, i) => <circle key={`r${i}`} cx={sx(s.x, 1000)} cy={sy(s.v * 3.6, yMax)} r="2" fill="#0C0C0C" stroke="rgba(236,211,181,0.45)" />)}
+        {refRun.shifts.filter((s) => s.x <= 1000).map((s, i) => <circle key={`r${i}`} cx={sx(s.x, 1000)} cy={sy(s.v * 3.6, yMax)} r="2" fill="#0C0C0C" stroke="rgba(255,255,255,0.45)" />)}
         {run.shifts.filter((s) => s.x <= 1000).map((s, i) => <circle key={i} cx={sx(s.x, 1000)} cy={sy(s.v * 3.6, yMax)} r="2.4" fill="#0C0C0C" stroke={SAND} />)}
-        <text x={W - PAD.r - 2} y={labB} textAnchor="end" fontSize="8" fill="rgba(236,211,181,0.6)" className="font-mono">{refLabel} {refRun.t1000?.toFixed(2) ?? '—'} s</text>
+        <text x={W - PAD.r - 2} y={labB} textAnchor="end" fontSize="8" fill="rgba(255,255,255,0.6)" className="font-mono">{refLabel} {refRun.t1000?.toFixed(2) ?? '—'} s</text>
         <text x={W - PAD.r - 2} y={labA} textAnchor="end" fontSize="8" fontWeight="600" fill={SAND} className="font-mono">Your setup {run.t1000?.toFixed(2) ?? '—'} s</text>
       </svg>
-      <Legend items={[{ text: 'Your setup', kind: 'line' }, { text: refLabel, kind: 'line', color: 'rgba(236,211,181,0.45)' }, { text: 'Gear change', kind: 'ring' }]} />
+      <Legend items={[{ text: 'Your setup', kind: 'line' }, { text: refLabel, kind: 'line', color: 'rgba(255,255,255,0.45)' }, { text: 'Gear change', kind: 'ring' }]} />
     </Card>
   )
 }
@@ -427,14 +506,17 @@ function Car({ color }: { color: string }) {
   )
 }
 
-function DragRace({ run }: { run: Run }) {
+function DragRace({ run, runB, nameB }: { run: Run; runB: Run | null; nameB: string | null }) {
   const [opp, setOpp] = useState<string>('super:up')
+  // Com Setup B carregado, ele vira o oponente padrão.
+  useEffect(() => { if (runB) setOpp('B') }, [runB])
   const oppRun = useMemo(() => {
-    const [id, up] = opp.split(':') as [ClassId, string?]
+    if (opp === 'B' && runB) return runB
+    const [id, up] = (opp === 'B' ? 'super:up' : opp).split(':') as [ClassId, string?]
     const base = cls(id).base
     return summarize(up ? upgraded(base) : base).run
-  }, [opp])
-  const oppName = `${cls(opp.split(':')[0] as ClassId).label}${opp.includes(':') ? ' upgraded' : ' stock'}`
+  }, [opp, runB])
+  const oppName = opp === 'B' && runB ? `Setup B · ${nameB ?? ''}` : `${cls(opp.split(':')[0] as ClassId).label}${opp.includes(':') ? ' upgraded' : ' stock'}`
   const tA = run.t1000 ?? Infinity, tB = oppRun.t1000 ?? Infinity
   const end = Math.min(60, Math.max(Number.isFinite(tA) ? tA : 0, Number.isFinite(tB) ? tB : 0))
   const pb = usePlayback(end, 4, [run, oppRun])
@@ -453,6 +535,7 @@ function DragRace({ run }: { run: Run }) {
     <Card title="Drag race, 1000 m" right={<span className="inline-flex gap-1" aria-hidden="true"><span className="size-1.5 rounded-full bg-sand/20" /><span className="size-1.5 rounded-full bg-sand/20" /><span className="size-1.5 rounded-full bg-sand/20" /></span>}>
       <div className="flex gap-2">
         <select value={opp} onChange={(e) => setOpp(e.target.value)} aria-label="Oponente" className="h-9 min-w-0 flex-1 vl-cut-sm border border-sand/20 bg-ink-800 px-2.5 text-sm text-sand outline-none focus:border-sand">
+          {runB ? <option value="B">Setup B · {nameB}</option> : null}
           {CLASSES.flatMap((c) => [<option key={c.id} value={c.id}>{c.label} stock</option>, <option key={`${c.id}:up`} value={`${c.id}:up`}>{c.label} upgraded</option>])}
         </select>
         <button type="button" className={`${btn('primary')} h-9 px-4`} onClick={() => { setStarted(true); pb.play() }}>Race</button>
@@ -464,7 +547,7 @@ function DragRace({ run }: { run: Run }) {
           <span className="absolute inset-y-0 right-0 w-1.5 bg-[repeating-linear-gradient(0deg,#FFFFFF_0_4px,#171717_4px_8px)]" />
         </div>
         {lane('Your setup', xA, SAND)}
-        {lane(oppName, xB, 'rgba(236,211,181,0.45)')}
+        {lane(oppName, xB, 'rgba(255,255,255,0.45)')}
         <div className="absolute inset-x-3 bottom-1.5 flex justify-between font-mono text-[10px] tabular-nums text-sand/35"><span>0 m</span><span>250</span><span>500</span><span>750</span><span>1000 m</span></div>
       </div>
       <div className="grid grid-cols-3 items-end">

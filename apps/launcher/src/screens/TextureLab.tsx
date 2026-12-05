@@ -175,8 +175,18 @@ export function TextureLab({ active, onAnimator }: { active: boolean; onAnimator
             <div className="absolute inset-0 grid place-items-center">
               <div className="flex flex-col items-center gap-2 vl-cut-sm border border-dashed border-sand/20 bg-ink-900 px-6 py-5 text-center">
                 <p className="text-base font-semibold text-sand">Nenhuma arma aberta</p>
-                <p className="max-w-xs text-sm text-sand/55">O Lab usa a mesma arma aberta no Gun Animator.</p>
-                <SmallButton tone="primary" onClick={onAnimator}>Ir para o Gun Animator</SmallButton>
+                <p className="max-w-xs text-sm text-sand/55">Abra a arma aqui mesmo (.ydr, .glb, .gltf, .fbx, .obj). Ela fica aberta no Gun Animator também.</p>
+                <div className="flex gap-2">
+                  <label className="vl-cut-sm inline-flex h-7 cursor-pointer items-center border border-sand bg-sand px-3 text-xs font-medium text-ink hover:bg-sand/85">
+                    Abrir arma
+                    <input type="file" accept=".ydr,.glb,.gltf,.fbx,.obj" className="hidden" onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      e.target.value = ''
+                      if (f) void readWeaponModel(f).then((m) => { modelStore.set({ name: m.glbName, buffer: m.buffer }); projectStore.set({ ...projectStore.get(), model: m.name }) }).catch((err) => setMsg(errorMessage(err)))
+                    }} />
+                  </label>
+                  <SmallButton onClick={onAnimator}>Ir para o Gun Animator</SmallButton>
+                </div>
               </div>
             </div>
           ) : null}

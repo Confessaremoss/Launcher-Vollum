@@ -17,7 +17,10 @@ import { sampleTrack } from '../../animator/timeline'
 
 export type ModelInfo = { name: string; triangles: number; materials: number; parts: string[]; materialNames: string[] }
 export type PreviewState = 'idle' | 'walk' | 'sprint' | 'turn' | 'aim' | 'fire' | 'reload' | 'jolt'
-export type ViewOptions = { partColours: boolean; grid: boolean; partsOnly: boolean }
+export type ViewOptions = { partColours: boolean; grid: boolean; partsOnly: boolean; sockets?: boolean }
+
+/** Pontos de encaixe da arma no GTA: cano, mira, empunhadura, pente, supressor, lanterna. */
+export const SOCKET_RE = /^(gun_muzzle|gun_root|wapscop|wapgrip|wapclip|wapsupp|wapflshlasr)(_?\d+)?$/i
 export type RenderMode = 'solid' | 'wireframe' | 'material' | 'bones'
 export type VertexEditState = { count: number; mesh: string | null; canUndo: boolean; canRedo: boolean }
 export type PickHandler = (hit: { mesh: string; point: Vec3 } | null) => void
@@ -47,6 +50,9 @@ export class Stage {
   private grid = new THREE.GridHelper(4, 40, 0xffffff, 0x2a1418)
   private root = new THREE.Group()
   private model: THREE.Object3D | null = null
+  /** Marcadores dos pontos de encaixe (fora do modelo: não vão no export). */
+  private socketGroup = new THREE.Group()
+  private socketLinks: Array<{ node: THREE.Object3D; marker: THREE.Object3D }> = []
   private meshes = new Map<string, THREE.Mesh>()
   private originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
   private renderMaterials = new Set<THREE.Material>()
@@ -136,6 +142,8 @@ export class Stage {
     })
     this.vertexGizmo.addEventListener('objectChange', this.previewVertexTransform)
     this.scene.add(this.vertexGizmo.getHelper(), this.vertexProxy)
+    this.socketGroup.renderOrder = 999
+    this.scene.add(this.socketGroup)
     this.objectGizmo = new TransformControls(this.camera, this.renderer.domElement)
     this.objectGizmo.enabled = false
     this.objectGizmo.addEventListener('dragging-changed', (event) => {
@@ -238,6 +246,7 @@ export class Stage {
     this.syncBones()
     if (this.vertexEditMode) this.syncVertexHelpers()
     if (this.project) this.applyProject(this.project)
+    this.syncSockets()
     return { name, triangles: Math.round(triangles), materials: materials.size, parts: [...this.meshes.keys()], materialNames: [...matNames] }
   }
 
@@ -280,6 +289,7 @@ export class Stage {
   setView(v: ViewOptions) {
     this.view = v
     this.grid.visible = v.grid
+    this.syncSockets()
     this.applyMaterials()
     this.updateVertexHelpers()
   }
@@ -288,6 +298,33 @@ export class Stage {
     this.renderMode = mode
     this.applyMaterials()
     this.syncBones()
+  }
+
+  /** Pontos de encaixe reais do modelo aberto (nós/ossos com nome do GTA). Sem nome certo, não aparece. */
+  socketNames(): string[] {
+    const out: string[] = []
+    this.model?.traverse((o) => { if (SOCKET_RE.test(o.name)) out.push(o.name) })
+    return out
+  }
+
+  private syncSockets() {
+    for (const l of this.socketLinks) l.marker.traverse((o) => { const m = o as THREE.Sprite; if (m.isSprite) { (m.material as THREE.SpriteMaterial).map?.dispose(); (m.material as THREE.SpriteMaterial).dispose() } })
+    this.socketGroup.clear()
+    this.socketLinks = []
+    if (!this.view.sockets || !this.model) return
+    const size = new THREE.Box3().setFromObject(this.model).getSize(new THREE.Vector3()).length() || 1
+    this.model.traverse((node) => {
+      if (!SOCKET_RE.test(node.name)) return
+      const marker = new THREE.Group()
+      const axes = new THREE.AxesHelper(size * 0.06)
+      ;(axes.material as THREE.Material).depthTest = false
+      marker.add(axes)
+      const label = socketLabel(node.name, size)
+      label.position.y = size * 0.035
+      marker.add(label)
+      this.socketGroup.add(marker)
+      this.socketLinks.push({ node, marker })
+    })
   }
 
   /** Nomes dos ossos do modelo aberto (glTF com esqueleto). */
@@ -1025,6 +1062,11 @@ export class Stage {
     for (const helper of this.bones) helper.updateMatrixWorld(true)
     this.selection?.update()
     this.controls.update()
+    for (const l of this.socketLinks) {
+      l.node.updateWorldMatrix(true, false)
+      l.node.getWorldPosition(l.marker.position)
+      l.node.getWorldQuaternion(l.marker.quaternion)
+    }
     this.renderer.render(this.scene, this.camera)
   }
 
@@ -1440,4 +1482,24 @@ export class Stage {
       return true
     })
   }
+}
+
+const SOCKET_LABEL: Array<[RegExp, string]> = [[/muzzle/i, 'muzzle'], [/scop/i, 'scope'], [/grip/i, 'grip'], [/clip/i, 'clip'], [/supp/i, 'suppressor'], [/flsh/i, 'flashlight'], [/root/i, 'root']]
+function socketLabel(name: string, size: number): THREE.Sprite {
+  const text = `${SOCKET_LABEL.find(([re]) => re.test(name))?.[1] ?? name} · ${name}`
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 64
+  const g = c.getContext('2d')!
+  g.fillStyle = 'rgba(0,0,0,0.75)'
+  g.fillRect(0, 0, c.width, c.height)
+  g.fillStyle = '#FFFFFF'
+  g.font = '28px Consolas, monospace'
+  g.textBaseline = 'middle'
+  g.fillText(text, 14, 32)
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }))
+  sprite.scale.set(size * 0.16, size * 0.02, 1)
+  return sprite
 }

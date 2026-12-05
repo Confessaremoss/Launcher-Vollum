@@ -8,6 +8,8 @@ import { ExportDialog } from './export/ExportDialog'
 import { TimelinePanel } from './TimelinePanel'
 import { Outliner } from './Outliner'
 import { attachmentFiles, effectImages, effectModels, modelStore, projectStore } from './store'
+import { readWeaponModel } from './openModel'
+import { errorMessage } from '../messages'
 import { pushRecent } from '../app/recent'
 import {
   ATTACHMENT_KINDS, BASE_WEAPONS, GTA_BONES, LOOP_MOTIONS, MOTION_LABEL, newAttachment, newEffect, newMotion,
@@ -59,7 +61,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
   const [info, setInfo] = useState<ModelInfo | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>(focus)
-  const [view, setView] = useState<ViewOptions>({ partColours: false, grid: true, partsOnly: false })
+  const [view, setView] = useState<ViewOptions>({ partColours: false, grid: true, partsOnly: false, sockets: false })
   const [renderMode, setRenderMode] = useState<RenderMode>('material')
   const [vertexEditMode, setVertexEditMode] = useState(false)
   const [selAttach, setSelAttach] = useState<string | null>(null)
@@ -176,35 +178,32 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
   const openGun = async (file: File) => {
     setError(null)
     setVertexEditMode(false)
-    const lower = file.name.toLowerCase()
-    if (lower.endsWith('.ytd')) {
-      setError('Abra o .ydr (e o .ytd correspondente, se houver) para ver a arma. O .ytd sozinho não tem geometria.')
-      return
-    }
     try {
-      let buffer: ArrayBuffer
-      let name = file.name
-      if (lower.endsWith('.ydr')) {
-        const ydr = new Uint8Array(await file.arrayBuffer())
-        const glb = await api.ydrToGlb(ydr)
-        buffer = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength)
-        name = file.name.replace(/\.ydr$/i, '.glb')
-      } else if (!/\.(glb|gltf|fbx|obj)$/i.test(lower)) {
-        setError('Formato não suportado. Use .glb, .gltf, .fbx, .obj ou .ydr.')
-        return
-      } else {
-        buffer = await file.arrayBuffer()
-      }
-      const i = await stage.current!.load(buffer.slice(0), name)
-      modelStore.set({ name: file.name, buffer })
+      const m = await readWeaponModel(file)
+      const i = await stage.current!.load(m.buffer.slice(0), m.glbName)
+      loadedModel.current = { name: m.name, buffer: m.buffer }
+      modelStore.set(loadedModel.current)
       setInfo(i)
       setSelected(null)
       setVertexEditState(stage.current?.vertexEditState() ?? { count: 0, mesh: null, canUndo: false, canRedo: false })
-      update((p) => ({ ...p, model: file.name }))
-    } catch {
-      setError('Não foi possível abrir esse arquivo. Para .ydr, confirme que o arquivo é um drawable válido.')
+      update((p) => ({ ...p, model: m.name }))
+    } catch (e) {
+      setError(errorMessage(e))
     }
   }
+
+  // Arma aberta em outra tela (Texturas): carrega aqui também, sem abrir o arquivo de novo.
+  const loadedModel = useRef<{ name: string; buffer: ArrayBuffer } | null>(null)
+  useEffect(() => modelStore.subscribe(() => {
+    const m = modelStore.get()
+    if (!m || m === loadedModel.current || !stage.current) return
+    loadedModel.current = m
+    void stage.current.load(m.buffer.slice(0), m.name).then((i) => {
+      setInfo(i)
+      setSelected(null)
+      setVertexEditState(stage.current?.vertexEditState() ?? { count: 0, mesh: null, canUndo: false, canRedo: false })
+    }).catch(() => setError('Não foi possível abrir a arma aberta na outra tela.'))
+  }), [])
 
   const openProject = async (file: File) => {
     try {
@@ -239,7 +238,8 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
       if (!data) throw new Error('O viewport ainda não está pronto.')
       const name = `${project.weapon.code.toLowerCase() || 'arma'}.glb`
       downloadGlb(name, data)
-      modelStore.set({ name, buffer: data.slice(0) })
+      loadedModel.current = { name, buffer: data.slice(0) }
+      modelStore.set(loadedModel.current)
       setInfo((current) => current ? { ...current, name } : current)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível exportar o modelo.')
@@ -351,6 +351,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
                 <Toggle label="Cores por peça" value={view.partColours} onChange={(v) => setView({ ...view, partColours: v })} />
                 <Toggle label="Grid" value={view.grid} onChange={(v) => setView({ ...view, grid: v })} />
                 <Toggle label="Só animadas" value={view.partsOnly} onChange={(v) => setView({ ...view, partsOnly: v })} />
+                <Toggle label="Encaixes" value={!!view.sockets} onChange={(v) => setView({ ...view, sockets: v })} />
               </span>
               {/* Até 1440px os extras do viewport vão para o menu Mais. */}
               <details className="relative min-[1441px]:hidden">
@@ -359,9 +360,17 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
                   <Toggle label="Cores por peça" value={view.partColours} onChange={(v) => setView({ ...view, partColours: v })} />
                 <Toggle label="Grid" value={view.grid} onChange={(v) => setView({ ...view, grid: v })} />
                 <Toggle label="Só animadas" value={view.partsOnly} onChange={(v) => setView({ ...view, partsOnly: v })} />
+                <Toggle label="Encaixes" value={!!view.sockets} onChange={(v) => setView({ ...view, sockets: v })} />
                 </div>
               </details>
             </div>
+            {view.sockets && info ? (
+              <p className="flex flex-wrap items-center justify-end gap-1.5 text-[11px] text-sand/55">
+                {(stage.current?.socketNames() ?? []).length
+                  ? <>Encaixes: {(stage.current?.socketNames() ?? []).map((n) => <span key={n} className="vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand">{n}</span>)}</>
+                  : 'Este modelo não tem nós de encaixe do GTA (gun_muzzle, WAPScop, WAPGrip, WAPClip, WAPSupp). Exporte do Sollumz/OpenIV com o esqueleto da arma.'}
+              </p>
+            ) : null}
             {vertexEditMode ? (
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <Segmented
@@ -529,6 +538,18 @@ function AnimatePanel({ selected, part, onAdd, setPart, onPlacePivot, onRemove }
 }
 
 // ------------------------------------------------------------------ ARMA
+/**
+ * Ponto de partida por classe, perto das armas do jogo (Pistol, SMG, Carbine Rifle, Pump Shotgun,
+ * Sniper Rifle). Só preenche os campos: nome e código não mudam; tudo continua editável.
+ */
+const CLASS_PRESETS: Array<{ id: string; label: string; hint: string; values: Partial<Project['weapon']> }> = [
+  { id: 'pistol', label: 'Pistol', hint: 'Semi, pente 12, curto alcance', values: { basedOn: 'Pistol', sound: 'Pistol', ammo: 'Pistol', damage: 26, headshot: 1.5, impactForce: 30, penetration: 0.05, fireRate: 6, fullAuto: false, magazine: 12, reloadSpeed: 1, maxRange: 120, falloffStart: 40, falloffEnd: 120, falloffLeft: 0.3, spread: 1.5, recoil: 0.25 } },
+  { id: 'smg', label: 'SMG', hint: 'Automática, cadência alta, pente 30', values: { basedOn: 'SMG', sound: 'SMG', ammo: 'SMG', damage: 22, headshot: 1.5, impactForce: 40, penetration: 0.05, fireRate: 13, fullAuto: true, magazine: 30, reloadSpeed: 1, maxRange: 120, falloffStart: 30, falloffEnd: 90, falloffLeft: 0.3, spread: 3, recoil: 0.3 } },
+  { id: 'rifle', label: 'Rifle', hint: 'Automática, equilibrada, pente 30', values: { basedOn: 'Carbine Rifle', sound: 'Carbine Rifle', ammo: 'Rifle', damage: 32, headshot: 1.8, impactForce: 75, penetration: 0.1, fireRate: 10, fullAuto: true, magazine: 30, reloadSpeed: 1, maxRange: 120, falloffStart: 47.5, falloffEnd: 120, falloffLeft: 0.3, spread: 3, recoil: 0.33 } },
+  { id: 'shotgun', label: 'Shotgun', hint: 'Bomba, dano alto de perto, pente 8', values: { basedOn: 'Pump Shotgun', sound: 'Pump Shotgun', ammo: 'Shotgun', damage: 29, headshot: 1.2, impactForce: 100, penetration: 0.05, fireRate: 1.1, fullAuto: false, magazine: 8, reloadSpeed: 1, maxRange: 35, falloffStart: 10, falloffEnd: 35, falloffLeft: 0.2, spread: 6, recoil: 0.6 } },
+  { id: 'sniper', label: 'Sniper', hint: 'Ferrolho, dano alto, longo alcance', values: { basedOn: 'Sniper Rifle', sound: 'Sniper Rifle', ammo: 'Sniper', damage: 101, headshot: 2, impactForce: 150, penetration: 0.3, fireRate: 0.8, fullAuto: false, magazine: 10, reloadSpeed: 1, maxRange: 1000, falloffStart: 500, falloffEnd: 1000, falloffLeft: 0.6, spread: 0.5, recoil: 0.8 } },
+]
+
 function WeaponPanel({ project, update }: { project: Project; update: (fn: (p: Project) => Project) => void }) {
   const w = project.weapon
   const set = <K extends keyof typeof w>(k: K, v: (typeof w)[K]) => update((p) => ({ ...p, weapon: { ...p.weapon, [k]: v } }))
@@ -540,12 +561,21 @@ function WeaponPanel({ project, update }: { project: Project; update: (fn: (p: P
       <Section title="Arma">
         <Text label="Nome (roda de armas e inventário)" value={w.displayName} onChange={(v) => set('displayName', v)} />
         <Text label="Código (usado para dar a arma)" mono value={w.code} onChange={(v) => set('code', v.toUpperCase().replace(/[^A-Z0-9_]/g, ''))} />
+        <div className="flex flex-col gap-1">
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-sand/55">Preset por classe</span>
+          <div className="grid grid-cols-5 gap-1">
+            {CLASS_PRESETS.map((c) => (
+              <button key={c.id} type="button" title={c.hint} onClick={() => update((p) => ({ ...p, weapon: { ...p.weapon, ...c.values } }))}
+                className="vl-cut-sm h-7 border border-sand/20 text-[11px] text-sand/75 transition-colors hover:border-sand/60 hover:text-sand">{c.label}</button>
+            ))}
+          </div>
+        </div>
         <Pick label="Baseada em (manuseio, animações, recarga)" value={w.basedOn} options={BASE_WEAPONS.map((b) => [b, b])} onChange={(v) => set('basedOn', v)} />
         <div className="flex flex-col gap-1.5 vl-cut-sm border border-sand/10 p-3">
           {bars.map(([l, v]) => (
             <div key={l} className="flex items-center gap-2">
               <span className="w-16 font-mono text-[10px] uppercase text-sand/55">{l}</span>
-              <div className="h-1.5 flex-1 bg-sand/10"><div className="h-full bg-wine" style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></div>
+              <div className="h-1.5 flex-1 bg-sand/10"><div className="h-full bg-sand" style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></div>
             </div>
           ))}
         </div>

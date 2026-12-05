@@ -14,7 +14,7 @@ function Row({ label, children, mono }: { label: string; children: ReactNode; mo
   )
 }
 
-/** Conta no Launcher: só leitura. Senha, MFA e plano se gerenciam no site (o Launcher nunca lida com senha). */
+/** Conta no Launcher: tudo dentro do app (dados lidos da API, que é quem decide). Licenças e PCs têm telas próprias. */
 export function Account({ onSessionLost, onLogout }: { onSessionLost: () => void; onLogout?: () => void }) {
   const { data: me, error } = useLoad(api.me, onSessionLost)
   return (
@@ -28,16 +28,11 @@ export function Account({ onSessionLost, onLogout }: { onSessionLost: () => void
               <div className="flex flex-col gap-2 p-3">
                 <Row label="E-mail" mono><span className="truncate" title={me.email}>{me.email}</span></Row>
                 <Row label="Plano"><Badge tone={me.plan === 'free' ? 'muted' : 'wine'}>{PLAN_LABEL[me.plan] ?? me.plan}</Badge></Row>
-                <Row label="Duas etapas">{me.mfaEnabled ? 'Ativa' : 'Desativada (recomendado ativar)'}</Row>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <Button variant="ghost" onClick={() => void api.openSite('/painel')}>Editar no site</Button>
-                  <Button variant="ghost" onClick={() => void api.openSite('/painel/seguranca')}>{me.mfaEnabled ? 'Segurança no site' : 'Ativar duas etapas'}</Button>
-                </div>
               </div>
             </Panel>
             <Panel title="Sessão">
               <div className="flex flex-col gap-2 p-3 text-xs text-sand/75">
-                <p>Conectado neste PC (<span className="font-mono text-sand" title={me.device.name}>{me.device.name}</span>) pelo navegador.</p>
+                <p>Conectado neste PC (<span className="font-mono text-sand" title={me.device.name}>{me.device.name}</span>) com e-mail + key.</p>
                 {onLogout ? <div><Button variant="ghost" onClick={onLogout}>Sair deste PC</Button></div> : null}
               </div>
             </Panel>

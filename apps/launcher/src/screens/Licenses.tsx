@@ -74,7 +74,6 @@ export function Licenses({ onSessionLost, onChanged }: { onSessionLost: () => vo
             <p className="text-[11px] leading-snug text-sand/55">Ao ativar, a key fica presa a este PC (HWID) para sempre: não dá para desvincular. Key grátis: pegue com <span className="font-mono text-sand">/key</span> no Discord do VELLUM; é uma por PC e por conta. Upgrade: ative a key nova aqui.</p>
             <div className="flex gap-2">
               <Button type="submit" disabled={busy || !key.trim()}>Ativar</Button>
-              <Button type="button" variant="ghost" onClick={() => void api.openSite('/precos')}>Comprar no site</Button>
             </div>
           </form>
         </Panel>

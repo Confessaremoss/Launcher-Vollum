@@ -24,11 +24,16 @@ const TOOLS: QuickTool[] = [
   { route: 'vehicle', group: 'Carros', name: 'Vehicle Editor', text: 'Abrir .yft/.ytd/.meta ou o .zip do addon e ver a estrutura real.', keys: 'Ctrl 8' },
   { route: 'livery', group: 'Carros', name: 'Texture Studio', text: 'Texturas do .ytd, UV map real por slot e livery no 3D.', keys: 'Ctrl 9' },
   { route: 'handling', group: 'Carros', name: 'Handling', text: 'handling.meta com presets e pista de testes com o próprio carro.', keys: 'Ctrl 0' },
+  { route: 'tattoo', group: 'Tatuagens', name: 'Criador de Tatuagens', text: 'Tatuagens no corpo 3D e pack FiveM com coleção, loja e comando de teste.' },
   { route: 'vault', group: 'Cloud Vault', name: 'Cloud Vault', text: 'Guardar e restaurar projetos, texturas e packs.', keys: 'Ctrl 7' },
 ]
 
-/** Novidades por versão (vazio no lançamento 0.0.0.0). Formato: { version: '0.0.1', notes: ['...'] }. */
-const NEWS: Array<{ version: string; notes: string[] }> = []
+/** Changelog local (sem rede): o que mudou nas últimas versões. */
+const NEWS: Array<{ version: string; notes: string[] }> = [
+  { version: '0.46.0', notes: ['Interface em inglês por padrão, com português e espanhol.', 'Handling Lab: curva contínua de força × arrasto, Setup A vs. B, frenagem, G lateral e alertas de física.', 'Presets de arma por classe, pontos de encaixe no 3D e ajuste fino + espelhar nas tatuagens.'] },
+  { version: '0.45.0', notes: ['Texture Studio lista as texturas pedidas pelo modelo mesmo sem imagem e mostra o UV do carro inteiro.'] },
+  { version: '0.44.0', notes: ['Texturas do carro de todos os .ytd e das embutidas, com alfa real e diagnóstico.', 'UV map com canal automático e resolução de exportação.'] },
+]
 
 function when(iso: string): string {
   const d = new Date(iso)
@@ -122,7 +127,6 @@ export function Overview({ onSessionLost, onLicenses, onOpen }: { onSessionLost:
           <div className="flex h-9 items-center justify-end gap-2">
             {me ? <Badge tone={me.plan === 'free' ? 'muted' : 'wine'}>{me.plan === 'free' ? 'Plano grátis' : me.plan}</Badge> : null}
             {me?.plan === 'free' ? <Button onClick={onLicenses}><Icon name="licenses" className="h-3.5 w-3.5" />Ativar licença</Button> : null}
-            <button type="button" onClick={() => void api.openSite('/painel')} title="Painel no site" aria-label="Painel no site" className={btn('secondary', 'icon')}><Icon name="external" className="h-3.5 w-3.5" /></button>
           </div>
 
           <section aria-label="Projetos recentes" className="flex flex-col">

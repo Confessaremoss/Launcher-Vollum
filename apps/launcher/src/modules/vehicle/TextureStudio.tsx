@@ -8,7 +8,7 @@ import type { AppRoute } from '../../app/moduleRegistry'
 import { errorMessage } from '../../messages'
 import { StepHeader } from '../../ui'
 import { editedYtd } from './packer'
-import { vehicleStore, viewTexturePng } from './store'
+import { loadVehicle, vehicleStore, viewTexturePng } from './store'
 import { ALL, VehicleViewer } from './viewer'
 import { buildSlots, type Slot } from './textureSources'
 import { CostTag, ShieldToggle } from '../../app/plan'
@@ -55,6 +55,8 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [thumbs, setThumbs] = useState<Map<string, string>>(new Map())
+  const [opening, setOpening] = useState<string | null>(null)
+  const [openErr, setOpenErr] = useState<string | null>(null)
 
   // Todas as texturas do 3D (+hi, .ytd, outros .ytd, embutidas); só as do .ytd do carro são regravadas no export.
   const textures = vehicle?.view ?? []
@@ -204,8 +206,22 @@ export function TextureStudio({ onOpen }: { onOpen: (r: AppRoute) => void }) {
       <div className="grid h-full place-items-center bg-ink">
         <div className="flex w-[min(420px,90%)] flex-col items-center gap-3 border border-dashed border-sand/20 bg-ink-900 p-6 text-center text-xs text-sand/55">
           <p className="text-sm font-semibold text-sand">Nenhum veículo aberto</p>
-          <p>Carregue o .yft e o .ytd no Vehicle Editor. O Texture Studio usa o mesmo veículo.</p>
-          <button type="button" className={btn('primary', 'lg')} onClick={() => onOpen('vehicle')}>Abrir Vehicle Editor</button>
+          <p>Abra o carro aqui mesmo: .yft + .ytd (os .meta são opcionais) ou o .zip do addon. Ele fica aberto no Vehicle Editor também.</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <label className={`${btn('primary', 'lg')} cursor-pointer ${opening ? 'pointer-events-none opacity-40' : ''}`}>
+              {opening ? `Carregando: ${opening}` : 'Abrir arquivos ou .zip'}
+              <input type="file" multiple accept=".yft,.ytd,.meta,.zip" className="hidden" onChange={(e) => {
+                const files = e.target.files ? [...e.target.files] : []
+                e.target.value = ''
+                if (!files.length) return
+                setOpenErr(null)
+                setOpening('lendo')
+                void loadVehicle(files, (s) => setOpening(({ yft: 'modelo', ytd: 'texturas', preview: '3D' } as const)[s])).catch((err) => setOpenErr(errorMessage(err))).finally(() => setOpening(null))
+              }} />
+            </label>
+            <button type="button" className={btn('secondary', 'lg')} onClick={() => onOpen('vehicle')}>Vehicle Editor</button>
+          </div>
+          {openErr ? <p role="alert" className="text-sand">{openErr}</p> : null}
         </div>
       </div>
     )

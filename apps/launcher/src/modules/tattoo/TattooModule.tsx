@@ -109,6 +109,17 @@ export function TattooModule() {
 
   const current = list.find((t) => t.id === sel) ?? null
   const set = (patch: Partial<Tattoo>) => setList((l) => l.map((t) => (t.id === sel ? { ...t, ...patch } : t)))
+  /** Cópia do outro lado do corpo: ponto espelhado na superfície real, imagem invertida na horizontal, ângulo e X trocados. */
+  const mirror = (t: Tattoo) => {
+    const v = viewer.current
+    if (!v || !t.hit) return
+    if (list.length >= MAX) { setMsg(`Limite de ${MAX} tatuagens no pack.`); return }
+    const hit = v.mirrorHit(t.hit)
+    if (!hit) { setMsg(`${t.label}: não achei o mesmo ponto do outro lado do corpo. Posicione a cópia clicando no corpo.`); return }
+    const copy: Tattoo = { ...t, id: uid(), hit, x: -t.x, angle: -t.angle, flipH: !t.flipH, zone: v.zoneOf(hit) as Zone, label: `${t.label} (espelho)` }
+    setList((l) => [...l, copy])
+    setSel(copy.id)
+  }
 
   const add = async (files: FileList | null) => {
     if (!files) return
@@ -257,6 +268,7 @@ export function TattooModule() {
               <label className="grid h-7 grid-cols-[minmax(72px,38%)_1fr] items-center gap-2"><span className="text-sand/55">Preço (config)</span>
                 <input type="number" min={0} value={current.price} onChange={(e) => set({ price: Math.max(0, Number(e.target.value) || 0) })} className="h-7 min-w-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-right font-mono tabular-nums text-sand outline-none focus:border-sand" /></label>
               <p className="text-[11px] text-sand/35">{current.hit ? `Gênero ${current.gender === 'male' ? 'masculino' : 'feminino'} · clique no corpo de novo para mover.` : 'Clique no corpo para posicionar.'}</p>
+              <button type="button" className={btn()} disabled={!current.hit} title="Cria a mesma tatuagem do outro lado do corpo (braço/perna esquerdo ↔ direito)" onClick={() => mirror(current)}>Espelhar para o outro lado</button>
               <button type="button" className={btn()} onClick={() => { viewer.current?.remove(current.id); setList((l) => l.filter((t) => t.id !== current.id)); setSel(null) }}>Remover</button>
             </div>
           ) : <p className="p-3 text-sand/35">Escolha uma imagem da lista.</p>}

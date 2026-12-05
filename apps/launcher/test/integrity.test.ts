@@ -130,3 +130,20 @@ test('carro: txdName sem .ytd e handlingId fora do handling.meta bloqueiam', asy
   assert.ok(validateExport('c.zip', pack(veh('outra', 'CAR')), 'vehicle').errors.some((e) => /<txdName>outra<\/txdName> sem stream\/outra\.ytd/.test(e)))
   assert.ok(validateExport('c.zip', pack(veh('car', 'NAOEXISTE')), 'vehicle').errors.some((e) => /<handlingId>NAOEXISTE<\/handlingId> não existe/.test(e)))
 })
+
+test('pre-flight: sintaxe do fxmanifest, nomes repetidos e tamanho de textura', async () => {
+  const { manifestSyntax, duplicateNames, textureSizeProblems } = await import('../src/core/export/integrity.ts')
+  assert.deepEqual(manifestSyntax("fx_version 'cerulean'\ngame 'gta5'\nfiles {\n  'a.meta',\n}\ndata_file 'X' 'a.meta'\n-- ok"), [])
+  assert.ok(manifestSyntax("fx_version 'cerulean'\ngame 'gta5\n").includes('aspas sem fechar'))
+  assert.ok(manifestSyntax("fx_version 'cerulean'\nfiles {\n 'a'\n").some((p) => /chaves/.test(p)))
+  assert.ok(manifestSyntax("fx_version 'cerulean'\nprint('oi')\n").some((p) => /não é uma diretiva/.test(p)))
+  const enc = new TextEncoder()
+  const dup = duplicateNames(new Map([
+    ['a/meta/weapons.meta', enc.encode('<Item><Name>WEAPON_X</Name></Item>')],
+    ['b/meta/weapons.meta', enc.encode('<Item><Name>weapon_x</Name></Item>')],
+  ]))
+  assert.ok(dup.some((d) => /WEAPON_X|weapon_x/.test(d) && /mesmo hash/.test(d)))
+  assert.deepEqual(textureSizeProblems('t', 1024, 512), [])
+  assert.equal(textureSizeProblems('t', 1000, 512).length, 1)
+  assert.equal(textureSizeProblems('t', 4096, 4096).length, 1)
+})

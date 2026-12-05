@@ -16,7 +16,8 @@ export type License = {
 export type ConnectStart = { userCode: string; expiresIn: number; interval: number; opened: boolean; verificationUri: string }
 /** Ação de exportação: o custo em tokens (plano FREE) é decidido na API. */
 import { gate, type ExportAction, type Tokens } from './lib/licensing/tokens'
-import { validateExport } from './core/export/integrity'
+import { textureSizeProblems, validateExport } from './core/export/integrity'
+import { unzip } from './animator/export/zip'
 import { UserError } from './messages'
 export type { ExportAction, Tokens } from './lib/licensing/tokens'
 export type TokenEntry = { action: string; cost: number; balanceAfter: number; createdAt: string }
@@ -89,6 +90,8 @@ export const api = {
     const check = validateExport(fileName, bytes, action)
     if (check.errors.length) throw new UserError(`Exportação bloqueada: ${check.errors.slice(0, 6).join('; ')}${check.errors.length > 6 ? ` (+${check.errors.length - 6})` : ''}.`)
     // Avisos não bloqueiam: vão junto do caminho salvo, que todas as telas mostram.
+    // Pre-flight das texturas: tamanho de cada textura dos .ytd do pacote (potência de 2, até 2048 px).
+    check.warnings.push(...await texturePreflight(fileName, bytes))
     const warn = check.warnings.length ? ` · Atenção: ${check.warnings.join('; ')}` : ''
     const headers: Record<string, string> = { 'x-file-name': fileName, 'x-action': action }
     if (shieldOn && action !== 'raw' && action !== 'project') headers['x-shield'] = '1'
@@ -172,4 +175,19 @@ export const api = {
   },
   openWorkspace: () => invoke<string>('open_workspace'),
   logout: () => invoke<void>('logout'),
+}
+
+/** Lê o tamanho de cada textura dos .ytd (leitor nativo) e devolve os avisos. Falha de leitura não bloqueia aqui: o validador já barrou .ytd corrompido. */
+async function texturePreflight(fileName: string, bytes: Uint8Array): Promise<string[]> {
+  const ytds: Array<[string, Uint8Array]> = []
+  if (/\.ytd$/i.test(fileName)) ytds.push([fileName, bytes])
+  else if (/\.zip$/i.test(fileName)) {
+    try { for (const [p, b] of unzip(bytes)) if (/\.ytd$/i.test(p)) ytds.push([p.split('/').pop()!, b]) } catch { return [] }
+  }
+  const out: string[] = []
+  for (const [name, b] of ytds.slice(0, 40)) {
+    const list = await api.explorer.ytdInfo(b).catch(() => [])
+    for (const t of list) out.push(...textureSizeProblems(`${name} › ${t.name}`, t.width, t.height))
+  }
+  return out.length > 6 ? [...out.slice(0, 6), `+${out.length - 6} aviso(s) de textura`] : out
 }

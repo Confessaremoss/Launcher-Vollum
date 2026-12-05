@@ -126,7 +126,7 @@ export function Login({ onDone, email: initialEmail = '' }: { onDone: () => void
             {lost ? (
               <div className="vl-pop vl-cut-sm border border-line bg-ink-900 px-2.5 py-2 text-[11px] leading-snug text-mute">
                 <p>Por segurança a key não fica guardada em texto em lugar nenhum: nem o VELLUM consegue mostrá-la de novo.</p>
-                <p className="mt-1">Key grátis: o <span className="font-mono text-sand">/key</span> no Discord mostra quando você pegou (1 por conta). Key comprada: veja a compra em Licenças no site. Sem a key, fale com o suporte no Discord para o admin resetar.</p>
+                <p className="mt-1">Key grátis: o <span className="font-mono text-sand">/key</span> no Discord mostra quando você pegou (1 por conta). Key comprada ou perdida, fale com o suporte no Discord para o admin resetar.</p>
               </div>
             ) : null}
 
