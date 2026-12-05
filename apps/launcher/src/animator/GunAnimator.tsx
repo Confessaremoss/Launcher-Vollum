@@ -195,16 +195,19 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
 
   // Arma aberta em outra tela (Texturas): carrega aqui também, sem abrir o arquivo de novo.
   const loadedModel = useRef<{ name: string; buffer: ArrayBuffer } | null>(null)
-  useEffect(() => modelStore.subscribe(() => {
-    const m = modelStore.get()
-    if (!m || m === loadedModel.current || !stage.current) return
-    loadedModel.current = m
-    void stage.current.load(m.buffer.slice(0), m.name).then((i) => {
-      setInfo(i)
-      setSelected(null)
-      setVertexEditState(stage.current?.vertexEditState() ?? { count: 0, mesh: null, canUndo: false, canRedo: false })
-    }).catch(() => setError(tr('Não foi possível abrir a arma aberta na outra tela.')))
-  }), [])
+  useEffect(() => {
+    const off = modelStore.subscribe(() => {
+      const m = modelStore.get()
+      if (!m || m === loadedModel.current || !stage.current) return
+      loadedModel.current = m
+      void stage.current.load(m.buffer.slice(0), m.name).then((i) => {
+        setInfo(i)
+        setSelected(null)
+        setVertexEditState(stage.current?.vertexEditState() ?? { count: 0, mesh: null, canUndo: false, canRedo: false })
+      }).catch(() => setError(tr('Não foi possível abrir a arma aberta na outra tela.')))
+    })
+    return () => { off() }
+  }, [])
 
   const openProject = async (file: File) => {
     try {

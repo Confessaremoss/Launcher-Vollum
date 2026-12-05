@@ -9,6 +9,7 @@ import { suggestTexName, validTexName, ytdProblem } from '../animator/export/tex
 import { effectImages, effectModels, modelStore, projectStore } from '../animator/store'
 import { newMaterialOverride, type MaterialOverride } from '../animator/types'
 import { errorMessage } from '../messages'
+import { readWeaponModel } from '../animator/openModel'
 import { CostTag, ShieldToggle } from '../app/plan'
 import { tr } from '../i18n'
 
