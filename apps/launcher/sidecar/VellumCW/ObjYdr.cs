@@ -1,6 +1,6 @@
 // .obj → .ydr de prop (pelúcia): um shader default.sps por material, textura difusa pelo nome, malha estática
 // sem esqueleto, no layout de vértice GTAV1 (posição, normal, cor, UV), via XML do CodeWalker.
-// Entrada: { cmd:"objydr", obj, out, name, textures:{ material: nomeDaTextura }, yUp?:true, scale?:1, skip?:[nomes de malha] }
+// Entrada: { cmd:"objydr", obj, out, name, textures:{ material: nomeDaTextura }, yUp?:true, scale?:1, pivot?:[x,y,z], rot?:[x,y,z], skip?:[nomes de malha] }
 // Saída: { ok, meshes:[{name, material, triangles}], bbMin, bbMax, bsCentre, bsRadius, triangles }
 // O que não dá para garantir aqui: aparência in-game (o default.sps não tem normal/specular) e colisão (não há).
 using System;
@@ -83,6 +83,11 @@ public static class ObjYdr
         var outFile = (string)req["out"];
         bool yUp = req["yUp"] == null || (bool)req["yUp"];
         float scale = req["scale"] != null ? (float)req["scale"] : 1f;
+        // Pivô (ponto do .obj que vira a origem do modelo = ponto de encaixe/pendurar) e rotação do modelo (graus, no .obj).
+        Vector3 V3(JsonNode n) => n is JsonArray arr && arr.Count == 3 ? new Vector3((float)arr[0], (float)arr[1], (float)arr[2]) : Vector3.Zero;
+        var pivot = V3(req["pivot"]);
+        var rotDeg = V3(req["rot"]);
+        var rot = Matrix.RotationYawPitchRoll(MathUtil.DegreesToRadians(rotDeg.Y), MathUtil.DegreesToRadians(rotDeg.X), MathUtil.DegreesToRadians(rotDeg.Z));
         if (!(scale > 0.001f && scale < 1000f)) return new { ok = false, error = "escala inválida" };
         var skip = new HashSet<string>((req["skip"]?.AsArray() ?? new JsonArray()).Select(x => (string)x));
         var texOf = req["textures"] as JsonObject;
@@ -93,8 +98,8 @@ public static class ObjYdr
         var meshes = all.Where(m => !skip.Contains(m.Name)).ToList();
         if (meshes.Count == 0) return new { ok = false, error = "o .obj não tem faces (ou todas as malhas foram desmarcadas)" };
         // Blender/OBJ: Y para cima. GTA: Z para cima. (x, y, z) → (x, -z, y).
-        Vector3 Pos(int i) { var p = v[i] * scale; return yUp ? new Vector3(p.X, -p.Z, p.Y) : p; }
-        Vector3 Nrm(int i) { var n = vn[i]; return yUp ? new Vector3(n.X, -n.Z, n.Y) : n; }
+        Vector3 Pos(int i) { var p = Vector3.TransformNormal(v[i] - pivot, rot) * scale; return yUp ? new Vector3(p.X, -p.Z, p.Y) : p; }
+        Vector3 Nrm(int i) { var n = Vector3.Normalize(Vector3.TransformNormal(vn[i], rot)); return yUp ? new Vector3(n.X, -n.Z, n.Y) : n; }
 
         // Um shader por material.
         var materials = meshes.Select(m => m.Material).Distinct().ToList();

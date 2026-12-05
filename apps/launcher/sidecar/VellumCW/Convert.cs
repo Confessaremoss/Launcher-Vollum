@@ -66,9 +66,12 @@ public static class Convert
             // quadrado chapado na frente da roupa. Só saem quando há outra malha de verdade.
             var real = geos.Where(g => !GlbWriter.IsAuxPlane(g)).ToList();
             if (real.Count > 0) { skipped += geos.Count - real.Count; geos = real; }
+            int gi = 0;
             foreach (var g in geos)
             {
-                if (glb.AddGeometry(g)) meshes++;
+                gi++;
+                // Nome e texturas no extras do glTF: o Estúdio de pelúcias usa para lista de malhas e para reaproveitar o .ytd.
+                if (glb.AddGeometry(g, $"malha_{gi}", new { textures = ShaderTextures(g), samplers = ShaderSamplers(g) })) meshes++;
             }
         }
         if (meshes == 0) return new { ok = false, error = $"{Path.GetFileName(file)}: nenhuma malha legível (arquivo vazio, corrompido ou só com LOD sem geometria)" };

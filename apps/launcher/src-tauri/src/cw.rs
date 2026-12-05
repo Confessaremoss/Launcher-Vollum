@@ -107,7 +107,7 @@ pub fn stash(cache: &Path, bytes: &[u8], ext: &str) -> Result<PathBuf, ApiError>
 /// .ydd/.ydr → .glb pelo CodeWalker (com cache por conteúdo).
 pub fn model(cache: &Path, bytes: &[u8], ext: &str) -> Result<Vec<u8>, ApiError> {
     let src = stash(cache, bytes, ext)?;
-    let out = cache.join("glb4").join(format!("{}.glb", digest(bytes)));
+    let out = cache.join("glb5").join(format!("{}.glb", digest(bytes)));
     if !out.is_file() {
         request(json!({ "cmd": "model", "file": src, "out": out }), &|_| {})?;
     }

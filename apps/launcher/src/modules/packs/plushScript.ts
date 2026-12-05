@@ -3,7 +3,9 @@
 // /<comando>_ajuste para calibrar no jogo e imprimir a linha pronta do config.lua.
 
 export type Vec3 = [number, number, number]
-export type Attach = { preset: string; dict: string; clip: string; flag: number; bone: number; pos: Vec3; rot: Vec3 }
+/** hang: pendurada (sem animação do personagem), balançando com o movimento. swing em graus, damping 0–1. */
+export type Hang = { swing: number; damping: number }
+export type Attach = { preset: string; dict: string; clip: string; flag: number; bone: number; pos: Vec3; rot: Vec3; hang?: Hang | null }
 
 export const BONES: ReadonlyArray<{ id: number; name: string }> = [
   { id: 24817, name: 'SKEL_Spine2 (peito)' },
@@ -12,6 +14,10 @@ export const BONES: ReadonlyArray<{ id: number; name: string }> = [
   { id: 18905, name: 'SKEL_L_Hand (mão esquerda)' },
   { id: 28422, name: 'PH_R_Hand (encaixe mão direita)' },
   { id: 60309, name: 'PH_L_Hand (encaixe mão esquerda)' },
+  { id: 11816, name: 'SKEL_Pelvis (cintura)' },
+  { id: 51826, name: 'SKEL_R_Thigh (coxa direita)' },
+  { id: 58271, name: 'SKEL_L_Thigh (coxa esquerda)' },
+  { id: 31086, name: 'SKEL_Head (cabeça)' },
 ]
 
 export const PRESETS: ReadonlyArray<{ id: string; label: string; attach: Omit<Attach, 'preset'> }> = [
@@ -19,6 +25,8 @@ export const PRESETS: ReadonlyArray<{ id: string; label: string; attach: Omit<At
   { id: 'duas_maos', label: 'Carregar com as duas mãos', attach: { dict: 'anim@heists@box_carry@', clip: 'idle', flag: 49, bone: 60309, pos: [0.025, 0.08, 0.255], rot: [-145, 290, 0] } },
   { id: 'uma_mao', label: 'Segurar numa mão', attach: { dict: 'anim@heists@humane_labs@finale@keycards', clip: 'ped_a_enter_loop', flag: 49, bone: 18905, pos: [0.13, 0.15, 0], rot: [-100, 0, -20] } },
   { id: 'sem_anim', label: 'Só encaixar (sem animação)', attach: { dict: '', clip: '', flag: 0, bone: 57005, pos: [0.1, 0.02, -0.02], rot: [0, 0, 0] } },
+  { id: 'costas', label: 'Pendurar nas costas (mochila)', attach: { dict: '', clip: '', flag: 0, bone: 24818, pos: [-0.25, -0.15, 0], rot: [0, 90, 0], hang: { swing: 12, damping: 0.12 } } },
+  { id: 'cintura', label: 'Pendurar na cintura (chaveiro)', attach: { dict: '', clip: '', flag: 0, bone: 11816, pos: [0, 0.18, -0.1], rot: [0, 0, 90], hang: { swing: 20, damping: 0.08 } } },
 ]
 
 export const defaultAttach = (): Attach => ({ preset: 'abraco', ...structuredClone(PRESETS[0]!.attach) })
@@ -30,6 +38,7 @@ export function attachProblems(name: string, a: Attach): string[] {
   if (a.dict && !/^[A-Za-z0-9_@.\-]{1,96}$/.test(a.clip)) out.push(`${name}: clip de animação inválido`)
   if (!Number.isInteger(a.bone) || a.bone < 0 || a.bone > 65535) out.push(`${name}: osso inválido`)
   if (![...a.pos, ...a.rot, a.flag].every((n) => Number.isFinite(n))) out.push(`${name}: posição/rotação inválida`)
+  if (a.hang && !(a.hang.swing >= 0 && a.hang.swing <= 60 && a.hang.damping > 0 && a.hang.damping < 1)) out.push(`${name}: balanço 0–60° e amortecimento entre 0 e 1`)
   return out
 }
 
@@ -41,7 +50,7 @@ export function configLua(items: ReadonlyArray<{ name: string; label: string; at
 Config = {}
 Config.Comando = ${lstr(command)}
 Config.Pelucias = {
-${items.map((i) => `  [${lstr(i.name)}] = { modelo = ${lstr(i.name)}, label = ${lstr(i.label)}, dict = ${lstr(i.attach.dict)}, clip = ${lstr(i.attach.clip)}, flag = ${i.attach.flag | 0}, bone = ${i.attach.bone | 0}, pos = { x = ${n(i.attach.pos[0])}, y = ${n(i.attach.pos[1])}, z = ${n(i.attach.pos[2])} }, rot = { x = ${n(i.attach.rot[0])}, y = ${n(i.attach.rot[1])}, z = ${n(i.attach.rot[2])} } },`).join('\n')}
+${items.map((i) => `  [${lstr(i.name)}] = { modelo = ${lstr(i.name)}, label = ${lstr(i.label)}, dict = ${lstr(i.attach.dict)}, clip = ${lstr(i.attach.clip)}, flag = ${i.attach.flag | 0}, bone = ${i.attach.bone | 0}, pos = { x = ${n(i.attach.pos[0])}, y = ${n(i.attach.pos[1])}, z = ${n(i.attach.pos[2])} }, rot = { x = ${n(i.attach.rot[0])}, y = ${n(i.attach.rot[1])}, z = ${n(i.attach.rot[2])} }${i.attach.hang ? `, hang = { swing = ${n(i.attach.hang.swing)}, damping = ${n(i.attach.hang.damping)} }` : ''} },`).join('\n')}
 }
 `
 }
@@ -107,6 +116,27 @@ local function usar(nome)
   attach(cfg, obj)
   playAnim(cfg)
   active = { obj = obj, cfg = cfg, nome = nome }
+  if cfg.hang then
+    -- Pendurada: balança com o movimento do personagem (mola amortecida sobre a rotação do encaixe).
+    CreateThread(function()
+      local bone = GetPedBoneIndex(PlayerPedId(), cfg.bone)
+      local pitch, vp, roll, vr = 0.0, 0.0, 0.0, 0.0
+      while active and active.obj == obj do
+        Wait(0)
+        local p = PlayerPedId()
+        local v = GetEntitySpeedVector(p, true)
+        local s = cfg.hang.swing
+        local tp = math.max(-s, math.min(s, -v.y * 4.0))
+        local tr = math.max(-s, math.min(s, v.x * 4.0))
+        vp = (vp + (tp - pitch) * 0.06) * (1.0 - cfg.hang.damping)
+        vr = (vr + (tr - roll) * 0.06) * (1.0 - cfg.hang.damping)
+        pitch, roll = pitch + vp, roll + vr
+        if math.abs(vp) + math.abs(vr) > 0.01 or math.abs(pitch) + math.abs(roll) > 0.05 then
+          AttachEntityToEntity(obj, p, bone, cfg.pos.x, cfg.pos.y, cfg.pos.z, cfg.rot.x + pitch, cfg.rot.y + roll, cfg.rot.z, true, true, false, true, 1, true)
+        end
+      end
+    end)
+  end
   -- Correr, cair ou levar soco interrompe a animação: reaplica enquanto a pelúcia estiver na mão.
   CreateThread(function()
     while active and active.obj == obj do
@@ -195,7 +225,7 @@ export function readme(pack: string, items: ReadonlyArray<{ name: string; label:
     `  /${command}_ajuste     calibra o encaixe: setas e PgUp/PgDn movem, com Shift giram, Enter imprime a linha para o config.lua`,
     '',
     'Pelúcias:',
-    ...items.map((i) => `  ${i.name} — ${i.label} (anim: ${i.attach.dict ? `${i.attach.dict} / ${i.attach.clip}` : 'nenhuma'}, osso ${i.attach.bone})`),
+    ...items.map((i) => `  ${i.name} — ${i.label} (${i.attach.hang ? `pendurada, balanço ${i.attach.hang.swing}°` : `anim: ${i.attach.dict ? `${i.attach.dict} / ${i.attach.clip}` : 'nenhuma'}`}, osso ${i.attach.bone})`),
     '',
     'ox_inventory (data/items.lua):',
     ...items.map((i) => `  ['${i.name}'] = { label = '${i.label.replace(/'/g, "\\'")}', weight = 200, stack = false, close = true, client = { export = '${pack}.usarItem' } },`),
