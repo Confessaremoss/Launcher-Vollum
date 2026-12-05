@@ -9,7 +9,7 @@ function Row({ label, children, mono }: { label: string; children: ReactNode; mo
   return (
     <div className="grid min-h-[30px] grid-cols-[minmax(96px,30%)_minmax(0,1fr)] items-center gap-3">
       <span className="truncate text-xs text-sand/55">{label}</span>
-      <span className={`flex h-7 min-w-0 items-center truncate rounded-[2px] border border-sand/10 bg-ink-800 px-2 text-xs text-sand ${mono ? 'font-mono tabular-nums' : ''}`}>{children}</span>
+      <span className={`flex h-7 min-w-0 items-center truncate vl-cut-sm border border-sand/10 bg-ink-800 px-2 text-xs text-sand ${mono ? 'font-mono tabular-nums' : ''}`}>{children}</span>
     </div>
   )
 }

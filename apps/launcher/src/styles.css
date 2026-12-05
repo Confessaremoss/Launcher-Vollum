@@ -6,7 +6,7 @@
   body {
     margin: 0;
     background: var(--color-black);
-    color: #A1A1AA;
+    color: #A0A0A0;
     font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
     user-select: none;
@@ -14,23 +14,23 @@
   input, code { user-select: text; }
 }
 
-/* ---- identidade visual: Clean Dark (só preto, branco e cinza) ----
+/* ---- identidade visual: preto, branco e cinza (referência: protótipo de tela do VELLUM) ----
    Os nomes antigos (sand/ink/wine) continuam como apelidos para não reescrever cada tela:
-   sand = texto principal #FAFAFA · ink = fundo #09090B · ink-900/800 = superfícies #121215/#18181B
-   wine = borda/seleção #27272A · wine-hover = texto secundário/aviso #A1A1AA. */
+   sand = texto #FFFFFF · ink = fundo #000000 · ink-900 = área de trabalho #0C0C0C · ink-800 = painel #171717
+   wine = linha/seleção #292929 · wine-hover = texto secundário #A0A0A0. */
 @theme {
-  --color-black: #09090B;
-  --color-champagne: #FAFAFA;
-  --color-silver: #A1A1AA;
-  --color-sand: #FAFAFA;
-  --color-ink: #09090B;
-  --color-ink-900: #121215;
-  --color-ink-800: #18181B;
-  --color-vp: #18181B;      /* fundo do viewport 3D: peça escura não some no preto */
-  --color-wine: #27272A;
-  --color-wine-hover: #A1A1AA;
-  --color-line: #27272A;
-  --color-mute: #A1A1AA;
+  --color-black: #000000;
+  --color-champagne: #FFFFFF;
+  --color-silver: #A0A0A0;
+  --color-sand: #FFFFFF;
+  --color-ink: #000000;
+  --color-ink-900: #0C0C0C;
+  --color-ink-800: #171717;
+  --color-vp: #0B0B0B;      /* fundo do viewport 3D */
+  --color-wine: #292929;
+  --color-wine-hover: #A0A0A0;
+  --color-line: #292929;
+  --color-mute: #A0A0A0;
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Inter', sans-serif;
   --font-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
   --ease-vellum: cubic-bezier(0.2, 0, 0, 1);
@@ -39,10 +39,10 @@
 }
 @layer base {
   body { font-family: var(--font-sans); }
-  ::selection { background: #FAFAFA; color: #09090B; }
+  ::selection { background: #FFFFFF; color: #000000; }
   :focus-visible { outline: 2px solid var(--color-sand); outline-offset: 2px; }
   ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-thumb { background: rgb(250 250 250 / 0.18); border-radius: 0; }
+  ::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.18); border-radius: 0; }
   /* Números alinhados em contadores, quadros, resoluções e XYZ. */
   input[type='number'], .font-mono, kbd { font-variant-numeric: tabular-nums; }
   kbd { white-space: nowrap; }
@@ -50,7 +50,7 @@
   aside, nav { transition: width 200ms var(--ease-vellum); }
 }
 @utility grain {
-  background-image: radial-gradient(rgb(250 250 250 / 0.05) 1px, transparent 1px);
+  background-image: radial-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 @keyframes vl-glow { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.8; } }
@@ -70,6 +70,11 @@
 .vl-splash-glow { animation: vl-splash-glow 1.6s ease-out both; }
 .vl-splash { transition: opacity 0.35s ease; }
 .vl-splash-out { opacity: 0; pointer-events: none; }
+/* ---- cantos recortados: dois cantos opostos em diagonal (botões, painéis, campos, miniaturas) ---- */
+.vl-cut { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+.vl-cut-sm { clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px)); }
+.vl-cut-lg { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
+
 /* ---- movimento: entrada de tela, troca de aba, feedback ---- */
 @keyframes vl-tab-in { from { opacity: 0; transform: translateX(var(--vl-dx, 8px)); } to { opacity: 1; transform: none; } }
 @keyframes vl-pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
@@ -93,8 +98,8 @@ button:not(:disabled):active { transform: scale(0.98); }
 .vl-range::-webkit-slider-runnable-track {
   height: 12px;
   background:
-    linear-gradient(#FAFAFA, #FAFAFA) 0 50% / var(--p, 0%) 2px no-repeat,
-    linear-gradient(rgb(250 250 250 / 0.15), rgb(250 250 250 / 0.15)) 0 50% / 100% 1px no-repeat;
+    linear-gradient(#FFFFFF, #FFFFFF) 0 50% / var(--p, 0%) 2px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.15), rgb(255 255 255 / 0.15)) 0 50% / 100% 1px no-repeat;
 }
-.vl-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 6px; height: 12px; background: #FAFAFA; border: 0; border-radius: 0; }
-.vl-range:focus-visible { outline: 1px solid #FAFAFA; outline-offset: 1px; }
+.vl-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 6px; height: 12px; background: #FFFFFF; border: 0; border-radius: 0; }
+.vl-range:focus-visible { outline: 1px solid #FFFFFF; outline-offset: 1px; }

@@ -3,11 +3,13 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { diffuseOf, wrapUvTriangles } from './textureSources'
 
 export type ViewMode = 'solid' | 'texture' | 'wire' | 'xray'
 export type CamView = 'front' | 'back' | 'left' | 'right' | 'top' | 'reset'
 
 /** Textura difusa de uma malha: a primeira que não é normal/specular. */
+
 export function diffuseSlot(textures: string[]): string | null {
   return textures.find((t) => !/(_n|_s|_nrm|_spec|normal|spec)(\b|$)/i.test(t)) ?? textures[0] ?? null
 }
@@ -20,6 +22,8 @@ export class VehicleViewer {
   private root: THREE.Group | null = null
   private meshes = new Map<string, THREE.Mesh>()
   private maps = new Map<string, THREE.Texture>()
+  /** Mesma textura com o alfa original (vidro, decal, recorte). */
+  private alphaMaps = new Map<string, THREE.Texture>()
   private grid = new THREE.GridHelper(20, 40, 0x3a3a3a, 0x242424)
   private helpers = new THREE.Group()
   private mode: ViewMode = 'texture'
@@ -40,7 +44,7 @@ export class VehicleViewer {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     host.appendChild(this.renderer.domElement)
     this.renderer.domElement.className = 'block h-full w-full'
-    this.scene.background = new THREE.Color(0x18181b)
+    this.scene.background = new THREE.Color(0x171717)
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2a2a, 1.6))
     const key = new THREE.DirectionalLight(0xffffff, 1.8)
     key.position.set(4, 6, 5)
@@ -95,8 +99,11 @@ export class VehicleViewer {
       const node = mesh.name ? mesh : mesh.parent
       const name = node?.name || `malha ${this.meshes.size}`
       mesh.name = name
-      const extras = (node?.userData ?? {}) as { textures?: string[] }
-      mesh.userData.slot = diffuseSlot(extras.textures ?? [])
+      const extras = (node?.userData ?? {}) as { textures?: string[]; samplers?: Record<string, string>; bucket?: string }
+      // Difusa pelo parâmetro real do shader (DiffuseSampler); livery = DiffuseSampler2, no UV1.
+      mesh.userData.slot = diffuseOf({ samplers: extras.samplers, textures: extras.textures ?? [] })
+      mesh.userData.livery = extras.samplers?.DiffuseSampler2?.toLowerCase() ?? null
+      mesh.userData.bucket = extras.bucket ?? 'opaque'
       mesh.userData.textures = (extras.textures ?? []).map((t) => t.toLowerCase())
       if (!mesh.geometry.getAttribute('normal')) mesh.geometry.computeVertexNormals()
       mesh.material = new THREE.MeshStandardMaterial({ color: 0xb8b8b8, metalness: 0, roughness: 0.85, side: THREE.DoubleSide })
@@ -125,28 +132,40 @@ export class VehicleViewer {
       this.scene.remove(this.root)
     }
     for (const t of this.maps.values()) t.dispose()
+    for (const t of this.alphaMaps.values()) t.dispose()
     this.maps.clear()
+    this.alphaMaps.clear()
     this.meshes.clear()
     this.helpers.clear()
     this.root = null
     this.dirty = true
   }
 
-  /** Textura PNG de um slot do .ytd (aplica nas malhas que usam esse slot como difusa). */
-  async setSlotTexture(slot: string, png: Uint8Array) {
-    const url = URL.createObjectURL(new Blob([new Uint8Array(png)], { type: 'image/png' }))
-    try {
-      const tex = await new THREE.TextureLoader().loadAsync(url)
-      tex.flipY = false
-      tex.colorSpace = THREE.SRGBColorSpace
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-      tex.anisotropy = 8
-      this.maps.get(slot.toLowerCase())?.dispose()
-      this.maps.set(slot.toLowerCase(), tex)
-      this.applyMode()
-    } finally {
-      URL.revokeObjectURL(url)
+  /** Textura PNG de um slot (aplica nas malhas que usam esse slot como difusa). alpha = cópia com o alfa original. */
+  async setSlotTexture(slot: string, png: Uint8Array, alpha?: Uint8Array | null) {
+    const key = slot.toLowerCase()
+    const tex = await loadTexture(png)
+    this.maps.get(key)?.dispose()
+    this.maps.set(key, tex)
+    if (alpha) {
+      const a = await loadTexture(alpha)
+      this.alphaMaps.get(key)?.dispose()
+      this.alphaMaps.set(key, a)
     }
+    this.applyMode()
+  }
+
+  /** Malhas com shader de alfa/decal/recorte que usam o slot: só elas precisam da cópia com alfa. */
+  needsAlpha(slot: string): boolean {
+    const s = slot.toLowerCase()
+    return [...this.meshes.values()].some((m) => m.userData.slot === s && m.userData.bucket !== 'opaque')
+  }
+
+  /** Malhas que têm textura no 3D agora (diagnóstico). */
+  texturedCount(): { meshes: number; textured: number } {
+    let textured = 0
+    for (const m of this.meshes.values()) if (this.maps.has(String(m.userData.slot ?? ''))) textured++
+    return { meshes: this.meshes.size, textured }
   }
 
   setMode(mode: ViewMode) { this.mode = mode; this.applyMode() }
@@ -154,14 +173,22 @@ export class VehicleViewer {
   private applyMode() {
     for (const [name, mesh] of this.meshes) {
       const m = mesh.material as THREE.MeshStandardMaterial
-      const map = this.mode === 'texture' ? this.maps.get(String(mesh.userData.slot ?? '')) ?? null : null
+      const slot = String(mesh.userData.slot ?? '')
+      const bucket = String(mesh.userData.bucket ?? 'opaque')
+      const alphaMap = bucket !== 'opaque' ? this.alphaMaps.get(slot) ?? null : null
+      const map = this.mode === 'texture' ? alphaMap ?? this.maps.get(slot) ?? null : null
+      const blend = this.mode === 'texture' && !!alphaMap && (bucket === 'alpha' || bucket === 'decal')
       m.map = map
       m.color.set(map ? 0xffffff : 0xb8b8b8)
       m.wireframe = this.mode === 'wire'
-      m.transparent = this.mode === 'xray'
+      m.transparent = this.mode === 'xray' || blend
       m.opacity = this.mode === 'xray' ? 0.28 : 1
-      m.depthWrite = this.mode !== 'xray'
-      m.emissive.set(name === this.selected || this.marked.has(name) ? 0xfafafa : 0x000000)
+      m.alphaTest = this.mode === 'texture' && alphaMap && bucket === 'cutout' ? 0.5 : 0
+      m.depthWrite = this.mode !== 'xray' && !blend
+      // Decal fica colado na carroceria: empurra na profundidade para não piscar.
+      m.polygonOffset = bucket === 'decal'
+      m.polygonOffsetFactor = bucket === 'decal' ? -1 : 0
+      m.emissive.set(name === this.selected || this.marked.has(name) ? 0xffffff : 0x000000)
       m.emissiveIntensity = this.marked.has(name) && name !== this.selected ? 0.5 : 1
       m.needsUpdate = true
       mesh.visible = !this.hidden.has(name)
@@ -177,7 +204,7 @@ export class VehicleViewer {
   setHelpers(opts: { grid: boolean; bounds: boolean; pivots: boolean }) {
     this.grid.visible = opts.grid
     this.helpers.clear()
-    if (this.root && opts.bounds) this.helpers.add(new THREE.Box3Helper(new THREE.Box3().setFromObject(this.root), 0xfafafa))
+    if (this.root && opts.bounds) this.helpers.add(new THREE.Box3Helper(new THREE.Box3().setFromObject(this.root), 0xffffff))
     if (opts.pivots) {
       for (const mesh of this.meshes.values()) {
         if (!mesh.visible) continue
@@ -209,7 +236,7 @@ export class VehicleViewer {
   setMarker(v: [number, number, number] | null) {
     if (!v) { this.marker?.removeFromParent(); this.marker = null; this.dirty = true; return }
     if (!this.marker) {
-      this.marker = new THREE.Mesh(new THREE.SphereGeometry(this.size * 0.012, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfafafa, depthTest: false }))
+      this.marker = new THREE.Mesh(new THREE.SphereGeometry(this.size * 0.012, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }))
       this.marker.renderOrder = 10
       this.scene.add(this.marker)
     }
@@ -258,15 +285,35 @@ export class VehicleViewer {
   /** Malhas que usam o slot (como difusa ou em qualquer parâmetro do shader). */
   private usesSlot(mesh: THREE.Mesh, slot: string): boolean {
     const s = slot.toLowerCase()
-    return String(mesh.userData.slot ?? '') === s || ((mesh.userData.textures as string[] | undefined) ?? []).includes(s)
+    return String(mesh.userData.slot ?? '') === s || mesh.userData.livery === s || ((mesh.userData.textures as string[] | undefined) ?? []).includes(s)
+  }
+
+  /** Canais UV que as malhas do slot têm (UV0 = base, UV1 = livery). */
+  uvChannels(slot: string): { uv0: boolean; uv1: boolean; meshes: number } {
+    let uv0 = false
+    let uv1 = false
+    let meshes = 0
+    for (const m of this.meshes.values()) {
+      if (!this.usesSlot(m, slot)) continue
+      meshes++
+      uv0 ||= !!m.geometry.getAttribute('uv')
+      uv1 ||= !!m.geometry.getAttribute('uv1')
+    }
+    return { uv0, uv1, meshes }
   }
 
   /** Triângulos UV (u0,v0,u1,v1,u2,v2...) das malhas que usam o slot; canal 1 = UV de livery. */
-  uvTriangles(slot: string, channel: 0 | 1 = 0): Float32Array {
+  /**
+   * channel 'auto': cada malha no canal que o shader usa para o slot (livery/DiffuseSampler2 = UV1,
+   * o resto = UV0). Saída já trazida para 0–1 por triângulo (UV repetido do GTA).
+   */
+  uvTriangles(slot: string, channel: 0 | 1 | 'auto' = 'auto'): Float32Array {
     const out: number[] = []
+    const s = slot.toLowerCase()
     for (const mesh of this.meshes.values()) {
       if (!this.usesSlot(mesh, slot)) continue
-      const uv = mesh.geometry.getAttribute(channel === 1 ? 'uv1' : 'uv')
+      const ch = channel === 'auto' ? (mesh.userData.livery === s && mesh.userData.slot !== s ? 1 : 0) : channel
+      const uv = mesh.geometry.getAttribute(ch === 1 ? 'uv1' : 'uv')
       if (!uv) continue
       const idx = mesh.geometry.getIndex()
       const n = idx ? idx.count : uv.count
@@ -275,7 +322,7 @@ export class VehicleViewer {
         out.push(uv.getX(k), uv.getY(k))
       }
     }
-    return new Float32Array(out)
+    return wrapUvTriangles(out)
   }
 
   dispose() {
@@ -288,5 +335,20 @@ export class VehicleViewer {
     this.renderer.dispose()
     this.renderer.forceContextLoss()
     this.renderer.domElement.remove()
+  }
+}
+
+async function loadTexture(png: Uint8Array): Promise<THREE.Texture> {
+  const url = URL.createObjectURL(new Blob([new Uint8Array(png)], { type: 'image/png' }))
+  try {
+    const tex = await new THREE.TextureLoader().loadAsync(url)
+    // glTF e GTA: UV com origem no canto de cima; não inverter.
+    tex.flipY = false
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+    tex.anisotropy = 8
+    return tex
+  } finally {
+    URL.revokeObjectURL(url)
   }
 }

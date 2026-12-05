@@ -16,10 +16,10 @@ import { at, drag, fmtLap, gearTop, LAP_METERS, redlineKmh, summarize, wheelForc
 type Source = ClassId | 'vehicle' | 'file'
 const ALL_KEYS = Object.values(FIELDS).flat()
 const cls = (id: ClassId) => CLASSES.find((c) => c.id === id)!
-const CARD = 'rounded-[2px] border border-sand/10 bg-ink-900'
+const CARD = 'vl-cut-sm border border-sand/10 bg-ink-900'
 const MONO_LABEL = 'font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55'
 const ord = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`
-const SAND = '#FAFAFA', WINE = '#FAFAFA', DIM = 'rgba(236,211,181,0.35)', FAINT = 'rgba(236,211,181,0.08)'
+const SAND = '#FFFFFF', WINE = '#FFFFFF', DIM = 'rgba(236,211,181,0.35)', FAINT = 'rgba(236,211,181,0.08)'
 
 function xmlFromParams(name: string, p: Params): string {
   const h = new Handling(template(name), name)
@@ -123,13 +123,13 @@ export function HandlingLab() {
     } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(false) }
   }
 
-  const solid = 'inline-flex h-7 shrink-0 items-center rounded-[2px] border border-sand bg-sand px-2.5 text-xs font-medium text-ink'
+  const solid = 'inline-flex h-7 shrink-0 items-center vl-cut-sm border border-sand bg-sand px-2.5 text-xs font-medium text-ink'
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-ink">
       {/* Topo */}
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-sand/10 px-4">
-        <span className="grid size-8 shrink-0 place-items-center rounded-[2px] border border-sand/20 bg-ink-900"><Icon name="gauge" className="h-4 w-4 text-sand" /></span>
+        <span className="grid size-8 shrink-0 place-items-center vl-cut-sm border border-sand/20 bg-ink-900"><Icon name="gauge" className="h-4 w-4 text-sand" /></span>
         <span className="shrink-0 text-sm font-semibold text-sand">Handling Lab</span>
         <span className="min-w-0 truncate text-xs text-sand/35">edits apply instantly</span>
         <span className="ml-auto hidden font-mono text-[11px] text-sand/35 sm:inline">Recomputes as you drag</span>
@@ -143,13 +143,13 @@ export function HandlingLab() {
           <div className="flex flex-col gap-2.5 border-b border-sand/10 p-4">
             <div className="flex items-center justify-between"><span className="font-semibold text-sand">Vehicle</span><span className={MONO_LABEL}>{klass.label}</span></div>
             <select value={source} onChange={(e) => pickSource(e.target.value as Source)} aria-label="Vehicle"
-              className="h-9 rounded-[2px] border border-sand/20 bg-ink-800 px-2.5 text-sm text-sand outline-none focus:border-sand">
+              className="h-9 vl-cut-sm border border-sand/20 bg-ink-800 px-2.5 text-sm text-sand outline-none focus:border-sand">
               {vHandling ? <option value="vehicle">{vehicle?.name ?? vHandling.name} (Vehicle Editor)</option> : null}
               {source === 'file' ? <option value="file">{name} (arquivo)</option> : null}
               {CLASSES.map((c) => <option key={c.id} value={c.id}>{c.label} stock</option>)}
             </select>
             <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(e.dataTransfer.files[0]) }}
-              className="flex cursor-pointer items-center gap-3 rounded-[2px] border border-dashed border-sand/20 px-3 py-3 text-sand/55 hover:border-sand/[0.38] hover:text-sand/75">
+              className="flex cursor-pointer items-center gap-3 vl-cut-sm border border-dashed border-sand/20 px-3 py-3 text-sand/55 hover:border-sand/[0.38] hover:text-sand/75">
               <Icon name="upload" className="h-4 w-4 shrink-0" />
               <span className="leading-snug">Drop your <span className="font-mono text-sand/75">handling.meta</span> here or click to upload</span>
               <input type="file" accept=".meta,.xml" className="hidden" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = '' }} />
@@ -165,7 +165,7 @@ export function HandlingLab() {
           <nav className="flex flex-wrap gap-1 border-b border-sand/10 px-4 py-3" role="tablist" aria-label="Categorias">
             {TABS.map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                className={`h-7 rounded-[2px] border px-2.5 text-xs ${tab === k ? 'border-sand/20 bg-ink-800 text-sand' : 'border-transparent text-sand/55 hover:text-sand'}`}>{l}</button>
+                className={`h-7 vl-cut-sm border px-2.5 text-xs ${tab === k ? 'border-sand/20 bg-ink-800 text-sand' : 'border-transparent text-sand/55 hover:text-sand'}`}>{l}</button>
             ))}
           </nav>
           <ul className="min-h-0 flex-1 overflow-y-auto">
@@ -213,7 +213,7 @@ function Tour({ step, onStep }: { step: number; onStep: (s: number | null) => vo
   const [title, text] = TOUR[step]!
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/70" role="dialog" aria-modal="true" aria-label="Tour do Handling Lab">
-      <div className="flex w-[min(420px,92vw)] flex-col gap-3 rounded-[2px] border border-sand/20 bg-ink-900 p-5 text-xs text-sand/75">
+      <div className="flex w-[min(420px,92vw)] flex-col gap-3 vl-cut-sm border border-sand/20 bg-ink-900 p-5 text-xs text-sand/75">
         <p className="flex items-center gap-3 font-mono text-[10px] uppercase tabular-nums tracking-[0.16em] text-sand/55"><span aria-hidden="true" className="h-px w-6 bg-wine" />{step + 1} / {TOUR.length}</p>
         <p className="text-sm font-semibold text-sand">{title}</p>
         <p className="leading-relaxed">{text}</p>
@@ -237,7 +237,7 @@ function ParamRow({ f, value, range, classLabel, onChange }: { f: Field; value: 
         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-sand">{f.label}</span>
         <input type="number" value={Number(value.toFixed(digits))} step={f.step} min={f.min} max={f.max} aria-label={`${f.label} valor`}
           onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) onChange(v) }}
-          className="h-6 w-20 rounded-[2px] border border-transparent bg-transparent px-1 text-right font-mono text-[13px] font-semibold tabular-nums text-sand outline-none hover:border-sand/20 focus:border-sand focus:bg-ink-800" />
+          className="h-6 w-20 vl-cut-sm border border-transparent bg-transparent px-1 text-right font-mono text-[13px] font-semibold tabular-nums text-sand outline-none hover:border-sand/20 focus:border-sand focus:bg-ink-800" />
       </div>
       <span className="-mt-1 font-mono text-[10px] text-sand/35">{f.key}{f.inModel ? '' : ' · não entra nas métricas'}</span>
       <p className="text-[11px] leading-snug text-sand/55">{f.help}</p>
@@ -318,7 +318,7 @@ function FullThrottle({ sim }: { sim: Summary }) {
       <div className="flex items-center justify-between gap-2">
         <Gauge value={s.v * 3.6} max={vMax} text={(s.v * 3.6).toFixed(0)} unit="KM/H" ticks={Array.from({ length: vMax / 50 }, (_, i) => (i + 1) * 50)} />
         <Gauge value={s.rpm * 100} max={100} text={`${Math.round(s.rpm * 100)}%`} unit="RPM %" ticks={[20, 40, 60, 80]} warnFrom={0.85} />
-        <div className="flex w-[88px] shrink-0 flex-col items-center gap-1 rounded-[2px] border border-sand/20 bg-ink-800 py-3">
+        <div className="flex w-[88px] shrink-0 flex-col items-center gap-1 vl-cut-sm border border-sand/20 bg-ink-800 py-3">
           <span className={MONO_LABEL}>Gear</span>
           <span className="font-mono text-4xl font-semibold leading-none tabular-nums text-sand">{s.gear}</span>
           <span className="font-mono text-[10px] tabular-nums text-sand/55">of {sim.gears}</span>
@@ -405,8 +405,8 @@ function SpeedChart({ run, refRun, refLabel }: { run: Run; refRun: Run; refLabel
         <Axes xMax={1000} yMax={yMax} xUnit="m" yUnit="km/h" xTicks={[0, 250, 500, 750, 1000]} yTicks={ticksOf(yMax, 4)} />
         <polyline points={line(refRun)} fill="none" stroke="rgba(236,211,181,0.45)" strokeWidth="1.3" />
         <polyline points={line(run)} fill="none" stroke={SAND} strokeWidth="1.8" />
-        {refRun.shifts.filter((s) => s.x <= 1000).map((s, i) => <circle key={`r${i}`} cx={sx(s.x, 1000)} cy={sy(s.v * 3.6, yMax)} r="2" fill="#121215" stroke="rgba(236,211,181,0.45)" />)}
-        {run.shifts.filter((s) => s.x <= 1000).map((s, i) => <circle key={i} cx={sx(s.x, 1000)} cy={sy(s.v * 3.6, yMax)} r="2.4" fill="#121215" stroke={SAND} />)}
+        {refRun.shifts.filter((s) => s.x <= 1000).map((s, i) => <circle key={`r${i}`} cx={sx(s.x, 1000)} cy={sy(s.v * 3.6, yMax)} r="2" fill="#0C0C0C" stroke="rgba(236,211,181,0.45)" />)}
+        {run.shifts.filter((s) => s.x <= 1000).map((s, i) => <circle key={i} cx={sx(s.x, 1000)} cy={sy(s.v * 3.6, yMax)} r="2.4" fill="#0C0C0C" stroke={SAND} />)}
         <text x={W - PAD.r - 2} y={labB} textAnchor="end" fontSize="8" fill="rgba(236,211,181,0.6)" className="font-mono">{refLabel} {refRun.t1000?.toFixed(2) ?? '—'} s</text>
         <text x={W - PAD.r - 2} y={labA} textAnchor="end" fontSize="8" fontWeight="600" fill={SAND} className="font-mono">Your setup {run.t1000?.toFixed(2) ?? '—'} s</text>
       </svg>
@@ -452,16 +452,16 @@ function DragRace({ run }: { run: Run }) {
   return (
     <Card title="Drag race, 1000 m" right={<span className="inline-flex gap-1" aria-hidden="true"><span className="size-1.5 rounded-full bg-sand/20" /><span className="size-1.5 rounded-full bg-sand/20" /><span className="size-1.5 rounded-full bg-sand/20" /></span>}>
       <div className="flex gap-2">
-        <select value={opp} onChange={(e) => setOpp(e.target.value)} aria-label="Oponente" className="h-9 min-w-0 flex-1 rounded-[2px] border border-sand/20 bg-ink-800 px-2.5 text-sm text-sand outline-none focus:border-sand">
+        <select value={opp} onChange={(e) => setOpp(e.target.value)} aria-label="Oponente" className="h-9 min-w-0 flex-1 vl-cut-sm border border-sand/20 bg-ink-800 px-2.5 text-sm text-sand outline-none focus:border-sand">
           {CLASSES.flatMap((c) => [<option key={c.id} value={c.id}>{c.label} stock</option>, <option key={`${c.id}:up`} value={`${c.id}:up`}>{c.label} upgraded</option>])}
         </select>
         <button type="button" className={`${btn('primary')} h-9 px-4`} onClick={() => { setStarted(true); pb.play() }}>Race</button>
       </div>
-      <div className="relative rounded-[2px] border border-sand/10 bg-ink-800 px-3 pb-6 pt-2">
+      <div className="relative vl-cut-sm border border-sand/10 bg-ink-800 px-3 pb-6 pt-2">
         <div className="pointer-events-none absolute inset-x-3 bottom-6 top-2">
           {[250, 500, 750].map((m) => <span key={m} className="absolute inset-y-0 w-px bg-sand/10" style={{ left: `${m / 10}%` }} />)}
           <span className="absolute inset-x-0 top-1/2 border-t border-dashed border-sand/10" />
-          <span className="absolute inset-y-0 right-0 w-1.5 bg-[repeating-linear-gradient(0deg,#FAFAFA_0_4px,#18181B_4px_8px)]" />
+          <span className="absolute inset-y-0 right-0 w-1.5 bg-[repeating-linear-gradient(0deg,#FFFFFF_0_4px,#171717_4px_8px)]" />
         </div>
         {lane('Your setup', xA, SAND)}
         {lane(oppName, xB, 'rgba(236,211,181,0.45)')}

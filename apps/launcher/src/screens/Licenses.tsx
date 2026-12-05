@@ -69,7 +69,7 @@ export function Licenses({ onSessionLost, onChanged }: { onSessionLost: () => vo
             <label className="grid grid-cols-[minmax(72px,40%)_minmax(0,1fr)] items-center gap-2 text-xs text-sand/55">
               Chave
               <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="VLM-XXXX-XXXX-XXXX-XXXX" spellCheck={false} required
-                className="h-7 min-w-0 rounded-[2px] border border-sand/20 bg-ink-800 px-2 font-mono text-xs text-sand outline-none placeholder:text-sand/35 focus:border-sand" />
+                className="h-7 min-w-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 font-mono text-xs text-sand outline-none placeholder:text-sand/35 focus:border-sand" />
             </label>
             <p className="text-[11px] leading-snug text-sand/55">Ao ativar, a key fica presa a este PC (HWID) para sempre: não dá para desvincular. Key grátis: pegue com <span className="font-mono text-sand">/key</span> no Discord do VELLUM; é uma por PC e por conta. Upgrade: ative a key nova aqui.</p>
             <div className="flex gap-2">

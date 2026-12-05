@@ -1,6 +1,7 @@
 // Exporta a malha de uma prévia (glb) como .obj + .mtl e desenha o layout UV em PNG transparente.
 import * as THREE from 'three'
 import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js'
+import { wrapUvTriangles } from '../../modules/vehicle/textureSources'
 
 export function toObj(root: THREE.Object3D, baseName: string): { obj: string; mtl: string } {
   const materials = new Set<string>()
@@ -15,7 +16,7 @@ export function toObj(root: THREE.Object3D, baseName: string): { obj: string; mt
   return { obj, mtl: mtl || `newmtl material\nKd 1 1 1\nmap_Kd ${baseName}_diff.png\n` }
 }
 
-/** Triângulos UV (0..1) de todas as malhas, já com V para baixo como no Photoshop. */
+/** Triângulos UV (0..1) de todas as malhas, com V para baixo como no Photoshop (o glb do sidecar já vem assim). UV repetido fora de 0–1 volta para o quadrado por triângulo. */
 export function uvTriangles(root: THREE.Object3D): Float32Array[] {
   const out: Float32Array[] = []
   root.traverse((o) => {
@@ -30,7 +31,7 @@ export function uvTriangles(root: THREE.Object3D): Float32Array[] {
       tris[i * 2] = uv.getX(v)
       tris[i * 2 + 1] = uv.getY(v)
     }
-    out.push(tris)
+    out.push(wrapUvTriangles(tris))
   })
   return out
 }
@@ -44,8 +45,8 @@ export function drawUv(canvas: HTMLCanvasElement, tris: Float32Array[], opts: { 
   if (!ctx) return
   ctx.clearRect(0, 0, size, size)
   ctx.lineWidth = Math.max(1, size / 1024)
-  ctx.strokeStyle = opts.color ?? '#FAFAFA'
-  ctx.fillStyle = 'rgba(39, 39, 42, 0.55)'
+  ctx.strokeStyle = opts.color ?? '#FFFFFF'
+  ctx.fillStyle = 'rgba(41, 41, 41, 0.55)'
   const flip = opts.flipV ?? false
   let tri = 0
   for (const t of tris) {

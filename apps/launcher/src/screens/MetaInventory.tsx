@@ -31,7 +31,7 @@ export function MetaInventory({ onAnimator }: { onAnimator: () => void }) {
         <nav className="flex flex-col border-b border-sand/10 p-2 md:border-b-0 md:border-r">
           {files.map(([n], i) => (
             <button key={n} type="button" onClick={() => { setActive(i); setCopied(false) }}
-              className={`h-[30px] truncate px-3 text-left font-mono text-xs ${i === active ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}>
+              className={`h-[30px] truncate px-3 text-left font-mono text-xs ${i === active ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FFFFFF]' : 'text-sand/55 hover:text-sand'}`}>
               {n}
             </button>
           ))}
@@ -41,9 +41,9 @@ export function MetaInventory({ onAnimator }: { onAnimator: () => void }) {
             <Badge tone="muted">{file[0]}</Badge>
             <span className="flex shrink-0 gap-1.5">
               <button type="button" onClick={() => { void navigator.clipboard.writeText(file[1]); setCopied(true) }}
-                className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">{copied ? 'Copiado' : 'Copiar'}</button>
+                className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">{copied ? 'Copiado' : 'Copiar'}</button>
               <button type="button" onClick={() => void api.openWorkspace()}
-                className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">Mostrar na pasta</button>
+                className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">Mostrar na pasta</button>
             </span>
           </div>
           <pre className="max-h-[60vh] overflow-auto p-4 font-mono text-[11.5px] leading-relaxed text-sand/75 select-text">{file[1]}</pre>

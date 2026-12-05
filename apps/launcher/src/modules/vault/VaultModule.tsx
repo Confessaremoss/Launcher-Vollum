@@ -18,7 +18,7 @@ import { isModel, loadModelObject } from './model3d'
 
 const CATS: Array<[VaultCategory | 'all', string]> = [['all', 'Tudo'], ['armas', 'Armas'], ['roupas', 'Roupas'], ['texturas', 'Texturas'], ['projetos', 'Projetos']]
 const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
-const field = 'h-8 w-full rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-sm text-sand outline-none focus:border-sand'
+const field = 'h-8 w-full vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-sm text-sand outline-none focus:border-sand'
 
 function useThumbUrl(thumb?: Uint8Array) {
   const url = useMemo(() => (thumb ? URL.createObjectURL(new Blob([new Uint8Array(thumb)], { type: 'image/png' })) : null), [thumb])
@@ -35,7 +35,7 @@ function Thumb({ item }: { item: VaultItem }) {
       {url ? <img src={url} alt="" className="absolute inset-0 h-full w-full object-contain p-3" /> : (
         <span className="absolute inset-0 grid place-items-center text-sand/35"><Icon name={ICON_BY_CAT[item.category] ?? 'vault'} className="h-8 w-8" /></span>
       )}
-      <span className="absolute left-2 top-2 inline-flex h-4 items-center whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-1.5 font-mono text-[10px] text-sand/75">.{item.type}</span>
+      <span className="absolute left-2 top-2 inline-flex h-4 items-center whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-900 px-1.5 font-mono text-[10px] text-sand/75">.{item.type}</span>
     </div>
   )
 }
@@ -97,7 +97,7 @@ function ImportDialog({ file, onClose, onSaved }: { file: File; onClose: () => v
           </div>
         </div>
         <label className="flex flex-col gap-1 text-sand/55">Descrição (opcional)
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={400} className="w-full resize-none rounded-[2px] border border-sand/20 bg-ink-800 px-2 py-1.5 text-sm text-sand outline-none focus:border-sand" />
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={400} className="w-full resize-none vl-cut-sm border border-sand/20 bg-ink-800 px-2 py-1.5 text-sm text-sand outline-none focus:border-sand" />
         </label>
         <p className="truncate font-mono text-[10px] text-sand/35">{file.name} · {size(file.size)}</p>
         {error ? <p className="text-sand">{error}</p> : null}
@@ -246,7 +246,7 @@ export function VaultModule({ onOpen }: { onOpen: (r: AppRoute) => void }) {
       </header>
       {msg ? <p role="status" className="flex gap-3 border-b border-sand/10 px-3 py-1.5 text-xs text-sand/75"><span className="min-w-0 flex-1 break-words">{msg}</span><button type="button" className="shrink-0 text-sand/35 hover:text-sand" onClick={() => setMsg(null)}>fechar</button></p> : null}
       <div className="flex h-11 shrink-0 items-center gap-2 overflow-hidden border-b border-sand/10 px-6 text-xs">
-        <label className="flex h-7 w-60 min-w-[140px] shrink items-center gap-1.5 rounded-[2px] border border-sand/20 bg-ink-800 px-2 focus-within:border-sand">
+        <label className="flex h-7 w-60 min-w-[140px] shrink items-center gap-1.5 vl-cut-sm border border-sand/20 bg-ink-800 px-2 focus-within:border-sand">
           <Icon name="search" className="h-3.5 w-3.5 text-sand/35" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou descrição…" aria-label="Buscar" className="min-w-0 flex-1 bg-transparent text-sand outline-none placeholder:text-sand/35" />
         </label>
@@ -254,7 +254,7 @@ export function VaultModule({ onOpen }: { onOpen: (r: AppRoute) => void }) {
           {CATS.map(([c, l]) => <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={segItem(cat === c)}>{l}</button>)}
         </div>
         <span className="min-w-0 flex-1" />
-        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Ordenar" className="h-7 shrink-0 rounded-[2px] border border-sand/20 bg-ink-800 px-2 text-sand">
+        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Ordenar" className="h-7 shrink-0 vl-cut-sm border border-sand/20 bg-ink-800 px-2 text-sand">
           <option value="date">Mais recentes</option><option value="size">Maiores</option><option value="name">Nome</option>
         </select>
         <div className={segGroup} role="group" aria-label="Exibição">

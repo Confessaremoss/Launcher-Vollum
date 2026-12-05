@@ -1,8 +1,8 @@
-// Receita única dos botões e segmentados do design system (v0.app): 28px, 2px de raio, borda 1px seca.
+// Receita única dos botões e segmentados: 28px, dois cantos recortados em diagonal, borda 1px seca.
 export type BtnVariant = 'secondary' | 'primary' | 'accent' | 'ghost' | 'active'
 export type BtnSize = 'md' | 'lg' | 'icon'
 
-const BASE = 'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border text-xs font-medium transition-[color,background-color,border-color,transform] duration-150 disabled:pointer-events-none disabled:opacity-40'
+const BASE = 'vl-cut-sm inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border text-xs font-medium transition-[color,background-color,border-color,transform] duration-150 disabled:pointer-events-none disabled:opacity-40'
 const SIZE: Record<BtnSize, string> = { md: 'h-7 px-2.5', lg: 'h-9 px-3', icon: 'h-7 w-7 px-0' }
 const LOOK: Record<BtnVariant, string> = {
   // Principal: um por tela.
@@ -20,7 +20,7 @@ export function btn(variant: BtnVariant = 'secondary', size: BtnSize = 'md'): st
 }
 
 /** Grupo segmentado: nunca encolhe nem quebra. */
-export const segGroup = 'inline-flex h-7 shrink-0 overflow-hidden rounded-[2px] border border-sand/20'
+export const segGroup = 'vl-cut-sm inline-flex h-7 shrink-0 overflow-hidden border border-sand/20'
 export function segItem(on: boolean): string {
-  return `h-full whitespace-nowrap px-2.5 text-xs transition-colors duration-150 ${on ? 'bg-sand/[0.08] text-sand shadow-[inset_0_-1px_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`
+  return `h-full whitespace-nowrap px-2.5 text-xs transition-colors duration-150 ${on ? 'bg-sand/[0.08] text-sand shadow-[inset_0_-1px_0_#FFFFFF]' : 'text-sand/55 hover:text-sand'}`
 }

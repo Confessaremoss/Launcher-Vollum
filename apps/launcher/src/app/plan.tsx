@@ -48,9 +48,9 @@ export const isPro = isPaid
 export function Coin() {
   return (
     <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0" aria-hidden="true">
-      <circle cx="8" cy="8" r="7" fill="#FAFAFA" stroke="#FAFAFA" strokeWidth="1" />
-      <circle cx="8" cy="8" r="4.6" fill="none" stroke="#FAFAFA" strokeOpacity="0.35" strokeWidth="0.8" />
-      <path d="M5.6 5.2 8 11l2.4-5.8" fill="none" stroke="#FAFAFA" strokeWidth="1.3" strokeLinejoin="round" />
+      <circle cx="8" cy="8" r="7" fill="#FFFFFF" stroke="#FFFFFF" strokeWidth="1" />
+      <circle cx="8" cy="8" r="4.6" fill="none" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="0.8" />
+      <path d="M5.6 5.2 8 11l2.4-5.8" fill="none" stroke="#FFFFFF" strokeWidth="1.3" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -73,7 +73,7 @@ export function TokenCoin({ onClick, wide = false }: { onClick?: () => void; wid
     : `Plano FREE: ${Math.max(0, t.balance ?? 0)} tokens (renova para ${t.allowance ?? 100} a cada 30 dias)`
   return (
     <button type="button" onClick={click} title={title}
-      className={`flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border px-2 font-mono text-[11px] uppercase tabular-nums tracking-[0.06em] text-sand ${wide ? 'w-full' : ''} ${empty ? 'border-wine hover:bg-wine/[0.18]' : 'border-sand/20 hover:border-sand/[0.38]'}`}>
+      className={`flex h-7 shrink-0 items-center gap-1.5 vl-cut-sm border px-2 font-mono text-[11px] uppercase tabular-nums tracking-[0.06em] text-sand ${wide ? 'w-full' : ''} ${empty ? 'border-wine hover:bg-wine/[0.18]' : 'border-sand/20 hover:border-sand/[0.38]'}`}>
       <Coin /><span>{balanceLabel(t)}</span>
     </button>
   )
@@ -103,7 +103,7 @@ export function UpgradeModal({ onLicenses }: { onLicenses: () => void }) {
   if (!code) return null
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/70" role="dialog" aria-modal="true" aria-label="Plano PRO">
-      <div className="flex w-[min(420px,92vw)] flex-col gap-3 rounded-[2px] border border-sand/20 bg-ink-900 p-5 text-xs text-sand/75">
+      <div className="flex w-[min(420px,92vw)] flex-col gap-3 vl-cut-sm border border-sand/20 bg-ink-900 p-5 text-xs text-sand/75">
         <p className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55"><span aria-hidden="true" className="h-px w-6 bg-wine" />{code === 'sem_tokens' ? 'Tokens insuficientes' : code === 'key_free_necessaria' ? 'Key grátis' : 'Recurso PRO'}</p>
         <p className="text-sm text-sand">{MESSAGES[code] ?? MESSAGES.recurso_pro}</p>
         {code === 'key_free_necessaria' ? <p className="leading-relaxed">No Discord do VELLUM use <span className="font-mono text-sand">/key</span>, depois em Licenças: Resgatar key → Ativar neste PC. A key fica presa a este PC para sempre; é uma por PC e por conta.</p> : null}
@@ -142,11 +142,11 @@ export function ShieldToggle({ compact = false }: { compact?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={active} onClick={click}
       title={pro ? 'Exporta só o que o FiveM usa, fxmanifest pronto para o Cfx Escrow, sem caminhos locais e com SHA256SUMS.txt. NÃO criptografa nada: sem subir no Cfx Escrow (Keymaster), quem tem o arquivo ou faz dump da cidade pega o modelo. Nem o Escrow é inquebrável.' : 'Exclusivo do plano PRO'}
-      className={`flex h-7 w-full items-center gap-2 rounded-[2px] border px-2.5 text-xs ${active ? 'border-wine bg-wine/[0.18] text-sand' : 'border-sand/20 bg-ink-900 text-sand/75 hover:border-sand/[0.38] hover:text-sand'}`}>
+      className={`flex h-7 w-full items-center gap-2 vl-cut-sm border px-2.5 text-xs ${active ? 'border-wine bg-wine/[0.18] text-sand' : 'border-sand/20 bg-ink-900 text-sand/75 hover:border-sand/[0.38] hover:text-sand'}`}>
       <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" aria-hidden="true"><path d={pro ? 'M8 1.5 13.5 3.5v4c0 3.2-2.3 5.8-5.5 7-3.2-1.2-5.5-3.8-5.5-7v-4z' : 'M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v7h-9z'} fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
       <span className="min-w-0 flex-1 truncate text-left">{compact ? 'PRO Shield' : 'PRO Shield (pacote limpo + Escrow)'}</span>
-      {pro ? <span className={`h-3.5 w-6 shrink-0 rounded-[2px] border ${active ? 'border-wine bg-wine' : 'border-sand/20'} relative`}><span className={`absolute top-[1px] size-2.5 rounded-[1px] bg-sand ${active ? 'right-[1px]' : 'left-[1px]'}`} /></span>
-        : <span className="shrink-0 rounded-[2px] border border-wine px-1 font-mono text-[10px] text-sand">PRO</span>}
+      {pro ? <span className={`h-3.5 w-6 shrink-0 vl-cut-sm border ${active ? 'border-wine bg-wine' : 'border-sand/20'} relative`}><span className={`absolute top-[1px] size-2.5 rounded-[1px] bg-sand ${active ? 'right-[1px]' : 'left-[1px]'}`} /></span>
+        : <span className="shrink-0 vl-cut-sm border border-wine px-1 font-mono text-[10px] text-sand">PRO</span>}
     </button>
   )
 }

@@ -8,7 +8,7 @@ import { unzipAny, zip } from '../../animator/export/zip'
 import type { AppRoute } from '../../app/moduleRegistry'
 import { errorMessage } from '../../messages'
 import { StepHeader } from '../../ui'
-import { GLASS, WHEEL, isGlassPart, isWheelPart, loadVehicle, vehicleStore, type LoadStep } from './store'
+import { GLASS, WHEEL, isGlassPart, isWheelPart, loadVehicle, vehicleStore, viewTexturePng, type LoadStep } from './store'
 import type { VehicleInfo } from '../../api'
 import { FULL_ARMOR, buildPack, materialFor, needsPro } from './packer'
 import { windowIndex } from './armorScript'
@@ -45,6 +45,8 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
   const showAllRef = useRef<() => void>(() => {})
   const [step, setStep] = useState<LoadStep | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [texReport, setTexReport] = useState<string | null>(null)
+  const [texDetail, setTexDetail] = useState(false)
   const [mode, setMode] = useState<ViewMode>('texture')
   const [helpers, setHelpers] = useState({ grid: true, bounds: false, pivots: false })
   const [selected, setSelected] = useState<string | null>(null)
@@ -81,13 +83,21 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
     if (!v) return
     if (!vehicle) { v.clear(); return }
     let off = false
+    setTexReport(null)
     void (async () => {
       await v.load(vehicle.glb)
-      for (const t of vehicle.textures) {
-        if (off || !t.png) continue
-        const png = vehicleStore.replaced().get(t.name.toLowerCase()) ?? await api.explorer.readFile(t.png).catch(() => null)
-        if (png) await v.setSlotTexture(t.name, png)
+      let failed = 0
+      for (const t of vehicle.view) {
+        if (off) return
+        const png = await viewTexturePng(vehicle, t)
+        if (!png) { failed++; continue }
+        const alpha = v.needsAlpha(t.name) ? await viewTexturePng(vehicle, t, true) : null
+        await v.setSlotTexture(t.name, png, alpha)
       }
+      if (off) return
+      const c = v.texturedCount()
+      console.info(`[VELLUM][texturas] 3D: ${c.textured}/${c.meshes} malhas com textura; ${failed} textura(s) não decodificada(s)`)
+      setTexReport(`${vehicle.texLog[vehicle.texLog.length - 1] ?? ''}${failed ? ` · ${failed} textura(s) não decodificada(s)` : ''}`)
     })()
     setSelected(null)
     setMarked(new Set())
@@ -241,7 +251,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
         <nav className="ml-auto flex h-full shrink-0" role="tablist">
           {TABS.map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={!vehicle} onClick={() => setTab(k)} title={l}
-              className={`whitespace-nowrap px-3 text-xs transition-colors disabled:text-sand/35 ${tab === k ? 'text-sand shadow-[inset_0_-1px_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}>
+              className={`whitespace-nowrap px-3 text-xs transition-colors disabled:text-sand/35 ${tab === k ? 'text-sand shadow-[inset_0_-1px_0_#FFFFFF]' : 'text-sand/55 hover:text-sand'}`}>
               {l}
             </button>
           ))}
@@ -253,7 +263,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
         <aside className="flex w-[clamp(208px,14vw,288px)] shrink-0 flex-col border-r border-sand/10 bg-ink-900 text-xs">
           <StepHeader n={1} right={<span className="font-mono text-[10px] tabular-nums text-sand/35">{parts.length}</span>}>Hierarquia / objeto</StepHeader>
           <div className="p-2">
-            <label className="flex h-7 items-center gap-1.5 rounded-[2px] border border-sand/20 bg-ink-800 px-2 focus-within:border-sand">
+            <label className="flex h-7 items-center gap-1.5 vl-cut-sm border border-sand/20 bg-ink-800 px-2 focus-within:border-sand">
               <Icon name="search" className="h-3.5 w-3.5 text-sand/35" />
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar peça ou osso…" aria-label="Buscar" className="min-w-0 flex-1 bg-transparent text-sand outline-none placeholder:text-sand/35" />
             </label>
@@ -274,7 +284,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                 </div>
                 {list.map((n) => (
                   <button key={n} type="button" onClick={() => pickRef.current(n)} onDoubleClick={() => viewer.current?.focus(n)}
-                    className={`flex h-[26px] w-full items-center gap-1.5 pl-6 pr-3 text-left font-mono text-[11px] ${selected === n ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FAFAFA]' : marked.has(n) ? 'text-sand' : hidden.has(n) ? 'text-sand/35 line-through' : 'text-sand/55 hover:text-sand'}`}>
+                    className={`flex h-[26px] w-full items-center gap-1.5 pl-6 pr-3 text-left font-mono text-[11px] ${selected === n ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FFFFFF]' : marked.has(n) ? 'text-sand' : hidden.has(n) ? 'text-sand/35 line-through' : 'text-sand/55 hover:text-sand'}`}>
                     {marked.has(n) ? <span aria-label="marcada para remoção" className="size-1.5 shrink-0 bg-wine" /> : null}
                     <span className="min-w-0 flex-1 truncate" title={n}>{n.split('#')[1] ?? n}</span>
                     <span className="tabular-nums text-sand/35">{parts.find((p) => p.name === n)?.tris ?? 0}△</span>
@@ -286,7 +296,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
           {wheels.length ? (
             <div className="border-t border-sand/10">
               <p className="flex h-7 items-center px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">Rodas reais</p>
-              <div className="flex flex-wrap gap-1 px-3 pb-2">{wheels.map((w) => <span key={w} className="inline-flex h-4 items-center rounded-[2px] border border-sand/20 px-1 font-mono text-[10px] text-sand/75">{w}</span>)}</div>
+              <div className="flex flex-wrap gap-1 px-3 pb-2">{wheels.map((w) => <span key={w} className="inline-flex h-4 items-center vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/75">{w}</span>)}</div>
             </div>
           ) : null}
         </aside>
@@ -349,10 +359,17 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                     </label>
             </div>
             <div className="grid grid-cols-3 gap-px border border-sand/10 bg-sand/10">
-              {([['Peças', String(parts.length)], ['Texturas', String(vehicle?.textures.length ?? 0)], ['Pacote', vehicle ? mb(vehicle.size) : '—']] as const).map(([l, v]) => (
+              {([['Peças', String(parts.length)], ['Texturas', String(vehicle?.view.length ?? 0)], ['Pacote', vehicle ? mb(vehicle.size) : '—']] as const).map(([l, v]) => (
                 <div key={l} className="bg-ink-900 px-2 py-1.5"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sand/55">{l}</p><p className="truncate font-mono text-sm tabular-nums text-sand">{v}</p></div>
               ))}
             </div>
+            {vehicle && texReport ? (
+              <div className="vl-cut border border-line bg-ink-800 px-2 py-1.5 text-[11px] leading-snug text-mute">
+                <p className="break-words"><span className="font-mono uppercase tracking-[0.12em] text-sand/70">Texturas · </span>{texReport}</p>
+                <button type="button" className="mt-1 text-[10px] text-sand/60 underline-offset-2 hover:text-sand hover:underline" onClick={() => setTexDetail((d) => !d)}>{texDetail ? 'ocultar diagnóstico' : 'ver diagnóstico'}</button>
+                {texDetail ? <ul className="mt-1 max-h-40 overflow-y-auto font-mono text-[10px] text-sand/60">{vehicle.texLog.map((l, i) => <li key={i} className="break-words">{l}</li>)}</ul> : null}
+              </div>
+            ) : null}
             <div className="grid grid-cols-2 gap-1">
               <button type="button" className={btn()} disabled={at === 0} onClick={() => setAt((a) => Math.max(0, a - 1))}>Desfazer</button>
               <button type="button" className={btn()} disabled={at >= history.length - 1} onClick={() => setAt((a) => Math.min(history.length - 1, a + 1))}>Refazer</button>
@@ -374,7 +391,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                 <dt className="text-sand/55">Malha</dt><dd className="truncate font-mono text-sand" title={selected}>{selected}</dd>
                 <dt className="text-sand/55">Osso</dt><dd className="truncate font-mono text-sand">{p?.bone || '—'}</dd>
                 <dt className="text-sand/55">Triângulos</dt><dd className="font-mono tabular-nums text-sand">{p?.tris ?? 0}</dd>
-                <dt className="text-sand/55">Texturas</dt><dd className="flex flex-wrap gap-1">{p?.textures.length ? p.textures.map((t) => <span key={t} className="inline-flex h-4 max-w-full items-center truncate rounded-[2px] border border-sand/20 px-1 font-mono text-[10px] text-sand/75" title={t}>{t}</span>) : <span className="text-sand/35">—</span>}</dd>
+                <dt className="text-sand/55">Texturas</dt><dd className="flex flex-wrap gap-1">{p?.textures.length ? p.textures.map((t) => <span key={t} className="inline-flex h-4 max-w-full items-center truncate vl-cut-sm border border-sand/20 px-1 font-mono text-[10px] text-sand/75" title={t}>{t}</span>) : <span className="text-sand/35">—</span>}</dd>
                 <dt className="text-sand/55">Tipo</dt><dd className="font-mono text-sand">{p && isGlassPart(p) ? 'vidro' : p && isWheelPart(p) ? 'roda' : 'carroceria/peça'}</dd>
                 <dd className="col-span-2 grid grid-cols-2 gap-1 pt-1">
                   <button type="button" className={btn()} onClick={() => toggle([selected])}>{hidden.has(selected) ? 'Exibir' : 'Ocultar'}</button>
@@ -423,7 +440,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                 <ul className="flex max-h-56 flex-col overflow-y-auto border border-sand/10">
                   {glassRows.map((g) => (
                     <li key={g.child}>
-                      <label className={`flex h-[30px] cursor-pointer items-center gap-2 px-2 ${glassSel.has(g.child) ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FAFAFA]' : 'text-sand/75 hover:bg-sand/5'}`}>
+                      <label className={`flex h-[30px] cursor-pointer items-center gap-2 px-2 ${glassSel.has(g.child) ? 'bg-wine/[0.18] text-sand shadow-[inset_2px_0_0_#FFFFFF]' : 'text-sand/75 hover:bg-sand/5'}`}>
                         <input type="checkbox" checked={glassSel.has(g.child)} onChange={() => setGlassSel((s) => { const x = new Set(s); if (x.has(g.child)) x.delete(g.child); else x.add(g.child); return x })} className="accent-sand" />
                         <span className={`min-w-0 flex-1 truncate font-mono text-[11px] ${isGlassRow(g.bone) ? 'text-sand' : ''}`} title={`${g.bone} · ${g.bound}`}>{g.bone}</span>
                         <span className="shrink-0 font-mono text-[10px] tabular-nums text-sand/55">{armor.has(g.child) ? `→ ${levelLabel(armor.get(g.child)!)}` : g.materials.join(',') || '—'}</span>
@@ -468,7 +485,7 @@ export function VehicleEditor({ onOpen }: { onOpen: (r: AppRoute) => void }) {
                   ['Armor config', finiteWithoutCounter.length === 0, armor.size ? `${armor.size} vidro(s): ${[...new Set([...armor.values()].map(levelLabel))].join(', ')}` : 'sem mudança'],
                   ['Peças com osso', noBone === 0, noBone ? `${noBone} malha(s) sem osso` : `${parts.length} malha(s)`],
                   ['Handling', !!vehicleStore.handling(), vehicleStore.handling()?.fromPack ? 'handling.meta do pacote' : 'handling.meta novo (aba Handling)'],
-                  ['Materiais/texturas', (vehicle?.textures.length ?? 0) > 0, `${vehicle?.textures.length ?? 0} textura(s)`],
+                  ['Materiais/texturas', (vehicle?.view.length ?? 0) > 0, `${vehicle?.view.length ?? 0} textura(s)`],
                   ['Remoções', true, marked.size ? `${marked.size} malha(s)` : 'nenhuma'],
                   ['Collisions YFT', (info?.physics.length ?? 0) > 0, `${info?.physics.length ?? 0} filho(s) de física`],
                 ] as Array<[string, boolean, string]>).map(([l, ok, d]) => (

@@ -277,7 +277,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
             {project.parts.length === 0 ? <p className="text-xs text-sand/35">Nenhuma ainda.</p> : null}
             {project.parts.map((p) => (
               <button key={p.mesh} type="button" onClick={() => { setSelected(p.mesh); if (focus === 'animate') setTab('animate') }}
-                className={`truncate rounded-[2px] px-2 py-1 text-left font-mono text-[11px] ${selected === p.mesh ? 'bg-wine/30 text-sand' : 'text-sand/75 hover:bg-sand/5'}`}>
+                className={`truncate vl-cut-sm px-2 py-1 text-left font-mono text-[11px] ${selected === p.mesh ? 'bg-wine/30 text-sand' : 'text-sand/75 hover:bg-sand/5'}`}>
                 {p.mesh} <span className="text-sand/35">· {p.motions.length}</span>
               </button>
             ))}
@@ -304,26 +304,26 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
           <div ref={host} className="absolute inset-0" />
           {!info ? (
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
-              <div className="flex flex-col items-center gap-2 rounded-[2px] border border-dashed border-sand/20 bg-ink-900 px-6 py-5 text-center">
+              <div className="flex flex-col items-center gap-2 vl-cut-sm border border-dashed border-sand/20 bg-ink-900 px-6 py-5 text-center">
                 <p className="text-base font-semibold text-sand">Comece abrindo uma arma</p>
                 <p className="max-w-xs text-sm text-sand/55">Abra um modelo .glb, .gltf, .fbx ou .obj. Para editar vértices, use .glb ou glTF autocontido.</p>
               </div>
             </div>
           ) : null}
           <div className="absolute left-3 top-3 flex items-center gap-2">
-            {mode === 'preview' ? <span className="rounded-[2px] border border-wine bg-wine/40 px-2 py-0.5 text-[11px] text-sand">Prévia ao vivo · arraste para girar a câmera</span> : null}
+            {mode === 'preview' ? <span className="vl-cut-sm border border-wine bg-wine/40 px-2 py-0.5 text-[11px] text-sand">Prévia ao vivo · arraste para girar a câmera</span> : null}
             {selAttach && !vertexEditMode ? (
-              <span className="inline-flex h-7 shrink-0 rounded-[2px] border border-sand/20 bg-ink-800 text-[11px]" role="group" aria-label="Gizmo do anexo">
+              <span className="inline-flex h-7 shrink-0 vl-cut-sm border border-sand/20 bg-ink-800 text-[11px]" role="group" aria-label="Gizmo do anexo">
                 {([['translate', 'G', 'Mover (G)'], ['rotate', 'R', 'Girar (R)'], ['scale', 'S', 'Escalar (S)']] as const).map(([m, l, tip]) => (
                   <button key={m} type="button" onClick={() => setGizmoMode(m)} aria-pressed={gizmoMode === m} title={tip}
-                    className={`h-7 whitespace-nowrap px-2.5 font-mono ${gizmoMode === m ? 'bg-wine/[0.18] text-sand shadow-[inset_0_-1px_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
+                    className={`h-7 whitespace-nowrap px-2.5 font-mono ${gizmoMode === m ? 'bg-wine/[0.18] text-sand shadow-[inset_0_-1px_0_#FFFFFF]' : 'text-sand/55 hover:text-sand'}`}>{l}</button>
                 ))}
               </span>
             ) : null}
-            {placing ? <span className="rounded-[2px] border border-sand/20 bg-ink-900 px-2 py-0.5 text-[11px] text-sand">Clique no modelo para posicionar · <button type="button" className="underline" onClick={() => setPlacing(null)}>cancelar</button></span> : null}
+            {placing ? <span className="vl-cut-sm border border-sand/20 bg-ink-900 px-2 py-0.5 text-[11px] text-sand">Clique no modelo para posicionar · <button type="button" className="underline" onClick={() => setPlacing(null)}>cancelar</button></span> : null}
           </div>
-          <div className="absolute right-2 top-2 flex max-w-[90%] flex-col items-end gap-1.5 rounded-[2px] border border-sand/10 bg-ink-900 p-1.5">
-            <div className="inline-flex h-7 shrink-0 rounded-[2px] border border-sand/20" role="group" aria-label="Modo de visualização">
+          <div className="absolute right-2 top-2 flex max-w-[90%] flex-col items-end gap-1.5 vl-cut-sm border border-sand/10 bg-ink-900 p-1.5">
+            <div className="inline-flex h-7 shrink-0 vl-cut-sm border border-sand/20" role="group" aria-label="Modo de visualização">
               {RENDER_MODES.map(([render, label]) => (
                 <button
                   key={render}
@@ -331,7 +331,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
                   aria-pressed={renderMode === render}
                   disabled={!info}
                   onClick={() => changeRenderMode(render)}
-                  className={`whitespace-nowrap px-2.5 text-xs transition-colors disabled:opacity-40 ${renderMode === render ? 'bg-wine/[0.18] text-sand shadow-[inset_0_-1px_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}
+                  className={`whitespace-nowrap px-2.5 text-xs transition-colors disabled:opacity-40 ${renderMode === render ? 'bg-wine/[0.18] text-sand shadow-[inset_0_-1px_0_#FFFFFF]' : 'text-sand/55 hover:text-sand'}`}
                 >
                   {label}
                 </button>
@@ -354,7 +354,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
               </span>
               {/* Até 1440px os extras do viewport vão para o menu Mais. */}
               <details className="relative min-[1441px]:hidden">
-                <summary className="flex h-7 cursor-pointer list-none items-center whitespace-nowrap rounded-[2px] border border-sand/20 px-2.5 text-xs text-sand/75 hover:border-sand/[0.38] hover:text-sand">Mais</summary>
+                <summary className="flex h-7 cursor-pointer list-none items-center whitespace-nowrap vl-cut-sm border border-sand/20 px-2.5 text-xs text-sand/75 hover:border-sand/[0.38] hover:text-sand">Mais</summary>
                 <div className="absolute right-0 top-8 z-20 flex w-max flex-col gap-2 border border-sand/10 bg-ink-900 p-2">
                   <Toggle label="Cores por peça" value={view.partColours} onChange={(v) => setView({ ...view, partColours: v })} />
                 <Toggle label="Grid" value={view.grid} onChange={(v) => setView({ ...view, grid: v })} />
@@ -381,7 +381,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
             ) : null}
           </div>
           {error ? (
-            <div role="alert" className="absolute inset-x-3 bottom-16 rounded-[2px] border border-wine bg-ink-900 px-3 py-2 text-sm text-sand">
+            <div role="alert" className="absolute inset-x-3 bottom-16 vl-cut-sm border border-wine bg-ink-900 px-3 py-2 text-sm text-sand">
               {error} <button type="button" className="ml-2 text-sand/55 underline" onClick={() => setError(null)}>fechar</button>
             </div>
           ) : null}
@@ -390,7 +390,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
             <span className="mx-1 h-5 w-px bg-sand/15" />
             {STATES.map(([s, l]) => (
               <button key={s} type="button" disabled={mode !== 'preview'} onClick={() => setState(s)}
-                className={`h-7 rounded-[2px] px-2.5 text-xs transition disabled:opacity-30 ${mode === 'preview' && state === s ? 'bg-sand/15 text-sand' : 'text-sand/55 hover:text-sand'}`}>
+                className={`h-7 vl-cut-sm px-2.5 text-xs transition disabled:opacity-30 ${mode === 'preview' && state === s ? 'bg-sand/15 text-sand' : 'text-sand/55 hover:text-sand'}`}>
                 {l}
               </button>
             ))}
@@ -404,7 +404,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
           <nav className="flex h-8 shrink-0 overflow-x-auto border-b border-sand/10 [scrollbar-width:none]">
             {(focus === 'weapon' ? WEAPON_TABS : ANIMATOR_TABS).map(([t, l]) => (
               <button key={t} type="button" onClick={() => setTab(t)} aria-selected={tab === t} role="tab"
-                className={`shrink-0 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${tab === t ? 'text-sand shadow-[inset_0_-1px_0_#FAFAFA]' : 'text-sand/55 hover:text-sand'}`}>
+                className={`shrink-0 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${tab === t ? 'text-sand shadow-[inset_0_-1px_0_#FFFFFF]' : 'text-sand/55 hover:text-sand'}`}>
                 {l}
               </button>
             ))}
@@ -445,7 +445,7 @@ export function GunAnimator({ active = true, focus = 'animate' }: { active?: boo
 
 function FileButton({ label, accept, onFile, icon }: { label: string; accept: string; onFile: (f: File) => void; icon?: string }) {
   return (
-    <label title={label} className={`inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand ${icon ? 'max-[1440px]:w-7 max-[1440px]:px-0' : ''}`}>
+    <label title={label} className={`inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand ${icon ? 'max-[1440px]:w-7 max-[1440px]:px-0' : ''}`}>
       {icon ? <Icon d={icon} /> : null}
       <span className={icon ? 'max-[1440px]:hidden' : ''}>{label}</span>
       <input type="file" accept={accept} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = '' }} />
@@ -496,7 +496,7 @@ function AnimatePanel({ selected, part, onAdd, setPart, onPlacePivot, onRemove }
           {LOOP_MOTIONS.map((k) => (
             <button key={k} type="button" title={MOTION_LABEL[k].hint}
               onClick={() => setPart(part.mesh, (p) => ({ ...p, motions: [...p.motions, newMotion(k)] }))}
-              className="rounded-[2px] border border-sand/10 px-2 py-2 text-left transition hover:border-sand/[0.38] hover:bg-wine/10">
+              className="vl-cut-sm border border-sand/10 px-2 py-2 text-left transition hover:border-sand/[0.38] hover:bg-wine/10">
               <p className="text-xs font-semibold text-sand">{MOTION_LABEL[k].name}</p>
               <p className="text-[10px] leading-tight text-sand/35">{MOTION_LABEL[k].hint}</p>
             </button>
@@ -541,7 +541,7 @@ function WeaponPanel({ project, update }: { project: Project; update: (fn: (p: P
         <Text label="Nome (roda de armas e inventário)" value={w.displayName} onChange={(v) => set('displayName', v)} />
         <Text label="Código (usado para dar a arma)" mono value={w.code} onChange={(v) => set('code', v.toUpperCase().replace(/[^A-Z0-9_]/g, ''))} />
         <Pick label="Baseada em (manuseio, animações, recarga)" value={w.basedOn} options={BASE_WEAPONS.map((b) => [b, b])} onChange={(v) => set('basedOn', v)} />
-        <div className="flex flex-col gap-1.5 rounded-[2px] border border-sand/10 p-3">
+        <div className="flex flex-col gap-1.5 vl-cut-sm border border-sand/10 p-3">
           {bars.map(([l, v]) => (
             <div key={l} className="flex items-center gap-2">
               <span className="w-16 font-mono text-[10px] uppercase text-sand/55">{l}</span>
@@ -688,7 +688,7 @@ function PicturesFields({ e, set, setImage, setModel }: {
     <>
       <Label>Objeto 3D no lugar da imagem</Label>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
+        <label className="cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
           {e.model ? 'Trocar objeto 3D' : 'Abrir .glb / .gltf / .obj / .fbx / .ydr'}
           <input type="file" accept=".glb,.gltf,.obj,.fbx,.ydr" className="hidden" onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void pickModel(f) }} />
         </label>
@@ -709,11 +709,11 @@ function PicturesFields({ e, set, setImage, setModel }: {
       <div className="grid grid-cols-6 gap-1">
         {PICTURES.map((p) => (
           <button key={p.id} type="button" title={p.label} onClick={() => { setImage(null); set((x) => ({ ...x, picture: p.id, customImage: null })) }}
-            className={`grid aspect-square place-items-center rounded-[2px] border text-lg ${e.picture === p.id && !e.customImage ? 'border-wine bg-wine/[0.18]' : 'border-sand/10 hover:border-sand/[0.38]'}`}>
+            className={`grid aspect-square place-items-center vl-cut-sm border text-lg ${e.picture === p.id && !e.customImage ? 'border-wine bg-wine/[0.18]' : 'border-sand/10 hover:border-sand/[0.38]'}`}>
             <img src={pictureThumb(p.id)} alt="" className="size-7" />
           </button>
         ))}
-        <label title="Enviar PNG" className={`grid aspect-square cursor-pointer place-items-center rounded-[2px] border text-lg text-sand/55 ${e.customImage ? 'border-wine bg-wine/[0.18]' : 'border-dashed border-sand/20 hover:border-sand/[0.38]'}`}>
+        <label title="Enviar PNG" className={`grid aspect-square cursor-pointer place-items-center vl-cut-sm border text-lg text-sand/55 ${e.customImage ? 'border-wine bg-wine/[0.18]' : 'border-dashed border-sand/20 hover:border-sand/[0.38]'}`}>
           +
           <input type="file" accept="image/png" className="hidden" onChange={(ev) => {
             const f = ev.target.files?.[0]
@@ -762,7 +762,7 @@ function GlowPanel({ selected, part, onAdd, setPart }: {
 }) {
   if (!selected) return <Section title="Brilho"><p className="text-sm text-sand/55">Selecione uma peça para fazer ela brilhar.</p></Section>
   if (!part) return <Section title="Brilho"><p className="text-sm text-sand">{selected}</p><SmallButton tone="primary" onClick={() => onAdd(selected)}>+ Usar esta peça</SmallButton></Section>
-  const glow = part.glow ?? { color: '#FAFAFA', intensity: 0 }
+  const glow = part.glow ?? { color: '#FFFFFF', intensity: 0 }
   return (
     <Section title={`Brilho · ${part.mesh}`} hint="Faz a peça emitir luz (emissivo).">
       <Colors value={[glow.color]} onChange={(c) => setPart(part.mesh, (p) => ({ ...p, glow: { ...glow, color: c[0] ?? glow.color } }))} />
@@ -803,10 +803,10 @@ function AttachPanel({ project, update, place, setPreview }: {
               <Pick label="Osso da arma" value={a.bone} options={GTA_BONES.map((b) => [b, b])} onChange={(v) => set(a.id, (x) => ({ ...x, bone: v }))} />
             </div>
             <Toggle label="Já vem instalado na arma" value={a.installed} onChange={(v) => set(a.id, (x) => ({ ...x, installed: v }))} />
-            <div className="flex flex-col gap-1.5 rounded-[2px] border border-sand/10 p-2.5">
+            <div className="flex flex-col gap-1.5 vl-cut-sm border border-sand/10 p-2.5">
               <span className="text-xs text-sand/55">Arquivos do jogo (.ydr / .ytd)</span>
               {files.length ? files.map((f) => <span key={f.name} className="font-mono text-[11px] text-sand">✓ {f.name}</span>) : <span className="text-[11px] text-sand/35">Nenhum ainda</span>}
-              <label className="w-fit cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
+              <label className="w-fit cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
                 Escolher .ydr / .ytd
                 <input type="file" multiple accept=".ydr,.ytd" className="hidden" onChange={async (e) => {
                   const picked = Array.from(e.target.files ?? []).filter((f) => /\.(ydr|ytd)$/i.test(f.name))
@@ -821,7 +821,7 @@ function AttachPanel({ project, update, place, setPreview }: {
             </div>
             <div className="flex flex-wrap gap-2">
               <SmallButton onClick={() => place(a.id)}>◎ Posicionar no modelo</SmallButton>
-              <label className="cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand" title="Para ver o anexo em 3D aqui no launcher">
+              <label className="cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand" title="Para ver o anexo em 3D aqui no launcher">
                 {a.preview ? 'Trocar modelo 3D' : 'Modelo 3D (.glb/.gltf/.obj/.fbx/.ydr)'}
                 <input type="file" accept=".glb,.gltf,.fbx,.obj,.ydr" className="hidden" onChange={async (e) => {
                   const f = e.target.files?.[0]

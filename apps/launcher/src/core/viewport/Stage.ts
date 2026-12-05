@@ -44,7 +44,7 @@ export class Stage {
   private scene = new THREE.Scene()
   private camera = new THREE.PerspectiveCamera(40, 1, 0.01, 200)
   private controls: OrbitControls
-  private grid = new THREE.GridHelper(4, 40, 0xfafafa, 0x2a1418)
+  private grid = new THREE.GridHelper(4, 40, 0xffffff, 0x2a1418)
   private root = new THREE.Group()
   private model: THREE.Object3D | null = null
   private meshes = new Map<string, THREE.Mesh>()
@@ -102,7 +102,7 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.setClearColor(0x18181b)
+    this.renderer.setClearColor(0x171717)
     host.appendChild(this.renderer.domElement)
     this.renderer.domElement.className = 'block h-full w-full'
 
@@ -111,7 +111,7 @@ export class Stage {
     this.scene.fog = new THREE.Fog(0x050203, 6, 14)
     const key = new THREE.DirectionalLight(0xfff1e0, 1.6)
     key.position.set(3, 4, 2)
-    const rim = new THREE.DirectionalLight(0xfafafa, 2.2)
+    const rim = new THREE.DirectionalLight(0xffffff, 2.2)
     rim.position.set(-3, 1.5, -2.5)
     this.scene.add(new THREE.HemisphereLight(0xecd3b5, 0x120406, 0.35), key, rim, this.grid, this.root)
     ;(this.grid.material as THREE.Material).transparent = true
@@ -1280,7 +1280,7 @@ export class Stage {
     const s = this.state(e)
     const origin = this.anchorWorld(e.anchor)
     const dir = this.barrelLocal().transformDirection(this.root.matrixWorld)
-    const color = e.colors[Math.floor(Math.random() * e.colors.length)] ?? '#FAFAFA'
+    const color = e.colors[Math.floor(Math.random() * e.colors.length)] ?? '#FFFFFF'
     const geo = new THREE.CylinderGeometry(e.width, e.width, 1, 6, 1, true)
     geo.rotateZ(Math.PI / 2)
     geo.translate(-0.5, 0, 0)
@@ -1399,8 +1399,8 @@ export class Stage {
     const n = tr.points.length
     const pos = new Float32Array(n * 2 * 3)
     const col = new Float32Array(n * 2 * 4)
-    const c0 = new THREE.Color(e.colors[0] ?? '#FAFAFA')
-    const c1 = new THREE.Color(e.colors[1] ?? e.colors[0] ?? '#FAFAFA')
+    const c0 = new THREE.Color(e.colors[0] ?? '#FFFFFF')
+    const c1 = new THREE.Color(e.colors[1] ?? e.colors[0] ?? '#FFFFFF')
     const camDir = this.camera.getWorldDirection(new THREE.Vector3())
     const side = new THREE.Vector3()
     tr.points.forEach((x, i) => {

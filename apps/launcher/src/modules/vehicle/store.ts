@@ -3,8 +3,15 @@ import { api } from '../../api'
 import { unzipAny } from '../../animator/export/zip'
 import { ytdTextures, type TexInfo } from '../clothing/texture'
 import { initialHandling, type HandlingState } from './handling'
+import { coverage, coverageText, mergeTextures, type TexList, type ViewTex } from './textureSources'
 
-export type VehiclePart = { name: string; bone: string; textures: string[]; tris: number }
+export type VehiclePart = {
+  name: string; bone: string; textures: string[]; tris: number
+  /** Parâmetro do shader → textura (DiffuseSampler, DiffuseSampler2 = livery no UV1...). */
+  samplers?: Record<string, string>
+  /** Balde de desenho do shader: opaque, alpha, decal ou cutout. */
+  bucket?: string
+}
 export type VehicleFile = { name: string; data: Uint8Array }
 export type Vehicle = {
   name: string
@@ -18,6 +25,12 @@ export type Vehicle = {
   glb: ArrayBuffer
   parts: VehiclePart[]
   textures: TexInfo[]
+  /** Todas as texturas para o 3D (+hi.ytd, .ytd, outros .ytd, embutidas), com a origem. */
+  view: ViewTex[]
+  /** Diagnóstico do carregamento das texturas (o que leu, o que falhou, o que falta). */
+  texLog: string[]
+  /** Bytes de cada dicionário (para decodificar pelo leitor nativo quando o sidecar não gerou PNG). */
+  texSources: Map<string, Uint8Array>
   /** Bytes totais dos arquivos do veículo. */
   size: number
 }
@@ -55,13 +68,13 @@ export function glbParts(glb: ArrayBuffer): VehiclePart[] {
     const view = new DataView(glb)
     const len = view.getUint32(12, true)
     const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, len))) as {
-      nodes?: Array<{ name?: string; mesh?: number; extras?: { bone?: string; textures?: string[] } }>
+      nodes?: Array<{ name?: string; mesh?: number; extras?: { bone?: string; textures?: string[]; samplers?: Record<string, string>; bucket?: string } }>
       meshes?: Array<{ primitives: Array<{ indices?: number }> }>
       accessors?: Array<{ count: number }>
     }
     return (json.nodes ?? []).filter((n) => n.mesh !== undefined).map((n) => {
       const idx = json.meshes?.[n.mesh!]?.primitives[0]?.indices
-      return { name: n.name ?? `malha ${n.mesh}`, bone: n.extras?.bone ?? '', textures: n.extras?.textures ?? [], tris: idx !== undefined ? Math.floor((json.accessors?.[idx]?.count ?? 0) / 3) : 0 }
+      return { name: n.name ?? `malha ${n.mesh}`, bone: n.extras?.bone ?? '', textures: n.extras?.textures ?? [], samplers: n.extras?.samplers, bucket: n.extras?.bucket, tris: idx !== undefined ? Math.floor((json.accessors?.[idx]?.count ?? 0) / 3) : 0 }
     })
   } catch {
     return []
@@ -103,10 +116,28 @@ export async function loadVehicle(files: File[], onStep: (s: LoadStep) => void):
     ?? ytds.find((f) => !isHi(f.name)) ?? ytds[0] ?? null
   const metas = all.filter((f) => ext(f.name) === 'meta')
   const textures = await ytdTextures(ytd?.data ?? yft.data).catch(() => [] as TexInfo[])
+  // Todos os dicionários, na ordem de prioridade: +hi.ytd > .ytd do carro > outros .ytd > embutidas.
+  const hiYtd = ytds.find((f) => f !== ytd && isHi(f.name) && f.name.toLowerCase().startsWith(name.toLowerCase()))
+  const sources: Array<{ source: string; bytes: Uint8Array }> = [
+    ...(hiYtd ? [{ source: hiYtd.name, bytes: hiYtd.data }] : []),
+    ...(ytd ? [{ source: ytd.name, bytes: ytd.data }] : []),
+    ...ytds.filter((f) => f !== ytd && f !== hiYtd).map((f) => ({ source: f.name, bytes: f.data })),
+    { source: `${yft.name} (embutidas)`, bytes: yft.data },
+  ]
+  const lists: TexList[] = []
+  for (const s of sources) {
+    try { lists.push({ source: s.source, list: s.bytes === (ytd ?? yft).data ? textures : await ytdTextures(s.bytes) }) }
+    catch (e) { lists.push({ source: s.source, list: null, error: e instanceof Error ? e.message : String(e) }) }
+  }
+  const merged = mergeTextures(lists.filter((l) => !(l.source.endsWith('(embutidas)') && l.list?.length === 0)))
   onStep('preview')
   const glb = (await api.cw.model(yft.data, 'yft')).buffer as ArrayBuffer
   const parts = glbParts(glb)
   if (!parts.length) throw new Error('O .yft não tem malha legível no LOD principal.')
+  const cov = coverage(parts, merged.textures.map((t) => t.name))
+  const texLog = [...merged.log, coverageText(cov)]
+  for (const line of texLog) console.info(`[VELLUM][texturas] ${line}`)
+  for (const [n, c] of cov.missing) console.warn(`[VELLUM][texturas] ${n}: pedida por ${c} malha(s) e não encontrada em nenhum dicionário`)
   const hi = yfts.find((f) => f !== yft && isHi(f.name)) ?? null
   const used = new Set([yft, hi, ytd].filter(Boolean).map((f) => f!.name.toLowerCase()))
   const extras: VehicleFile[] = []
@@ -115,7 +146,8 @@ export async function loadVehicle(files: File[], onStep: (s: LoadStep) => void):
     // vehshare*.ytd é do jogo (compartilhado por todos os carros): nunca vai no pacote.
     if ((ext(n) === 'yft' || ext(n) === 'ytd') && !/^vehshare/.test(n) && !used.has(n)) { used.add(n); extras.push(f) }
   }
-  const v: Vehicle = { name, yft, hi, ytd, metas, extras, glb, parts, textures, size: all.reduce((s, f) => s + f.data.byteLength, 0) }
+  const texSources = new Map(sources.map((s) => [s.source, s.bytes]))
+  const v: Vehicle = { name, yft, hi, ytd, metas, extras, glb, parts, textures, view: merged.textures, texLog, texSources, size: all.reduce((s, f) => s + f.data.byteLength, 0) }
   vehicleStore.set(v)
   return v
 }
@@ -130,3 +162,22 @@ const WHEEL_TEX = /(^|_)(wheel|tyre|tire|rim)s?(_|$)/i
 export const isGlassPart = (p: VehiclePart) => GLASS.test(p.bone) || GLASS_TEX.test(p.name.split('#')[1] ?? '') || p.textures.some((t) => GLASS_TEX.test(t))
 /** Roda: pelo osso (wheel_lf...) ou pela textura do pneu/aro quando o osso é genérico. */
 export const isWheelPart = (p: VehiclePart) => WHEEL.test(p.bone) || (!GLASS.test(p.bone) && p.textures.some((t) => WHEEL_TEX.test(t)) && /wheel|tyre|tire|rim/i.test(`${p.bone} ${p.name}`))
+
+/**
+ * PNG de uma textura do 3D: a trocada pelo usuário, o PNG do sidecar ou, se o sidecar não gerou,
+ * o leitor nativo do Launcher. alpha = cópia com o alfa original (vidro, decal, recorte).
+ */
+export async function viewTexturePng(v: Vehicle, t: ViewTex, alpha = false): Promise<Uint8Array | null> {
+  const replacedPng = replaced.get(t.name.toLowerCase())
+  if (replacedPng) return replacedPng
+  const file = alpha ? t.pngAlpha ?? t.png : t.png
+  if (file) {
+    try { return await api.explorer.readFile(file) } catch (e) { console.warn(`[VELLUM][texturas] ${t.name}: PNG do sidecar não abriu (${String(e)})`) }
+  }
+  const bytes = v.texSources.get(t.source)
+  if (!bytes) return null
+  try { return await api.explorer.ytdTexture(bytes, t.index, 'png') } catch (e) {
+    console.warn(`[VELLUM][texturas] ${t.name} (${t.source}): leitor nativo também falhou (${String(e)})`)
+    return null
+  }
+}

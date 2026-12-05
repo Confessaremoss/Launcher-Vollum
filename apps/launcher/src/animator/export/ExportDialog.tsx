@@ -108,7 +108,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
                 <span className={`font-mono text-xs ${has(n!) ? 'text-sand' : 'text-sand/35'}`}>{has(n!) ? '✓ ' + n : 'faltando'}</span>
               </div>
             ))}
-            <label className="mt-1 w-fit cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
+            <label className="mt-1 w-fit cursor-pointer inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap vl-cut-sm border border-sand/20 bg-ink-900 px-2.5 text-xs font-medium text-sand/75 transition-colors hover:border-sand/[0.38] hover:text-sand">
               Escolher .ydr / .ytd
               <input type="file" multiple accept=".ydr,.ytd" className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = '' }} />
             </label>
@@ -123,7 +123,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
           </ul>
 
           {done ? (
-            <p className="rounded-[2px] border border-wine bg-wine/[0.18] px-3 py-2 text-sm text-sand">Pronto! Salvo em <span className="break-all font-mono text-xs">{done}</span>. Extraia e coloque a pasta em resources/.</p>
+            <p className="vl-cut-sm border border-wine bg-wine/[0.18] px-3 py-2 text-sm text-sand">Pronto! Salvo em <span className="break-all font-mono text-xs">{done}</span>. Extraia e coloque a pasta em resources/.</p>
           ) : null}
           {error ? <p role="alert" className="text-sm text-sand">{error}</p> : null}
 
