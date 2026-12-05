@@ -227,28 +227,29 @@ export function componentsMeta(p: Project): string {
 `
 }
 
-export function archetypesMeta(p: Project, fxModels: string[] = []): string {
+/**
+ * Arma e componentes (CWeaponModelInfo). O txdName tem que existir no stream: se o anexo não trouxe .ytd
+ * próprio, usa o .ytd da arma (como os packs de referência fazem com um .ytd compartilhado). Objetos 3D de
+ * efeito NÃO entram aqui: são props e vão num .ytyp (CBaseArchetypeDef). Prop registrado como arma, criado
+ * com CreateObject e preso na arma a cada quadro, é candidato direto ao crash ao puxar a arma.
+ */
+export function archetypesMeta(p: Project, ytds: ReadonlySet<string> = new Set()): string {
   const m = modelName(p.weapon.code)
+  const txd = (model: string) => (ytds.has(model) ? model : ytds.has(m) ? m : model)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <CWeaponModelInfo__InitDataList>
   <InitDatas>
     <Item>
       <modelName>${m}</modelName>
-      <txdName>${m}</txdName>
+      <txdName>${txd(m)}</txdName>
       <ptfxAssetName>NULL</ptfxAssetName>
       <lodDist value="500" />
     </Item>${attachmentsOf(p).map((_, i) => `
     <Item>
       <modelName>${componentModel(p.weapon.code, i)}</modelName>
-      <txdName>${componentModel(p.weapon.code, i)}</txdName>
+      <txdName>${txd(componentModel(p.weapon.code, i))}</txdName>
       <ptfxAssetName>NULL</ptfxAssetName>
       <lodDist value="500" />
-    </Item>`).join('')}${fxModels.map((m) => `
-    <Item>
-      <modelName>${m}</modelName>
-      <txdName>${m}</txdName>
-      <ptfxAssetName>NULL</ptfxAssetName>
-      <lodDist value="200" />
     </Item>`).join('')}
   </InitDatas>
 </CWeaponModelInfo__InitDataList>
@@ -295,7 +296,7 @@ ${sets.join('\n')}
 `
 }
 
-export function fxmanifest(p: Project, hasPictures: boolean): string {
+export function fxmanifest(p: Project, hasPictures: boolean, itypes: readonly string[] = []): string {
   const comps = attachmentsOf(p).length > 0
   return `-- Gerado pelo VELLUM Launcher · ${p.weapon.displayName}
 fx_version 'cerulean'
@@ -315,7 +316,7 @@ files {
 ${comps ? "data_file 'WEAPONCOMPONENTSINFO_FILE' 'meta/weaponcomponents.meta'\n" : ''}data_file 'WEAPON_METADATA_FILE' 'meta/weaponarchetypes.meta'
 data_file 'WEAPON_ANIMATIONS_FILE' 'meta/weaponanimations.meta'
 data_file 'WEAPONINFO_FILE' 'meta/weapons.meta'
-
+${itypes.map((n) => `data_file 'DLC_ITYP_REQUEST' 'stream/${n}.ytyp'`).join('\n')}
 client_script 'client/vellum_fx.lua'
 `
 }
@@ -699,14 +700,26 @@ Animação de peças e brilho vêm do próprio modelo (.ydr) nesta versão.
 }
 
 /** Todos os arquivos do resource. pictures = PNGs já gerados (nome sem extensão → bytes). */
-export function buildResource(p: Project, streams: StreamFile[], pictures: Map<string, Uint8Array>, attachmentStreams: Map<string, StreamFile[]> = new Map(), textures: Map<string, Uint8Array> = new Map(), effectYdr: ReadonlyMap<string, Uint8Array> = new Map()): ResourceFile[] {
+/** .ytd que vão para o stream (nome sem extensão): define o txdName válido de cada modelo. */
+function streamedYtds(p: Project, streams: StreamFile[], attachmentStreams: Map<string, StreamFile[]>): Set<string> {
+  const out = new Set(streams.filter((s) => /\.ytd$/i.test(s.name)).map((s) => s.name.replace(/\.ytd$/i, '').toLowerCase()))
+  attachmentsOf(p).forEach((a, i) => { if ((attachmentStreams.get(a.id) ?? []).some((f) => /\.ytd$/i.test(f.name))) out.add(componentModel(p.weapon.code, i)) })
+  return out
+}
+
+/**
+ * fxYtyp: .ytyp de cada objeto 3D de efeito (modelo → bytes), gerado pelo sidecar. Sem ele o objeto não é
+ * registrado (o script ignora o efeito) em vez de virar um modelo de arma solto.
+ */
+export function buildResource(p: Project, streams: StreamFile[], pictures: Map<string, Uint8Array>, attachmentStreams: Map<string, StreamFile[]> = new Map(), textures: Map<string, Uint8Array> = new Map(), effectYdr: ReadonlyMap<string, Uint8Array> = new Map(), fxYtyp: ReadonlyMap<string, Uint8Array> = new Map()): ResourceFile[] {
   const root = resourceName(p.weapon.code)
-  const fx = effectModelsOf(p, effectYdr)
+  const fx = effectModelsOf(p, effectYdr).filter((x) => fxYtyp.has(x.model))
   const fxNames = new Map(fx.map((x) => [x.e.id, x.model]))
+  const ytds = streamedYtds(p, streams, attachmentStreams)
   const files: ResourceFile[] = [
-    { path: `${root}/fxmanifest.lua`, data: fxmanifest(p, pictures.size > 0) },
+    { path: `${root}/fxmanifest.lua`, data: fxmanifest(p, pictures.size > 0, fx.map((x) => x.model)) },
     { path: `${root}/meta/weapons.meta`, data: weaponsMeta(p) },
-    { path: `${root}/meta/weaponarchetypes.meta`, data: archetypesMeta(p, fx.map((x) => x.model)) },
+    { path: `${root}/meta/weaponarchetypes.meta`, data: archetypesMeta(p, ytds) },
     { path: `${root}/meta/weaponanimations.meta`, data: animationsMeta(p) },
     { path: `${root}/client/vellum_fx.lua`, data: clientLua(p, fxNames) },
     { path: `${root}/LEIA-ME.txt`, data: readme(p, streams) },
@@ -722,7 +735,10 @@ export function buildResource(p: Project, streams: StreamFile[], pictures: Map<s
       files.push({ path: `${root}/stream/${m}.${ext}`, data: f.data })
     }
   })
-  for (const x of fx) files.push({ path: `${root}/stream/${x.model}.ydr`, data: effectYdr.get(x.e.id)! })
+  for (const x of fx) {
+    files.push({ path: `${root}/stream/${x.model}.ydr`, data: effectYdr.get(x.e.id)! })
+    files.push({ path: `${root}/stream/${x.model}.ytyp`, data: fxYtyp.get(x.model)! })
+  }
   for (const [name, data] of textures) files.push({ path: `${root}/texturas/${name}.png`, data })
   return files
 }

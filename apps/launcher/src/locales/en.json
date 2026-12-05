@@ -919,5 +919,8 @@
  "Gira a câmera · zoom": "Orbit camera · zoom",
  "Pendurar nas costas (mochila)": "Hang on the back (backpack)",
  "Pendurar na cintura (chaveiro)": "Hang on the waist (keychain)",
- "Estúdio de pelúcias: .glb, .fbx e .ydd, seleção por clique, G/R/S, esqueleto, pivô e pendurar com balanço.": "Plush studio: .glb, .fbx and .ydd, click selection, G/R/S, skeleton, pivot and hanging with swing."
+ "Estúdio de pelúcias: .glb, .fbx e .ydd, seleção por clique, G/R/S, esqueleto, pivô e pendurar com balanço.": "Plush studio: .glb, .fbx and .ydd, click selection, G/R/S, skeleton, pivot and hanging with swing.",
+ "faltam ossos no esqueleto da arma": "weapon skeleton is missing bones",
+ "Crie esses ossos no Sollumz (armature da arma) e exporte o .ydr de novo; sem eles o jogo fecha ao puxar a arma.": "Create these bones in Sollumz (weapon armature) and export the .ydr again; without them the game closes when drawing the weapon.",
+ "Arma: efeitos 3D viram prop (.ytyp), txd sempre válido e checagem de ossos antes do export. Blindagem confere o .yft regravado. Pelúcia exporta com o servidor atual.": "Weapon: 3D effects become props (.ytyp), txd always valid and bone check before export. Armor verifies the re-saved .yft. Plush exports with the current server."
 }

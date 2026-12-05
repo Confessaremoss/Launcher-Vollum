@@ -182,8 +182,10 @@ export const api = {
       return new Uint8Array(await invoke<ArrayBuffer>('cw_obj_ydr', body, { headers: { 'x-name': name } }))
     },
     /** .ytyp de uma pelúcia (PRO; o núcleo confere o plano no servidor). */
-    ytyp: async (ydr: Uint8Array, name: string, clip: boolean) =>
-      new Uint8Array(await invoke<ArrayBuffer>('cw_ytyp', ydr, { headers: { 'x-name': name, 'x-clip': clip ? '1' : '0' } })),
+    ytyp: async (ydr: Uint8Array, name: string, clip: boolean, tex?: string) =>
+      new Uint8Array(await invoke<ArrayBuffer>('cw_ytyp', ydr, { headers: { 'x-name': name, 'x-clip': clip ? '1' : '0', ...(tex ? { 'x-tex': tex } : {}) } })),
+    /** Ossos do .ydr (pré-voo do export de arma). */
+    ydrBones: (ydr: Uint8Array) => invoke<{ ok: boolean; skeleton: boolean; bones: string[]; geometries: number }>('cw_ydr_bones', ydr),
     ymt: async (dlc: string, components: Array<{ comp: number; drawables: Array<{ textures: number }> }>) =>
       new Uint8Array(await invoke<ArrayBuffer>('cw_ymt', { dlc, components })),
   },

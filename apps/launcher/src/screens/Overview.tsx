@@ -32,6 +32,7 @@ const TOOLS: QuickTool[] = [
 
 /** Changelog local (sem rede): o que mudou nas últimas versões. */
 const NEWS: Array<{ version: string; notes: string[] }> = [
+  { version: '0.50.0', notes: [tr('Arma: efeitos 3D viram prop (.ytyp), txd sempre válido e checagem de ossos antes do export. Blindagem confere o .yft regravado. Pelúcia exporta com o servidor atual.')] },
   { version: '0.49.0', notes: [tr('Estúdio de pelúcias: .glb, .fbx e .ydd, seleção por clique, G/R/S, esqueleto, pivô e pendurar com balanço.')] },
   { version: '0.48.0', notes: [tr('Exportar arma junta outras armas no mesmo resource e traz as animações de 1ª pessoa (PRO).'), tr('Estúdio de pelúcias (PRO): .obj → .ydr, encaixe, animação e script pronto.')] },
   { version: '0.46.0', notes: [tr('Interface em inglês por padrão, com português e espanhol.'), tr('Handling Lab: curva contínua de força × arrasto, Setup A vs. B, frenagem, G lateral e alertas de física.'), tr('Presets de arma por classe, pontos de encaixe no 3D e ajuste fino + espelhar nas tatuagens.')] },

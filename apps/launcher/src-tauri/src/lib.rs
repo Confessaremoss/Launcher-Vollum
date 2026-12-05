@@ -509,7 +509,14 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
     let part = dir.join(format!(".{name}.part"));
     std::fs::write(&part, &data).map_err(|_| ApiError::local("export_pasta"))?;
     // 3) Só depois do arquivo pronto o servidor debita (atômico, com Idempotency-Key). Falhou: descarta.
-    let grant = match state.session_call("POST", "/v1/tokens/spend", Some(json!({ "action": action, "idempotencyKey": signing::uuid_v4() }))).await {
+    let mut spent = state.session_call("POST", "/v1/tokens/spend", Some(json!({ "action": action, "idempotencyKey": signing::uuid_v4() }))).await;
+    // A API publicada pode ainda não conhecer weapon_pack/plush_pack e responder 400 ("dados inválidos").
+    // As duas são PRO como "weapon": pergunta de novo com "weapon", e o servidor continua decidindo o plano
+    // (FREE recebe recurso_pro). Nada é liberado aqui no cliente.
+    if matches!(&spent, Err(e) if e.code == "requisicao_invalida") && packs::PRO_ONLY.contains(&action.as_str()) {
+        spent = state.session_call("POST", "/v1/tokens/spend", Some(json!({ "action": "weapon", "idempotencyKey": signing::uuid_v4() }))).await;
+    }
+    let grant = match spent {
         Ok(g) => g,
         Err(e) => {
             let _ = std::fs::remove_file(&part);
@@ -753,9 +760,16 @@ async fn cw_ytyp(app: tauri::AppHandle, state: tauri::State<'_, App>, request: t
     let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
     let name = header("x-name").to_ascii_lowercase();
     let clip = header("x-clip") == "1";
+    let tex = match header("x-tex").to_ascii_lowercase() { t if t.is_empty() => name.clone(), t => t };
     let valid = name.len() >= 2 && name.len() <= 63 && name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
-    if !valid || bytes.len() < 16 || !bytes.starts_with(b"RSC7") || bytes.len() > 200 * 1024 * 1024 {
-        return Err(ApiError::local("rage_invalido"));
+    if !valid {
+        return Err(ApiError::detail("rage_invalido", format!("nome do modelo \"{name}\": minúsculas, números e _, começando por letra")));
+    }
+    if bytes.len() < 16 || !bytes.starts_with(b"RSC7") || bytes.len() > 200 * 1024 * 1024 {
+        return Err(ApiError::detail("rage_invalido", format!("{name}.ydr não é RSC7")));
+    }
+    if !(tex.len() >= 2 && tex.len() <= 63 && tex.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')) {
+        return Err(ApiError::detail("rage_invalido", format!("dicionário de textura \"{tex}\"")));
     }
     // Fail-closed: o plano vem do servidor, não da interface.
     require_paid(&state).await?;
@@ -767,8 +781,8 @@ async fn cw_ytyp(app: tauri::AppHandle, state: tauri::State<'_, App>, request: t
         let key = cw::digest(&bytes);
         let src = dir.join(format!("{key}.ydr"));
         std::fs::write(&src, &bytes).map_err(|_| ApiError::local("explorer_pasta"))?;
-        let out = dir.join(format!("{key}_{name}_{}.ytyp", u8::from(clip)));
-        cw::request(serde_json::json!({ "cmd": "ytyp", "file": src, "name": name, "clip": clip, "out": out }), &|_| {})?;
+        let out = dir.join(format!("{key}_{name}_{tex}_{}.ytyp", u8::from(clip)));
+        cw::request(serde_json::json!({ "cmd": "ytyp", "file": src, "name": name, "tex": tex, "clip": clip, "out": out }), &|_| {})?;
         std::fs::read(&out).map(tauri::ipc::Response::new).map_err(|_| ApiError::local("explorer_arquivo"))
     })
     .await
@@ -783,8 +797,11 @@ async fn cw_obj_ydr(app: tauri::AppHandle, state: tauri::State<'_, App>, request
     };
     let name = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or_default().to_ascii_lowercase();
     let valid = name.len() >= 2 && name.len() <= 63 && name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
-    if !valid || bytes.len() < 4 || bytes.len() > 100 * 1024 * 1024 {
-        return Err(ApiError::local("rage_invalido"));
+    if !valid {
+        return Err(ApiError::detail("rage_invalido", format!("nome do modelo \"{name}\": minúsculas, números e _, começando por letra")));
+    }
+    if bytes.len() < 4 || bytes.len() > 100 * 1024 * 1024 {
+        return Err(ApiError::detail("rage_invalido", format!("{name}.obj vazio ou maior que 100 MB")));
     }
     let n = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
     if 4 + n > bytes.len() {
@@ -807,6 +824,24 @@ async fn cw_obj_ydr(app: tauri::AppHandle, state: tauri::State<'_, App>, request
             &|_| {},
         )?;
         std::fs::read(&out).map(tauri::ipc::Response::new).map_err(|_| ApiError::local("explorer_arquivo"))
+    })
+    .await
+}
+
+/// Ossos do .ydr da arma (pré-voo do export: gun_root e os ossos dos anexos).
+#[tauri::command]
+async fn cw_ydr_bones(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<Value> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    if bytes.len() < 16 || !bytes.starts_with(b"RSC7") {
+        return Err(ApiError::detail("rage_invalido", ".ydr não é RSC7".into()));
+    }
+    let bytes = bytes.clone();
+    let cache = catalog_cache(&app)?;
+    blocking(move || {
+        let src = cw::stash(&cache, &bytes, "ydr")?;
+        cw::request(serde_json::json!({ "cmd": "ydrbones", "file": src }), &|_| {})
     })
     .await
 }
@@ -978,6 +1013,7 @@ pub fn run() {
             cw_ymt,
             cw_ytyp,
             cw_obj_ydr,
+            cw_ydr_bones,
             thumb_get,
             open_workspace,
             thumb_put,
