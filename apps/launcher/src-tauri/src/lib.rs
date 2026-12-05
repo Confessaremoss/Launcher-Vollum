@@ -6,6 +6,7 @@ mod explorer;
 mod catalog;
 mod cw;
 mod export_mark;
+mod packs;
 mod shield;
 mod device_key;
 mod guards;
@@ -86,7 +87,7 @@ fn integrity_problem(bytes: &[u8]) -> Option<String> {
 }
 
 /// Ações de exportação conhecidas pela API (o custo em tokens é decidido no servidor).
-const EXPORT_ACTIONS: &[&str] = &["cloth", "texture", "handling", "tattoo", "vehicle", "vehicle_pro", "weapon", "project", "raw"];
+const EXPORT_ACTIONS: &[&str] = &["cloth", "texture", "handling", "tattoo", "vehicle", "vehicle_pro", "weapon", "weapon_pack", "plush_pack", "project", "raw"];
 
 
 /// Endereço do site (compilado no binário). Só páginas desta lista podem ser abertas pelo Launcher.
@@ -456,6 +457,8 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
     if action == "vehicle" && export_mark::is_zip(bytes) && export_mark::read_zip(bytes).is_some_and(|e| e.iter().any(|x| x.name.contains("vellum_armor"))) {
         action = "vehicle_pro".into();
     }
+    // Fail-closed: resource com armas ou .ytyp de pelúcia é PRO mesmo se vier como ação do FREE.
+    action = packs::effective_action(bytes, &action);
     // 1) Confere plano e saldo ANTES de gerar qualquer coisa (o custo vem do servidor).
     let pre = state.session_call("GET", "/v1/tokens", None).await?;
     // Pago = sem marca d'água (PRO/STUDIO/ENTERPRISE). FREE com tokens ∞ não conta saldo, mas segue FREE.
@@ -463,6 +466,10 @@ async fn save_export(app: tauri::AppHandle, state: tauri::State<'_, App>, reques
     let unlimited = paid || pre.get("unlimited").and_then(Value::as_bool).unwrap_or(false);
     let shield = header("x-shield") == "1" && action != "raw" && action != "project";
     if !paid {
+        // Pack de armas / pelúcias: PRO aqui no núcleo, mesmo se a API ainda não souber o custo.
+        if packs::PRO_ONLY.contains(&action.as_str()) {
+            return Err(ApiError { status: 403, code: "recurso_pro".into(), detail: None });
+        }
         if shield {
             return Err(ApiError { status: 403, code: "recurso_pro".into(), detail: None });
         }
@@ -737,6 +744,36 @@ async fn cw_textures(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) ->
     blocking(move || cw::textures(&cache, &bytes)).await
 }
 
+/// .ytyp de pelúcia (PRO). Corpo = .ydr; x-name = nome do archetype; x-clip = "1" se a pelúcia tem .ycd.
+#[tauri::command]
+async fn cw_ytyp(app: tauri::AppHandle, state: tauri::State<'_, App>, request: tauri::ipc::Request<'_>) -> CmdResult<tauri::ipc::Response> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::local("rage_invalido"));
+    };
+    let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+    let name = header("x-name").to_ascii_lowercase();
+    let clip = header("x-clip") == "1";
+    let valid = name.len() >= 2 && name.len() <= 63 && name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if !valid || bytes.len() < 16 || !bytes.starts_with(b"RSC7") || bytes.len() > 200 * 1024 * 1024 {
+        return Err(ApiError::local("rage_invalido"));
+    }
+    // Fail-closed: o plano vem do servidor, não da interface.
+    require_paid(&state).await?;
+    let bytes = bytes.clone();
+    let cache = catalog_cache(&app)?;
+    blocking(move || {
+        let dir = cache.join("ytyp");
+        std::fs::create_dir_all(&dir).map_err(|_| ApiError::local("explorer_pasta"))?;
+        let key = cw::digest(&bytes);
+        let src = dir.join(format!("{key}.ydr"));
+        std::fs::write(&src, &bytes).map_err(|_| ApiError::local("explorer_pasta"))?;
+        let out = dir.join(format!("{key}_{name}_{}.ytyp", u8::from(clip)));
+        cw::request(serde_json::json!({ "cmd": "ytyp", "file": src, "name": name, "clip": clip, "out": out }), &|_| {})?;
+        std::fs::read(&out).map(tauri::ipc::Response::new).map_err(|_| ApiError::local("explorer_arquivo"))
+    })
+    .await
+}
+
 #[tauri::command]
 async fn cw_ymt(app: tauri::AppHandle, dlc: String, components: serde_json::Value) -> CmdResult<tauri::ipc::Response> {
     let cache = catalog_cache(&app)?;
@@ -902,6 +939,7 @@ pub fn run() {
             cw_ytd_replace,
             cw_textures,
             cw_ymt,
+            cw_ytyp,
             thumb_get,
             open_workspace,
             thumb_put,

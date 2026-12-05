@@ -397,6 +397,10 @@ test('tokens: FREE começa com 100, cada exportação debita, recurso PRO é rec
   r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'vehicle_pro' } })
   assert.deepEqual([r.status, r.json.error], [403, 'recurso_pro'])
   assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'inventada' } })).status, 400)
+  for (const action of ['weapon_pack', 'plush_pack']) {
+    r = await ctx.call('/v1/tokens/spend', { session: sess, body: { action } })
+    assert.deepEqual([r.status, r.json.error], [403, 'recurso_pro'], `${action} é só PRO`)
+  }
   assert.equal((await ctx.call('/v1/tokens/spend', { session: sess, body: { action: 'raw' } })).json.balance, 85, 'raw não custa')
   // Mesma Idempotency-Key: debita uma vez só; com outra ação, recusa.
   const key = crypto.randomUUID()

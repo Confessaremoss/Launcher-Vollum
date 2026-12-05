@@ -10,6 +10,8 @@ export const TOKEN_COSTS = {
   // FREE só usa VELLUM Explorer, Cloth Studio e Handling: o resto é exclusivo dos planos pagos.
   tattoo: 'pro',
   weapon: 'pro', // arma (.ydr/.ytd/.ycd)
+  weapon_pack: 'pro', // pack com 1+ armas (mescla de resources)
+  plush_pack: 'pro', // pack de pelúcias (.ydr/.ytd/.ycd + .ytyp gerado)
   vehicle: 'pro', // veículo (.yft/.ytd)
   vehicle_pro: 'pro', // blindagem 32–128 tiros / Full e edição do _hi.yft
   siren: 'pro', // Sirene/Lightbar (carcols.meta + ossos de sirene)

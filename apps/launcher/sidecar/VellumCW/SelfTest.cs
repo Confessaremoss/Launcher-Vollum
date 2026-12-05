@@ -27,6 +27,7 @@ public static class SelfTest
         try
         {
             Synthetic(tmp);
+            SyntheticYtyp(tmp);
             if (!string.IsNullOrEmpty(fixtures) && Directory.Exists(fixtures))
                 foreach (var f in Directory.EnumerateFiles(fixtures, "*.*", SearchOption.AllDirectories))
                 {
@@ -43,6 +44,24 @@ public static class SelfTest
         finally { try { Directory.Delete(tmp, true); } catch { } }
         Console.WriteLine(failures == 0 ? "selftest: tudo certo" : $"selftest: {failures} falha(s)");
         return failures == 0 ? 0 : 1;
+    }
+
+    // .ytyp de pelúcia: gera, relê e confere archetype, textura, clip, flags e caixa.
+    static void SyntheticYtyp(string tmp)
+    {
+        var o = Path.Combine(tmp, "vellum_plush.ytyp");
+        var r = Ytyp.Build(JsonNode.Parse($"{{\"name\":\"vellum_plush\",\"clip\":true,\"out\":{System.Text.Json.JsonSerializer.Serialize(o)},\"bbMin\":{{\"x\":-0.6,\"y\":-0.5,\"z\":-0.35}},\"bbMax\":{{\"x\":0.6,\"y\":0.5,\"z\":1.33}}}}"));
+        Check(File.Exists(o), $"sintético: .ytyp gerado ({System.Text.Json.JsonSerializer.Serialize(r)})");
+        if (!File.Exists(o)) return;
+        var b = File.ReadAllBytes(o);
+        Check(Rsc7(b) && BitConverter.ToUInt32(b, 4) == 2, "sintético: .ytyp é RSC7 v2");
+        var y = Convert.LoadRes<YtypFile>(b);
+        var a = y?.AllArchetypes?.FirstOrDefault();
+        var h = JenkHash.GenHash("vellum_plush");
+        Check(a != null && a.Hash.Hash == h && a.TextureDict.Hash == h && a.ClipDict.Hash == h, "sintético: archetype, textura e clip com o nome do modelo");
+        Check(a != null && a._BaseArchetypeDef.flags == 512 && Math.Abs(a.LodDist - 90) < 0.01 && Math.Abs(a.BBMax.Z - 1.33f) < 0.001, "sintético: flags 0x200, lodDist 90, caixa preservada");
+        var bad = Ytyp.Build(JsonNode.Parse("{\"name\":\"Nome Ruim\",\"out\":\"x.ytyp\"}"));
+        Check(System.Text.Json.JsonSerializer.Serialize(bad).Contains("\"ok\":false"), "sintético: nome inválido é recusado");
     }
 
     static void Synthetic(string tmp)
