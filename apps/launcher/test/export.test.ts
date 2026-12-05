@@ -102,10 +102,9 @@ test('objeto 3D .ydr do efeito vai para o stream como prop (.ytyp + DLC_ITYP_REQ
   e.model = 'caveira.ydr'
   p.effects = [e]
   const ydr = new Map([[e.id, new Uint8Array([9])]])
-  // Sem o .ytyp gerado o objeto não entra (nunca vai registrado como modelo de arma).
-  const bare = buildResource(p, [], new Map(), new Map(), new Map(), ydr)
-  assert.ok(!bare.some((f) => /_fx1\.ydr$/.test(f.path)))
-  const model = bare.length ? 'w_vl_teste_fx1' : ''
+  // Sem o .ytyp gerado o export para (antes o efeito caía na imagem 2D sem avisar).
+  assert.throws(() => buildResource(p, [], new Map(), new Map(), new Map(), ydr), /não foi convertido para \.ydr/)
+  const model = 'w_vl_teste_fx1'
   const files = buildResource(p, [], new Map(), new Map(), new Map(), ydr, new Map([[model, new Uint8Array([7])]]))
   const paths = files.map((f) => f.path)
   assert.ok(paths.some((x) => /stream\/.*_fx1\.ydr$/.test(x)) && paths.some((x) => /stream\/.*_fx1\.ytyp$/.test(x)))
@@ -138,4 +137,60 @@ test('crash ao puxar: componente só com modelo carregado, sem Default automáti
   assert.doesNotMatch(lua, /GiveWeaponComponentToPed\(ped, WEAPON, c\) end/)
   assert.match(weaponsMeta(p), /<Default value="false" \/>/)
   assert.doesNotMatch(weaponsMeta(p), /<Default value="true" \/>/)
+})
+
+test('mira/posição: CWeaponInfo leva câmera, offsets e IK da arma base, sem os AttachPoints dela', () => {
+  const p = newProject()
+  p.weapon.code = 'WEAPON_TESTE'
+  p.weapon.fullAuto = false
+  const base = `<Item type="CWeaponInfo">
+          <Name>WEAPON_CARBINERIFLE</Name>
+          <Model>w_ar_carbinerifle</Model>
+          <!-- comentário -->
+          <AimingInfo ref="RIFLE_LO_BASE_STRAFE" />
+          <FirstPersonScopeOffset x="0.000000" y="-0.012" z="-0.0175" />
+          <AimOffsetMin x="0.25" y="0.2" z="0.6" />
+          <CameraHash>DEFAULT_THIRD_PERSON_PED_AIM_CAMERA</CameraHash>
+          <IkRecoilDisplacement value="0.01" />
+          <MovementModeConditionalIdle>MMI_2Handed</MovementModeConditionalIdle>
+          <AttachPoints>
+            <Item>
+              <AttachBone>WAPClip</AttachBone>
+              <Components><Item><Name>COMPONENT_CARBINERIFLE_CLIP_01</Name><Default value="true" /></Item></Components>
+            </Item>
+          </AttachPoints>
+          <WeaponFlags>CarriedInHand Gun Automatic TwoHanded</WeaponFlags>
+        </Item>`
+  const meta = weaponsMeta(p, base)
+  for (const s of ['<FirstPersonScopeOffset x="0.000000" y="-0.012" z="-0.0175" />', '<AimOffsetMin', '<CameraHash>DEFAULT_THIRD_PERSON_PED_AIM_CAMERA</CameraHash>', '<IkRecoilDisplacement value="0.01" />', '<AimingInfo ref="RIFLE_LO_BASE_STRAFE" />']) assert.ok(meta.includes(s), s)
+  assert.doesNotMatch(meta, /COMPONENT_CARBINERIFLE_CLIP_01/)
+  assert.doesNotMatch(meta, /<Name>WEAPON_CARBINERIFLE<\/Name>|w_ar_carbinerifle/)
+  assert.match(meta, /<WeaponFlags>CarriedInHand Gun TwoHanded<\/WeaponFlags>/)
+  assert.equal((meta.match(/<AimingInfo /g) ?? []).length, 1)
+  assert.equal((meta.match(/<MovementModeConditionalIdle>/g) ?? []).length, 1)
+  assert.equal((meta.match(/<Name>WEAPON_TESTE<\/Name>/g) ?? []).length, 1)
+})
+
+test('timeline e objeto 3D: rotação por quatérnio nos eixos da arma (SetEntityMatrix), posição a partir da origem da arma', async () => {
+  const { clientLua, quatGta, barrelGta } = await import('../src/animator/export/resource.ts')
+  const { newAttachment } = await import('../src/animator/types.ts')
+  // 90° no Y da prévia (Y cima) = 90° no Z do GTA.
+  const q = quatGta([0, 90, 0])
+  assert.ok(Math.abs(q[2] - Math.SQRT1_2) < 1e-6 && Math.abs(q[3] - Math.SQRT1_2) < 1e-6 && Math.abs(q[0]) < 1e-9 && Math.abs(q[1]) < 1e-9)
+  const p = newProject()
+  p.weapon.barrel = 'x'; p.weapon.barrelFlip = false
+  assert.deepEqual(barrelGta(p), [1, 0, 0])
+  const a = newAttachment('suppressor')
+  a.at = [0.3, 0, 0]
+  p.attachments = [a]
+  p.timeline = { fps: 30, frames: 60, loop: true, tracks: [{ target: `attach:${a.id}`, keys: [{ frame: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1], ease: 'linear' }, { frame: 30, pos: [0, 0, 0], rot: [0, 90, 0], scale: [1, 1, 1], ease: 'linear' }] }] } as never
+  const e = newEffect('pictures')
+  p.effects = [e]
+  const lua = clientLua(p, new Map([[e.id, 'w_vl_x_fx1']]))
+  assert.match(lua, /q = vec4\(/)
+  assert.match(lua, /place\(obj, weapon, toWorld\(weapon, pos\), q\)/)
+  assert.match(lua, /SetEntityMatrix\(obj, /)
+  assert.doesNotMatch(lua, /SetEntityRotation\(obj, wr\.x \+ rot\.x/)
+  assert.doesNotMatch(lua, /GetWorldPositionOfEntityBone\(weapon, bone\)\s+or GetEntityCoords\(weapon\)\s+local fwd/)
+  assert.match(lua, /local BARREL = vec3\(1, 0, 0\)/)
 })

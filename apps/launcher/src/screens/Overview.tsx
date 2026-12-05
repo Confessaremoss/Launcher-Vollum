@@ -32,6 +32,7 @@ const TOOLS: QuickTool[] = [
 
 /** Changelog local (sem rede): o que mudou nas últimas versões. */
 const NEWS: Array<{ version: string; notes: string[] }> = [
+  { version: '0.52.0', notes: [tr('Carro spawna sempre (modelName/txdName/handlingId/stream conferidos, ponto decimal); arma com textura nova de verdade, mira da arma base e objeto 3D girando como na prévia; pelúcia no osso real com ordem de rotação 2.')] },
   { version: '0.51.0', notes: [tr('Arma: anexo instalado só entra com o modelo carregado (sem Default automático), nada preso ao objeto da arma e /vellumfx para diagnóstico.')] },
   { version: '0.50.0', notes: [tr('Arma: efeitos 3D viram prop (.ytyp), txd sempre válido e checagem de ossos antes do export. Blindagem confere o .yft regravado. Pelúcia exporta com o servidor atual.')] },
   { version: '0.49.0', notes: [tr('Estúdio de pelúcias: .glb, .fbx e .ydd, seleção por clique, G/R/S, esqueleto, pivô e pendurar com balanço.')] },

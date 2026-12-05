@@ -61,6 +61,8 @@ export type CatalogFileRef = { name: string; path: string }
 /** Estrutura do .yft (sidecar): geometrias por LOD e filhos da física (colisões). */
 export type VehicleInfo = { lods: Array<{ drawable: number; lod: string; models: number; geometries: number }>; physics: Array<{ child: number; bone: string; bound: string; materials: number[] }> }
 export type CatalogEntry = { gender: string; slot: string; drawable: number; pack: string; source: 'gta' | 'dump'; ydd: CatalogFileRef; ytds: CatalogFileRef[] }
+/** Osso do esqueleto (transformação local ao pai, eixos do GTA). */
+export type BoneXf = { tag: number; name: string; parent: number; t: [number, number, number]; q: [number, number, number, number]; s: [number, number, number] }
 export type CwTexture = { name: string; width: number; height: number; format: string; levels: number; png: string | null; dds: string | null }
 export type CatalogPage = { total: number; items: CatalogEntry[]; counts: Record<string, number> }
 
@@ -185,7 +187,9 @@ export const api = {
     ytyp: async (ydr: Uint8Array, name: string, clip: boolean, tex?: string) =>
       new Uint8Array(await invoke<ArrayBuffer>('cw_ytyp', ydr, { headers: { 'x-name': name, 'x-clip': clip ? '1' : '0', ...(tex ? { 'x-tex': tex } : {}) } })),
     /** Ossos do .ydr (pré-voo do export de arma). */
-    ydrBones: (ydr: Uint8Array) => invoke<{ ok: boolean; skeleton: boolean; bones: string[]; geometries: number }>('cw_ydr_bones', ydr),
+    ydrBones: (ydr: Uint8Array) => invoke<{ ok: boolean; skeleton: boolean; bones: string[]; xf?: BoneXf[]; geometries: number }>('cw_ydr_bones', ydr),
+    /** Bloco CWeaponInfo da arma base, lido do weapons.meta da instalação do GTA do usuário. */
+    weaponInfo: (gtaDir: string, name: string) => invoke<{ ok: boolean; xml: string; source: string }>('cw_weapon_info', { gtaDir, name }),
     ymt: async (dlc: string, components: Array<{ comp: number; drawables: Array<{ textures: number }> }>) =>
       new Uint8Array(await invoke<ArrayBuffer>('cw_ymt', { dlc, components })),
   },

@@ -88,7 +88,7 @@ public static class ObjYdr
         var pivot = V3(req["pivot"]);
         var rotDeg = V3(req["rot"]);
         var rot = Matrix.RotationYawPitchRoll(MathUtil.DegreesToRadians(rotDeg.Y), MathUtil.DegreesToRadians(rotDeg.X), MathUtil.DegreesToRadians(rotDeg.Z));
-        if (!(scale > 0.001f && scale < 1000f)) return new { ok = false, error = "escala inválida" };
+        if (!(scale > 0.00001f && scale < 1000f)) return new { ok = false, error = "escala inválida" };
         var skip = new HashSet<string>((req["skip"]?.AsArray() ?? new JsonArray()).Select(x => (string)x));
         var texOf = req["textures"] as JsonObject;
         if (!NameRe.IsMatch(name)) return new { ok = false, error = "nome inválido (minúsculas, números e _, começando por letra)" };

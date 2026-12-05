@@ -14,7 +14,7 @@ export type ObjSource = {
   pivot?: [number, number, number] | null
   /** glb/fbx/ydd/ydr carregados para a prévia (com esqueleto); exportados via sceneToObj. */
   scene?: import('three').Object3D
-  sceneKind?: 'gltf' | 'fbx' | 'game'
+  sceneKind?: 'gltf' | 'fbx' | 'obj' | 'game'
 }
 /** .ydr importado sem mexer em escala/pivô/malhas sai como veio (shaders originais). */
 export const untouched = (o: ObjSource) => o.scale === 1 && !o.pivot && o.skip.length === 0

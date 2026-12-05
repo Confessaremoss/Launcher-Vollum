@@ -1,5 +1,6 @@
 // Janela de exportação: junta os arquivos do modelo (Sollumz) e gera o resource addon pronto para o servidor.
 import { useState } from 'react'
+import * as THREE from 'three'
 import { api, canExport } from '../../api'
 import { errorMessage } from '../../messages'
 import { SmallButton } from '../controls'
@@ -7,7 +8,12 @@ import { pictureCanvas } from '../pictures'
 import { attachmentFiles, effectModels } from '../store'
 import { Stage } from '../engine'
 import type { Project } from '../types'
-import { buildResource, effectModelsOf, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
+import { BASES, buildResource, effectModelsOf, modelName, pictureFile, resourceName, streamName, weaponCode, type StreamFile } from './resource'
+import { suggestTexName } from './textureNames'
+import { getGtaPath } from '../../app/environment'
+import { rgbaOf } from '../../modules/vehicle/packer'
+import { flipsUv, loadScene, toPng } from '../../modules/packs/sceneLoad'
+import { sceneToObj } from '../../modules/packs/sceneExport'
 import { readInputs } from '../../modules/packs/input'
 import { buildWeaponPack, findResources, PACK_NAME, type SourceResource } from '../../modules/packs/weaponPack'
 import { zip } from './zip'
@@ -29,9 +35,58 @@ async function texturesOf(p: Project): Promise<Map<string, Uint8Array>> {
     if (!o.map) continue
     const canvas = Stage.processImage(await imageFromUrl(o.map), o)
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'))
-    if (blob) out.set(o.material.replace(/[^a-z0-9_-]/gi, '_'), new Uint8Array(await blob.arrayBuffer()))
+    // Mesmo nome que o Texture Lab mostra e que o shader do .ydr procura. Antes saía o nome do material e o
+    // jogo continuava usando a textura antiga (a nova ficava no .ytd com um nome que ninguém pede).
+    if (blob) out.set((o.textureName ?? suggestTexName(o.material)).toLowerCase(), new Uint8Array(await blob.arrayBuffer()))
   }
   return out
+}
+
+/** Texturas novas no .ytd da arma: troca no .ytd enviado (mesmo nome) ou gera um .ytd só com elas. */
+async function applyTextures(m: string, streams: StreamFile[], textures: Map<string, Uint8Array>): Promise<string | null> {
+  if (!textures.size) return null
+  const ydr = streams.find((x) => x.name === `${m}.ydr`)
+  if (ydr) {
+    // Textura embutida no .ydr vence o .ytd: com o mesmo nome, a nova nunca aparece no jogo.
+    const embedded = await api.cw.textures(ydr.data).catch(() => [])
+    const clash = embedded.map((t) => t.name.toLowerCase()).filter((n) => textures.has(n))
+    if (clash.length) return `${m}.ydr ${tr('tem textura embutida com o mesmo nome')} (${clash.join(', ')}). ${tr('O jogo usa a embutida e ignora a nova. Tire as texturas embutidas no Sollumz/OpenIV ou dê outro nome à textura no Texture Lab e no shader.')}`
+  }
+  const i = streams.findIndex((x) => x.name === `${m}.ytd`)
+  if (i < 0) {
+    streams.push({ name: `${m}.ytd`, data: await api.buildYtd(Array.from(textures.entries()).map(([name, png]) => ({ name, png }))) })
+    return null
+  }
+  const have = await api.cw.textures(streams[i]!.data)
+  let ytd = streams[i]!.data
+  for (const [name, png] of textures) {
+    const t = have.find((x) => x.name.toLowerCase() === name)
+    if (!t) return `${m}.ytd ${tr('não tem a textura')} "${name}" (${tr('tem')}: ${have.map((x) => x.name).join(', ') || '-'}). ${tr('O nome no Texture Lab tem que ser o da textura que o shader usa.')}`
+    ytd = await api.cw.ytdReplace(ytd, t.name, await rgbaOf(png, t.width, t.height))
+  }
+  streams[i] = { name: `${m}.ytd`, data: ytd }
+  return null
+}
+
+/** Objeto 3D de efeito (.obj/.glb/.gltf/.fbx) → .ydr + .ytd (o jogo só carrega .ydr; sem isso vira imagem 2D). */
+/** size = tamanho do efeito: igual à prévia (centrado no meio da caixa, diagonal normalizada para 1, × size × 2). */
+async function effectModelYdr(fileName: string, bytes: Uint8Array, model: string, size: number): Promise<{ ydr: Uint8Array; ytd: Uint8Array }> {
+  const { scene, kind } = await loadScene(fileName, bytes)
+  const box = new THREE.Box3().setFromObject(scene)
+  if (box.isEmpty()) throw new Error(`${fileName}: ${tr('sem malha para converter')}`)
+  const len = box.getSize(new THREE.Vector3()).length() || 1
+  const c = box.getCenter(new THREE.Vector3())
+  const r = sceneToObj(scene, [], flipsUv(kind))
+  if (!r.materials.length) throw new Error(`${fileName}: ${tr('sem malha para converter')}`)
+  const textures: Record<string, string> = {}
+  const pngs: Array<{ name: string; png: Uint8Array }> = []
+  for (const [k, mat] of r.materials.entries()) {
+    const t = `${model}_${k}`.slice(0, 63)
+    textures[mat.name] = t
+    pngs.push({ name: t, png: await toPng(mat.image, mat.color) })
+  }
+  const scale = (Math.max(0.001, size) * 2) / len
+  return { ydr: await api.cw.objYdr(r.text, model, { textures, skip: [], yUp: true, scale, pivot: [c.x, c.y, c.z] }), ytd: await api.buildYtd(pngs) }
 }
 
 async function picturesOf(p: Project): Promise<Map<string, Uint8Array>> {
@@ -87,15 +142,29 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
     setBusy(true)
     setError(null)
     try {
+      // Mira e posição na mão: câmeras, FOV e offsets vêm do CWeaponInfo da arma base do GTA do usuário.
+      const gta = getGtaPath()
+      if (!gta) { setError(tr('Configure a pasta do GTA V na barra de status do Início: a mira e a posição da arma na mão vêm da arma base do seu jogo.')); return }
+      const baseHash = (BASES[project.weapon.basedOn] ?? BASES['Carbine Rifle']!).hash
+      const baseInfo = await api.cw.weaponInfo(gta, baseHash)
       const textures = await texturesOf(project)
       const nextStreams = [...streams]
-      if (textures.size > 0 && !nextStreams.some((s) => s.name.endsWith('.ytd'))) {
-        const list = Array.from(textures.entries()).map(([name, png]) => ({ name, png }))
-        const ytd = await api.buildYtd(list)
-        nextStreams.push({ name: `${m}.ytd`, data: ytd })
-      }
+      const texProblem = await applyTextures(m, nextStreams, textures)
+      if (texProblem) { setError(texProblem); return }
       const effectYdr = new Map<string, Uint8Array>()
-      for (const [id, m] of effectModels) if (m.ydr) effectYdr.set(id, m.ydr)
+      const effectYtd = new Map<string, Uint8Array>()
+      let k = 0
+      for (const e of project.effects) {
+        if (e.kind !== 'pictures' || !e.model) continue
+        const em = effectModels.get(e.id)
+        k++
+        if (!em) continue // buildResource bloqueia e diz qual efeito
+        // Sempre reconverte (inclusive .ydr): a prévia centraliza e redimensiona pelo tamanho do efeito, e o jogo
+        // não escala objeto; sem isso o objeto sai de outro tamanho e longe da arma.
+        const conv = await effectModelYdr(em.name, new Uint8Array(em.glb), `${m}_fx${k}`.slice(0, 40), e.size)
+        effectYdr.set(e.id, conv.ydr)
+        effectYtd.set(e.id, conv.ytd)
+      }
       // Pré-voo contra crash ao puxar a arma: a arma precisa de esqueleto com gun_root, e cada anexo precisa do
       // osso onde é preso. Faltando, o export para aqui e diz qual osso falta (não gera um .zip que derruba o jogo).
       const weaponYdr = nextStreams.find((x) => x.name === `${m}.ydr`)
@@ -114,9 +183,11 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
       const fxYtyp = new Map<string, Uint8Array>()
       const ytdNames = new Set(nextStreams.filter((x) => x.name.endsWith('.ytd')).map((x) => x.name.replace(/\.ytd$/, '')))
       for (const x of effectModelsOf(project, effectYdr)) {
-        fxYtyp.set(x.model, await api.cw.ytyp(effectYdr.get(x.e.id)!, x.model, false, ytdNames.has(m) ? m : undefined))
+        const own = effectYtd.get(x.e.id)
+        if (own) nextStreams.push({ name: `${x.model}.ytd`, data: own })
+        fxYtyp.set(x.model, await api.cw.ytyp(effectYdr.get(x.e.id)!, x.model, false, own ? x.model : ytdNames.has(m) ? m : undefined))
       }
-      const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures, effectYdr, fxYtyp)
+      const files = buildResource(project, nextStreams, await picturesOf(project), attachmentFiles, textures, effectYdr, fxYtyp, baseInfo.xml)
       if (!extras.length) {
         setDone(await api.saveExport(`${resourceName(code)}.zip`, zip(files), 'weapon'))
         return

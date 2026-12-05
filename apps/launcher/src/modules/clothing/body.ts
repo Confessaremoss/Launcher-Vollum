@@ -1,7 +1,7 @@
 // Corpo base do personagem (mp_m/mp_f_freemode_01) para o "No Personagem".
 // Vem do catálogo local que o VELLUM Explorer indexa do GTA V do próprio usuário.
 // Sem catálogo, o viewport usa um manequim simples e posiciona a peça pelo slot.
-import { api } from '../../api'
+import { api, type BoneXf } from '../../api'
 import { queryCatalog } from '../asset-explorer/catalog'
 import { diffusePng, modelGlb } from './texture'
 import type { Gender, Slot } from './names'
@@ -113,4 +113,16 @@ export const SLOT_ANCHOR: Record<string, { y: number; h: number }> = {
   jbib: { y: 0.68, h: 0.36 }, accs: { y: 0.68, h: 0.32 }, task: { y: 0.69, h: 0.3 }, uppr: { y: 0.66, h: 0.38 }, decl: { y: 0.68, h: 0.3 },
   hand: { y: 0.48, h: 0.12 }, p_lwrist: { y: 0.5, h: 0.04 }, p_rwrist: { y: 0.5, h: 0.04 },
   lowr: { y: 0.3, h: 0.5 }, feet: { y: 0.03, h: 0.07 },
+}
+
+/** Corpo (glb) e esqueleto de bind do personagem do jogo, para a prévia de encaixe da pelúcia. null = sem GTA/catálogo. */
+export async function characterRig(gender: Gender): Promise<{ glbs: ArrayBuffer[]; bones: BoneXf[] } | null> {
+  const parts = await loadBody(gender).catch(() => null)
+  if (!parts?.length || parts.some((p) => !p.yUp)) return null
+  const page = await queryCatalog(gender, null, 'uppr_000', 0, 100).catch(() => null)
+  const item = page?.items.find((i) => i.slot === 'uppr' && i.drawable === 0 && i.source === 'gta' && i.pack === gender) ?? page?.items.find((i) => i.slot === 'uppr')
+  if (!item) return null
+  const info = await api.cw.ydrBones(await api.explorer.readFile(item.ydd.path)).catch(() => null)
+  if (!info?.xf?.length) return null
+  return { glbs: parts.map((p) => p.glb), bones: info.xf }
 }

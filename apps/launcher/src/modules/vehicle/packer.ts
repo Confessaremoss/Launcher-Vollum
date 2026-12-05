@@ -6,13 +6,13 @@ import { armorFiles, fxmanifest, metaKind, windowIndex } from './armorScript'
 import type { HandlingState } from './handling'
 import type { Edits, Vehicle } from './store'
 import { UserError } from '../../messages'
-import { spawnProblem } from './spawn'
+import { normalizeMetaNumbers, packProblems } from './spawn'
 
 export const FULL_ARMOR = 999
 export const materialFor = (level: number) => (level === 0 ? 120 : level === 16 ? 122 : 123)
 
 /** PNG → pixels RGBA no tamanho exato da textura original. */
-async function rgbaOf(png: Uint8Array, w: number, h: number): Promise<Uint8Array> {
+export async function rgbaOf(png: Uint8Array, w: number, h: number): Promise<Uint8Array> {
   const bmp = await createImageBitmap(new Blob([new Uint8Array(png)], { type: 'image/png' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
   const c = new OffscreenCanvas(w, h)
   const g = c.getContext('2d')!
@@ -67,20 +67,29 @@ export async function buildPack(v: Vehicle, edits: Edits, handling: HandlingStat
     return n
   }
   const metas: Array<{ name: string; kind: string | null }> = []
+  const texts = new Map<string, string>()
   for (const m of v.metas) {
-    const kind = metaKind(m.name, dec.decode(m.data))
-    if (handling && kind === 'HANDLING_FILE' && handling.fromPack && dec.decode(m.data) === handling.original) continue
+    const raw = dec.decode(m.data)
+    const kind = metaKind(m.name, raw)
+    if (handling && kind === 'HANDLING_FILE' && handling.fromPack && raw === handling.original) continue
     const name = unique(m.name)
-    files.push({ path: `${root}/data/${name}`, data: m.data })
+    // Ponto decimal sempre (meta salvo com vírgula não é lido pelo jogo).
+    const text = normalizeMetaNumbers(raw)
+    files.push({ path: `${root}/data/${name}`, data: text === raw ? m.data : enc.encode(text) })
     metas.push({ name, kind })
+    texts.set(name, text)
   }
   if (handling) {
     const name = unique('handling.meta')
-    files.push({ path: `${root}/data/${name}`, data: enc.encode(handling.xml) })
+    const text = normalizeMetaNumbers(handling.xml)
+    files.push({ path: `${root}/data/${name}`, data: enc.encode(text) })
     metas.push({ name, kind: 'HANDLING_FILE' })
+    texts.set(name, text)
   }
-  const problem = spawnProblem(v, metas.map((m) => ({ kind: m.kind, text: m.kind === 'VEHICLE_METADATA_FILE' ? dec.decode(files.find((f) => f.path === `${root}/data/${m.name}`)!.data) : '' })))
-  if (problem) throw new UserError(problem)
+  // Fail-closed: nome de spawn, modelName, txdName, handlingId, stream/, XML e números conferidos juntos.
+  const stream = files.filter((f) => f.path.startsWith(`${root}/stream/`)).map((f) => f.path.slice(root.length + 8))
+  const problems = packProblems(v, stream, metas.map((m) => ({ name: m.name, kind: m.kind, text: texts.get(m.name) ?? '' })))
+  if (problems.length) throw new UserError(problems.join('\n'))
   const hits: Record<string, number> = {}
   for (const a of edits.armor) if (a.level !== 0 && a.level !== 16 && a.level !== FULL_ARMOR) hits[a.bone] = a.level
   const scripts = Object.keys(hits).length ? armorFiles(v.name, hits) : []
