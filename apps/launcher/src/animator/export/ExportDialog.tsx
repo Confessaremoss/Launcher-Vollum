@@ -104,7 +104,7 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
         const have = new Set(info.bones.map((b) => b.toLowerCase()))
         const missing: string[] = []
         if (!info.skeleton || !have.has('gun_root')) missing.push('gun_root')
-        for (const a of project.attachments) if (a.bone && !have.has(a.bone.toLowerCase())) missing.push(`${a.bone} (${a.name})`)
+        for (const a of project.attachments ?? []) if (a.bone && !have.has(a.bone.toLowerCase())) missing.push(`${a.bone} (${a.name})`)
         if (missing.length) {
           setError(`${m}.ydr: ${tr('faltam ossos no esqueleto da arma')}: ${[...new Set(missing)].join(', ')}. ${tr('Crie esses ossos no Sollumz (armature da arma) e exporte o .ydr de novo; sem eles o jogo fecha ao puxar a arma.')}`)
           return
