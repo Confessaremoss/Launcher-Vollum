@@ -841,32 +841,47 @@ async fn cw_obj_ydr(app: tauri::AppHandle, state: tauri::State<'_, App>, request
     .await
 }
 
-/// Partes animadas da arma: x-meshes = "malha_1,malha_3"; x-keep = "1" (só elas, .ydr da parte) ou "0" (arma sem elas).
+/// Partes animadas da arma. Corpo = [u32 LE tamanho do JSON][JSON][.ydr]; JSON = { parts: [{ name, center, size, verts }], keep }.
+/// keep = só essas malhas (o .ydr da peça); senão a arma sem elas. O sidecar acha cada malha pelo nome ou pela caixa.
 #[tauri::command]
 async fn cw_ydr_parts(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<tauri::ipc::Response> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err(ApiError::local("rage_invalido"));
     };
-    let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
-    let meshes: Vec<String> = header("x-meshes").split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
-    let valid = !meshes.is_empty() && meshes.len() <= 64 && meshes.iter().all(|m| m.len() <= 16 && m.starts_with("malha_") && m[6..].bytes().all(|b| b.is_ascii_digit()) && m.len() > 6);
-    if !valid {
-        return Err(ApiError::detail("rage_invalido", "malhas inválidas".into()));
+    if bytes.len() < 20 || bytes.len() > 200 * 1024 * 1024 {
+        return Err(ApiError::detail("rage_invalido", "peças animadas: .ydr da arma vazio ou maior que 200 MB".into()));
     }
-    if bytes.len() < 16 || bytes.len() > 200 * 1024 * 1024 {
-        return Err(ApiError::local("rage_invalido"));
+    let n = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
+    if n == 0 || n > 64 * 1024 || 4 + n > bytes.len() {
+        return Err(ApiError::detail("rage_invalido", "peças animadas: dados da peça corrompidos".into()));
     }
-    let keep = header("x-keep") == "1";
-    let bytes = bytes.to_vec();
+    let args: Value = serde_json::from_slice(&bytes[4..4 + n]).map_err(|_| ApiError::detail("rage_invalido", "peças animadas: dados da peça corrompidos".into()))?;
+    let parts = args.get("parts").and_then(Value::as_array).cloned().unwrap_or_default();
+    if parts.is_empty() || parts.len() > 64 {
+        return Err(ApiError::detail("rage_invalido", "peças animadas: nenhuma peça (ou mais de 64)".into()));
+    }
+    // Valida no backend (fail-closed): nome curto sem controle, números finitos.
+    for p in &parts {
+        let name = p.get("name").and_then(Value::as_str).unwrap_or_default();
+        if name.is_empty() || name.chars().count() > 96 || name.chars().any(char::is_control) {
+            return Err(ApiError::detail("rage_invalido", format!("peça \"{}\": nome inválido", name.chars().take(40).collect::<String>())));
+        }
+        let vec_ok = |k: &str| p.get(k).and_then(Value::as_array).is_some_and(|a| a.len() == 3 && a.iter().all(|x| x.as_f64().is_some_and(|f| f.is_finite() && f.abs() < 1000.0)));
+        if !vec_ok("center") || !vec_ok("size") {
+            return Err(ApiError::detail("rage_invalido", format!("peça \"{name}\": caixa inválida (abra a arma no editor e exporte de novo)")));
+        }
+    }
+    let keep = args.get("keep").and_then(Value::as_bool).unwrap_or(false);
+    let ydr = bytes[4 + n..].to_vec();
     let cache = catalog_cache(&app)?;
     blocking(move || {
         let dir = cache.join("ydrparts");
         std::fs::create_dir_all(&dir).map_err(|_| ApiError::local("explorer_pasta"))?;
-        let key = cw::digest(&[bytes.as_slice(), meshes.join(",").as_bytes(), &[keep as u8][..]].concat());
+        let key = cw::digest(&[ydr.as_slice(), serde_json::to_string(&parts).unwrap_or_default().as_bytes(), &[keep as u8][..]].concat());
         let src = dir.join(format!("{key}.ydr"));
-        std::fs::write(&src, &bytes).map_err(|_| ApiError::local("explorer_pasta"))?;
+        std::fs::write(&src, &ydr).map_err(|_| ApiError::local("explorer_pasta"))?;
         let out = dir.join(format!("{key}_out.ydr"));
-        cw::request(serde_json::json!({ "cmd": "ydrparts", "file": src, "out": out, "meshes": meshes, "keep": keep }), &|_| {})?;
+        cw::request(serde_json::json!({ "cmd": "ydrparts", "file": src, "out": out, "parts": parts, "keep": keep }), &|_| {})?;
         std::fs::read(&out).map(tauri::ipc::Response::new).map_err(|_| ApiError::local("explorer_arquivo"))
     })
     .await
